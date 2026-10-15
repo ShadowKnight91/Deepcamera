@@ -1,0 +1,593 @@
+SCENELIFT THESIS - WEEKLY PLAN
+Last updated: 2026-09-26          Submission: early December 2026 (exact date TBC)
+
+Legend:  [x] done   [~] partly done   [ ] not started   [!] blocking the next step
+Thesis framing (proposal doc): compositional = method, ControlNet = baseline,
+provenance protocol = evaluation. Method value is claimed ONLY through matched
+ablations; thesis numbers come ONLY from the held-out test town (Town05).
+
+======================================================================
+STATUS SNAPSHOT (2026-09-26)
+======================================================================
+Data (carla_data_v4): collection finished 2026-09-26. 15,100 collected,
+  14,817 usable after the full geometry check (283 in _quarantine/):
+  split  town      usable  standard  large   40-60 deg turns
+  train  Town01     3,252     2,485    767     748
+  train  Town03     3,246     2,465    781     782
+  train  Town04     3,253     2,473    780     774
+  train  Town10HD   3,222     2,454    768     748
+  val    Town02       792       564    228     222   (top-up 2026-09-27)
+  test   Town05     1,280       987    293     286
+  totals: train 12,973 | val 792 | test 1,280 (after the 8 new Town02
+    failures are quarantined -- the list has them; local folders not moved yet)
+  Moves: orbit 6,734 / inplace 4,438 / lateral 3,645
+  Audit (600 pairs): 8.5 people + 7.1 vehicles per frame, 6% actor pixels,
+    0% empty frames
+  Geometry check over EVERY sample (check_geometry.py, 2026-09-26): median
+    depth error 0.15%, co-visible PSNR 22.6 dB; 161 fail the warp test
+    (66 source camera against something, 36 target camera against
+    something, 59 target covered by an occluder the source never saw; NO
+    stale frames), plus 117 that pass on a sliver of overlap but have a
+    camera on a van roof / against a bus (the collector never checked the
+    source view). All 278 + the earlier 5 are listed in
+    carla_data_v4_quarantine.tsv (to be committed with the code; the
+    sbatch jobs apply it on Sol).
+Code: committed through b1801f7 (the "172 epoch" work). 2026-09-26 changes
+  (full-dataset check, collector source-view + 2 m rule, collector id fix,
+  audit tables, sbatch quarantine step) are UNCOMMITTED. All tests pass
+  locally: geometry, backend smoke, compositional, provenance selftest
+  (28 checks), self-call check.
+Training: nothing trained on the fixed geometry yet. All old checkpoints are
+  invalid (old geometry, 5-value camera encoding).
+
+======================================================================
+WEEKS 1-2  (Sep 21 - Sep 27)   Fix geometry, rebuild data
+======================================================================
+[x] Pitch sign, CARLA label table, 70/90 FOV, sync capture, target-view labels
+[x] Real-photo parsing (metric depth, Cityscapes names, instances)
+[x] CameraMove (rotation + translation), 7-value encoding, all 3 branches ported
+[x] Town splits: train Town01/03/04/10HD, val Town02, test Town05
+[x] Orbit / lateral / in-place moves; frame-matched capture; collector teardown
+[x] GT-depth warp test (check_geometry.py), audit, test suites, sbatch pre-flight
+[x] Standard collection: Town01/03/04/10HD x 2,500, Town02 x 600
+[x] Validation of collected data (400-pair warp test, 5 quarantined)
+[x] Flip-augmentation cache bug fixed + runtime cache guard (job 63750583 blur)
+[x] Renderer sky/outside fix (49% of "sky" was road/building), cache v6
+[x] Vehicle mesh seeding (deterministic scene graphs, per-actor pairing)
+[x] Sol ControlNet/provenance experiments merged into local code
+[x] Large-move profile, stepped (<=20 deg) generation, fixed turn-angle bins
+[x] Large-move supplement: all four train towns (~800 each) + Town05 (300)
+[x] Town05 test collection (1,000 standard + 300 large)
+[x] Geometry check over ALL 15,095 samples (not a 400 subset); 278 more
+    samples quarantined with causes; committed list for Sol
+[x] Collector: source view now checked for "camera inside/against something",
+    and a 2 m rule for both views (the 0.75 m rule missed signs and bus sides)
+[x] Collector: new samples take the first FREE id. Numbering by count had
+    overwritten 5 finished samples after the first quarantine (Town03_002499,
+    Town04_002498/2499, Town10HD_002498/2499: now valid large-move pairs,
+    the 5 standard pairs are lost)
+[x] Audit: per-town split / profile / move type / |turn| bin table
+[x] Large moves for VALIDATION (Town02): +236 pairs (2026-09-27), 8 fail the
+    check (added to carla_data_v4_quarantine.tsv); 222 val pairs at 40-60 deg.
+    The fixed collector's rules held: no camera-on-a-vehicle pairs this time.
+[~] Real-photo path with the actual models: both downloaded locally
+    (2026-09-27) and run through SceneParser on 60 held-out CARLA images
+    (no real photos on this PC). Labels OK (IoU road .80, building .82,
+    vegetation .80, sky .91, vehicle .68, person .56, sidewalk .50), people
+    and vehicles found (2.3 / 4.1 per frame vs 1.8 / 3.9 true). DEPTH SCALE
+    is the problem: predicted/true 1.28x median, 0.99-1.91x (10-90%), and it
+    tracks camera height (corr -0.92); shape is fine once scaled (AbsRel
+    0.12). Rescaling by a known camera height via fit_ground_plane: 1.09x
+    (1.00-1.25), AbsRel 0.18. Coarse render from the predicted parse:
+    16.6 dB co-visible PSNR vs 21.0 dB from GT geometry.
+    DONE 2026-09-27: --camera_height (Config.real_camera_height_m) on every
+    real-photo command (infer x3, export_views / edit_scene / orbit):
+    true height 1.09x (1.00-1.26), AbsRel 0.18; one fixed 4 m guess for all
+    60 (true 2.3-5.4 m) 1.10x (0.90-1.66), AbsRel 0.23. For phone photos
+    pass ~1.5. TODO: pre-cache both models on a Sol login node (week 8).
+
+======================================================================
+WEEK 3  (Sep 28 - Oct 4)   Finish data, commit, start the baseline
+======================================================================
+[x] Commit the 2026-09-26/27 changes (f92c79f, ceff7d3, c3af682)
+[!] Compositional v4: job 64110183 (2026-09-28) stopped at the sbatch's
+    required-file check ("MISSING: .../n") -- a literal backslash-n written
+    into the file list on 2026-09-26 (also in pipeline2_provenance.sbatch).
+    Fixed; test_backends_smoke now expands every such list the way bash
+    does. Re-sync and resubmit.
+[x] Large moves for validation (done 2026-09-27; kept for reference):
+      python pipeline2_carla_v2.py collect --output_dir ./carla_data_v4 --town Town02 --num_samples 800 --move_profile large --weather random
+    then check that town, quarantine its failures, and add them to the list:
+      python check_geometry.py --data_dir ./carla_data_v4 --town Town02 --n 0 --workers 12 --hypotheses fixed --out geometry_check_town02
+      python check_geometry.py --data_dir ./carla_data_v4 --quarantine geometry_check_town02/bad_samples.tsv
+      (append geometry_check_town02/bad_samples.tsv minus its header line
+       to carla_data_v4_quarantine.tsv, then commit)
+[x] Town05 test town and the train-town large supplements (done 2026-09-26)
+[x] check_geometry.py over every sample + audit; failures quarantined
+[ ] carla_data_v4.zip (2026-09-26 18:01) predates the quarantine: fine for
+    Sol (the jobs apply the list), but re-zip if Town02 is topped up
+[x] Comparability settings (2026-09-28), ControlNet matched to the running
+    compositional job -- pipeline2_controlnet.sbatch now trains with:
+      --num_epochs 100 (was 300)     --flip_aug_p 0.5 (was none)
+      --best_metric vggp_sharp (was PSNR; the compositional rule, same code,
+        same 16 fixed val images)    --save_every 5  --psnr_patience 0
+    New in pipeline2_controlnet.py: exact-mirror flip with the latent cache
+    re-keyed (tgt AND coarse latents), a latent-cache check every epoch, the
+    matched sampled eval (same keys as the compositional history). The
+    selection helpers + FLIP_KEY_SUFFIX now have ONE definition (controlnet),
+    imported by compositional (bodies unchanged).
+[ ] Sync code (all modules + tests + sbatch, as one set) and data to Sol
+[x] ControlNet baseline v4 DONE (job 64114689, 2026-09-28 -> 09-29, 100 epochs,
+    18.9 h; epoch 1 took 2.6 h building the cache, then 9.7 min/epoch).
+    best.pt = epoch 85 (selection 1.939). Selection flat from ~epoch 50
+    (1.96 -> 1.94). Blur penalty never engaged: sharpness 1.0-1.3 (at or
+    above the targets'). Known-region PSNR 23.3 dB vs 21.3 dB for the coarse
+    render (the refiner adds fidelity it was handed). Sampled eval, 16 val
+    images: std 20.9 dB / vggp 1.65; 40-60 deg half 15.5 dB / vggp 2.22.
+    Latent-cache check consistent every epoch (min corr 0.999).
+    AFTER syncing the new pipeline2_controlnet.py, pipeline2_compositional.py,
+    the sbatch and the tests. Its log should show "Sampled eval (best.pt rule
+    vggp_sharp" every 5 epochs and "latent-cache check: consistent" every epoch;
+    the 16 image names it prints must match the compositional run's subset.
+[ ] Writing: related-work chapter draft (use the novelty matrix + references)
+
+======================================================================
+WEEK 4  (Oct 5 - Oct 11)   Method training + ablation switches
+======================================================================
+[x] Compositional v4 DONE (job 64114659, 2026-09-28 -> 10-01, 100 epochs,
+    66 h = ~40 min/epoch, 4x the baseline's 9.7). Latent-cache check
+    consistent every epoch.
+    !! ITS SAMPLES ARE BLURRY, from epoch 5 to 100: sharpness ratio 0.24
+    (std 0.30, 40-60 deg 0.18) vs the ControlNet baseline's 1.0-1.2. Not a
+    measurement artifact (both images in [-1,1]); the sample grid shows it.
+    PSNR is level (std 20.6 vs 20.9 dB, large 15.8 vs 15.5) and the raw VGG
+    distance is slightly better (1.53 / 2.02 vs 1.65 / 2.22) -- blur helps
+    both -- but under the shared blur-penalised rule the baseline wins
+    (~5.5 vs 1.94).
+    Prime suspect: the pixel-space x0 losses (L1 + VGG on the one-step x0 at
+    t <= 100) take 54% of the gradient budget (percep 36%, pix 18%) and
+    reward the mean prediction. ControlNet has no such term and is sharp.
+    !! BUG FOUND: compositional best.pt was ALSO written by val_anchor on
+    epochs without a sampled eval; epoch 34 (val_anchor) overwrote epoch 25
+    (shared rule), which the prune had deleted. FIXED 2026-10-01 (only the
+    sampled rule writes best.pt; test). For THIS pair compare the FINAL
+    checkpoints (epoch 100 both, CKPT_SELECT=latest, the provenance default).
+[x] Matched-ablation switches (2026-10-01): --ablation no_actor_tokens |
+    no_layout | no_depth_rank | source_labels (SLConfig.abl_*, one at a time;
+    restored from the checkpoint for infer/probe/provenance; a resume cannot
+    switch it). sbatch: --export=ALL,ABLATION=<name> -> its own dir
+    checkpoints_comp_v4_abl_<name>. Provenance: BACKENDS may include
+    compositional_abl_<name>; it is compared against the method automatically.
+[x] sbatch hooks for recipe/diagnostic runs: RUN_TAG (own dir), NUM_EPOCHS,
+    EXTRA_ARGS (appended to pre-flight + training).
+[x] BLUR DIAGNOSTIC DONE (job 64325460, 2026-10-02, 15 epochs, w_pixel 0,
+    w_percep 0, constant LR). THE x0 LOSSES WERE THE BLUR:
+                     sharpness ep 5/10/15     shared score (vggp) ep 15
+      comp v4 main   0.21 / 0.24 / 0.25       1.84 x blur penalty = 5.9
+      comp nopix     1.47 / 1.55 / 1.54       2.10
+      ControlNet     1.14 / 1.16 / 1.34       2.06  (best 1.94 at ep 85)
+    i.e. within 2% of the baseline at the same epoch with 381M vs 898M
+    trainable. Sharpness > 1 also happened to ControlNet early on and fell to
+    ~1.0-1.1 as its LR decayed; watch it, the rule does not penalise > 1.
+    32 min/epoch (was ~40 with the pixel losses) -> 100 epochs ~54 h.
+    Parallel staging: 20 min (was 2 h 18 min / 4 h+); cache sync back 4 s.
+    Sample grid (epoch 15): sharp; one of four rows turned a red facade and a
+    yellow shirt ORANGE where the coarse render had them right -- possible
+    colour drift on co-visible pixels. Provenance KEPT will show if systematic.
+[x] Method recipe updated (2026-10-03): SLConfig.w_pixel / w_percep default 0.
+    Fresh-run guard: the trainer refuses a cold start into a dir holding
+    another run's checkpoints (_prune would delete the NEW run's). Tests.
+[x] Move the blurry run aside on Sol, then launch the method run (fresh,
+    default recipe = cosine LR, 100 epochs, matched to ControlNet):
+      mv /scratch/vshonnav/deepcamera/checkpoints_comp_v4 /scratch/vshonnav/deepcamera/checkpoints_comp_v4_blurry_64114659
+      sbatch pipeline2_compositional.sbatch
+    Optionally alongside it, the first ablation (same recipe):
+      sbatch --export=ALL,ABLATION=no_actor_tokens pipeline2_compositional.sbatch
+[x] Provenance on VAL, both at epoch 100 (job 64285497, 2026-10-01, 1 h 55 min).
+    500 paired samples, compositional MINUS ControlNet:
+      PSNR all -0.68 dB (d -0.45) | disocc -0.96 | P-LIFT -0.071 (d -1.0,
+      comp wins 8.6%) | KEPT tie | sky PSNR 25.45 vs 30.65 (5 dB: not blur --
+      look for a colour/brightness error in the sky fill)
+      per actor (2019): PSNR lift +0.40 (people +0.64, heavily occluded
+      +0.60) BUT perceptual lift -0.044 (d -0.57) on every stratum; comp's
+      people/occluded actors are perceptually WORSE than the coarse render.
+      = the blur signature (PSNR rewards blur). Do NOT quote the PSNR wins.
+    Guidance sweep: comp best 2.0 (+0.012, ~0.4 SEM = noise); CN best 3.0.
+    !! EVAL GAPS FOUND + FIXED (2026-10-01):
+      - n=500 was no longer the whole val split (792). Name order put the
+        large-turn top-up last: the first 500 held 8 of 230 turns >= 40 deg,
+        so turn_40_60 was n=8 -- the large-turn claim was untested. Now
+        N_SAMPLES=0 (whole split) by default; ~+60% eval time, fits in 8 h.
+      - edit_scene skipped on both backends: the actor picker read
+        camera_delta.yaw_deg, export_views writes camera_move.yaw_right_deg,
+        and the KeyError was swallowed. Fixed; errors go to stderr.
+      - sweep printed a stale hard-coded "gap the paper rests on 0.0199".
+    No rerun needed now: the verdict is clear and the compositional
+    checkpoint will be replaced after the blur fix. The next provenance run
+    covers the whole split automatically.
+[ ] Warp-back term: RECOMMEND DROPPING. As designed it is an L1 on a decoded
+    one-step x0 -- the same kind of loss 64325460 just showed causes the blur.
+    Either drop the consistency claim from the thesis or keep inv/ident as
+    regularisers without claiming them (they are 24% of the gradient budget
+    after warmup in 64325460).
+[ ] Writing: method chapter draft
+
+======================================================================
+METHOD vs NO-TOKEN ABLATION vs CONTROLNET -- read 2026-10-07
+======================================================================
+[x] Training (64477615 method, 64477642 no_actor_tokens; 2026-10-03 -> 10-05,
+    100 epochs, ~54 h each, clean). Blur fix held, but both stay over-sharp
+    (1.5 vs ControlNet 1.1) and flat from ~epoch 60. Sampled check: method
+    2.022 vs no-token 2.016 vs ControlNet 1.945 (last 5 scored, lower better).
+[x] probe_equivariance (method, 16 val): move_sens 13.3, actor_resp 9.9,
+    layout_resp 1.0 -- layout ignored; actor_resp tracks move_sens more than
+    actor count. identity_err was a PROBE BUG (conditioned on the +d render);
+    fixed below.
+[x] Provenance 64738175 (val, whole split 792 / 2962 actors, all epoch 100):
+    METHOD - NO TOKENS: tie. PSNR +0.11 dB (d 0.10), P-LIFT/KEPT tie; per
+      actor tie on every stratum incl. heavily occluded -> tokens add nothing.
+    METHOD - CONTROLNET: P-LIFT -0.068 (d -1.0), KEPT -0.52 dB (d -0.43),
+      per-actor perceptual -0.071 (d -0.87). Method's people / heavily
+      occluded actors are perceptually WORSE than the coarse render
+      (-0.057 / -0.058); ControlNet's are better (+0.020 / +0.017).
+    edit_scene localisation: method 9.0x vs no-token 18.4x vs CN 17.8x (the
+      method's edits leak). Guidance sweep flat for both compositional runs.
+[x] STOPPED: no_layout / no_depth_rank ablations (~110 GPU-h saved) -- they
+    would remove pieces of a component that adds nothing. source_labels
+    (tests the label map, not the tokens) optional, low priority.
+[x] Code (2026-10-07):
+    - trainer: --unfreeze_up_blocks (+ --unet_unfrozen_lr, own optimizer
+      group, EMA, checkpoint "unet_unfrozen", _load_bundle and resume
+      restore it, mismatched resume refused); --w_identity / --w_inverse
+      (all three consistency weights 0 = terms skipped, not zeroed);
+      --lr_origin_epoch (a resume continues the uninterrupted cosine).
+    - probe_equivariance: zero-move render for identity_err; actor_resp and
+      a reseed reference split by region (actor / hole / other seen);
+      no-token column + heat map in the PNG; numbers in <output>.json.
+    - provenance: BACKENDS compositional_<tag> -> checkpoints_comp_v4_<tag>,
+      each compared to the method AND to ControlNet; src_occluded /
+      src_visible strata in the paired per-actor test; edit_scene readout
+      = localisation + leakage on unchanged pixels (old "excess over the
+      reseed floor" was negative by construction); actor_gallery command;
+      calibrated LPIPS alongside the VGG distance when `lpips` is installed
+      (per-actor table columns relabelled VGGd -- they never were LPIPS).
+    Tests: smoke (backbone switches, schedule resume, probe regions),
+    provenance selftest 31 (gallery, compare strata, edit readout).
+[x] BACKBONE RUN cap (64893407) -- done, read below (CAP RUN section).
+[ ] BACKBONE RUN nocons (small backbone):
+      sbatch --export=ALL,RUN_TAG=nocons,EXTRA_ARGS="--w_identity 0 --w_inverse 0 --w_compose 0" pipeline2_compositional.sbatch
+    No longer the backbone diagnosis (capacity explained the gap); now only
+    the consistency-terms ablation. If it was never submitted, run it on the
+    cap backbone instead (cap_nocons, below).
+[ ] Meanwhile (GPU minutes): the new probe on method + no-token checkpoints.
+[ ] Optional: pip install lpips in the deepcamera env on Sol before the next
+    provenance run (calibrated LPIPS columns appear automatically).
+[ ] Thesis: contribution 2 as a finding -- per-object tokens are redundant
+    when the conditioning image already carries the projected scene (tie,
+    layout ignored, edits leak). Contributions 1 and 3 unchanged. HOLD the
+    wording until the cap-recipe no-token ablation is in (below).
+[ ] Test split (Town05) untouched until the recipe is frozen.
+
+======================================================================
+CAP RUN (LoRA 128 + unfrozen up_blocks) -- read 2026-10-10
+======================================================================
+[x] Training 64893407 (RUN_TAG=cap, 914M trainable vs ControlNet 898M;
+    2026-10-08 -> 10-10, 100 epochs, 58.6 h = ~35 min/epoch -- one job, no
+    resume needed). Clean log: pre-flight OK, latent-cache corr 1.0 every
+    epoch, no NaN/OOM.
+[x] Sampled check LOOKED like a tie -- PROVENANCE 65574876 OVERTURNED IT
+    (below). Sampled check (16 val images, lower better), mean over epochs
+    60-100:
+                    score   best (epoch)   PSNR    sharp
+      cap           1.955   1.939 (85)     18.19   1.38
+      ControlNet    1.954   1.939 (85)     18.22   1.14
+      method        2.022   2.013 (75)     17.76   1.50
+      no tokens     2.019   2.002 (45)     17.89   1.47
+    cap - ControlNet per epoch: +0.001 (sd 0.020). By group: std turns
+    1.653 vs 1.663, large turns 2.257 vs 2.245. LESSON: the same 16 images
+    every epoch cannot resolve a ~0.5 dB gap (paired SE ~0.3 dB), and
+    averaging over epochs adds no images -- it is for picking best.pt
+    within a run, not for comparing backends.
+[x] Side notes: (1) mild late overfit -- val anchor min 0.044 @50 -> 0.051
+    @100 while train kept falling; best.pt = epoch 85, sampled score barely
+    moved. (2) raw equivariance loss climbs all run (0.07 -> 0.36; method
+    0.24, no-token 0.21), 8% of the gradient at the end -- the consistency
+    terms are not being held. (3) still over-sharp (1.38 vs CN 1.14).
+[x] NOT ANSWERED: whether the tokens help. They tied at the small backbone;
+    nothing has tested them on this one, and the 16-image check cannot see
+    per-actor effects.
+[x] Provenance fix (2026-10-10): METHOD=<reference run> (default
+    compositional, same output names as before); compositional_abl_<abl>_<tag>
+    backends accepted; names validated + comparisons planned by
+    `pipeline2_provenance.py plan_compares` (selftest 32). Each other
+    compositional backend is compared to METHOD and to ControlNet; gallery
+    shows METHOD's worst people (gallery_people_worst_<METHOD>.png).
+[x] Provenance 65574876 (val 792 / 2962 actors, all epoch 100, method +
+    cap + ControlNet rescored on the same code, 4.4 h): CAPACITY CLOSES
+    ONLY PART OF THE GAP. ControlNet still wins every metric and stratum.
+                          method - CN      cap - CN         closed
+      PSNR all            -0.59            -0.47            21%
+      P-LIFT (disocc)     -0.068 (d -1.0)  -0.055 (d -0.82) 19%
+      KEPT                -0.52            -0.26            50%
+      per-actor PSNR      -0.59            -0.22            63%
+      per-actor percep    -0.071 (d -0.87) -0.050 (d -0.65) 29%
+      people percep       -0.078           -0.059           24%
+    Per-actor perceptual lift over the coarse render: people -0.057 /
+    -0.039 / +0.020 (method / cap / CN) -- cap's people are still worse than
+    the coarse render; heavily occluded -0.058 / -0.043 / +0.017. Same gap in
+    src_occluded and src_visible. Edit localisation (one scene) 9.0 / 12.6 /
+    17.8x, leakage on unchanged pixels 4.4 / 4.8 / 1.8%. Guidance sweep:
+    3.0 best for cap and CN. Delta slopes alike. lpips not installed.
+    Gallery: paper_results_v4/val/gallery_people_worst.png -- look at it.
+[x] What still differs, cap vs ControlNet: (1) consistency terms, ~34% of
+    the gradient at the end of the cap run (inv 17, ident 9, equiv 8;
+    anchor only 62%) and their raw loss rising all run; (2) recipe: batch 8
+    vs 12, LR 1e-4 cosine to 5e-6 vs CN 1.5e-4 x 0.995/epoch (~0.9e-4 at
+    epoch 100); (3) token conditioning vs DeltaEncoder (actor tokens unused,
+    camera tokens used); (4) uncertainty head (4%). Suspect (1) first.
+[x] Provenance 65628304, KNOWN_BLEND=1 (cap + CN, whole val split, results
+    in paper_results_v4/val_kb1): blending HURTS both, confirming sweeps
+    65616510/1 on 792 scenes. Blend on vs off: PSNR all 17.12 vs 17.52
+    (cap), 17.32 vs 17.99 (CN); P-LIFT 0.133 vs 0.152, 0.181 vs 0.207;
+    KEPT -0.34 vs +1.34, -0.30 vs +1.60; per-actor perceptual lift over the
+    coarse render -0.096 vs +0.015, -0.090 vs +0.065. Only disocc PSNR rises
+    (+0.28 cap, +0.06 CN). The cap - CN gap SHRINKS on PSNR (-0.20) and per
+    actor (-0.006) only because both are pinned to the same coarse pixels --
+    masked, not closed; P-LIFT gap unchanged (-0.048, d -0.79). Edit
+    localisation 31x / 69x is inflated by the pinning, not comparable with
+    the blend-off numbers. Tables stay blend OFF (val/, not val_kb1/).
+[x] Probe on cap best.pt (16 val, 2026-10-10): TOKENS STILL NOT USED.
+    tokens on vs off = about a third of a reseed everywhere: actor 9.0 vs
+    reseed 27.1 (0.33), hole 0.24, other seen 0.29; actor ratio beats the
+    other-seen ratio in 9/16 samples (chance), max per sample 0.50, never
+    near 1. Larger on tiny actors (0.37, <4% px) than on large ones (0.26).
+    layout_resp 0.8 vs reseed 27.8 -> layout ignored (small model 1.0).
+    move_sens 24.6 vs 13.3 on the small model: the extra capacity went into
+    the camera-move tokens and the backbone, not the actor tokens (actor_resp
+    all-pixels 7.4 vs 9.9). identity_err 17.1 at a ZERO move ~ the seed
+    noise on seen pixels (18.1): the model re-synthesises content it was
+    handed rather than copying it -- at a ZERO move only. At real moves
+    re-synthesis HELPS: KEPT is +1.34 dB (cap) / +1.60 (CN) over the coarse
+    render, so known-region blending loses that (65628304, below).
+    These are the baseline numbers for the amodal arm's probe.
+[ ] FIRST: consistency terms off on the cap backbone (~50 h, faster than
+    cap -- no consistency passes). The run that says what the rest of the
+    gap is:
+      sbatch --export=ALL,RUN_TAG=cap_nocons,EXTRA_ARGS="--unet_lora_rank 128 --unfreeze_up_blocks --w_identity 0 --w_inverse 0 --w_compose 0" pipeline2_compositional.sbatch
+    then (cap and ControlNet results from 65574876 are reused, ~1.5 h):
+      sbatch --export=ALL,SPLIT=val,METHOD=compositional_cap,BACKENDS="compositional_cap_nocons" pipeline2_provenance.sbatch
+[ ] Cap no-token ablation: let it finish if already running; otherwise
+    behind cap_nocons -- the probe predicts a tie, and if the consistency
+    terms go, the ablation should be on the recipe that survives.
+      sbatch --export=ALL,ABLATION=no_actor_tokens,RUN_TAG=cap,EXTRA_ARGS="--unet_lora_rank 128 --unfreeze_up_blocks" pipeline2_compositional.sbatch
+[ ] Amodal arm (its own branch): cap backbone (--unet_lora_rank 128
+    --unfreeze_up_blocks). Its comparison with its own extra-data control is
+    matched either way; only the gap to ControlNet depends on cap_nocons.
+[ ] DECISION after cap_nocons:
+    - cap_nocons ~ ControlNet -> the consistency terms cost the gap. Drop
+      them from the recipe unless they buy measurable view consistency;
+      contribution 3 needs rethinking (talk to the advisor). Every later
+      run (amodal arm, ablations) on cap_nocons.
+    - still behind -> next suspect is the optimisation recipe (batch 12,
+      CN's LR schedule); one recipe-matched run.
+    - Either way, contribution 2 stands as a finding (tokens unused at both
+      capacities: tie at 381M, probe at 914M); the amodal arm is the route
+      to a token contribution.
+
+======================================================================
+AMODAL SUPERVISION (paper-plan option 3, ideal version) -- started 2026-10-05
+======================================================================
+Why: AmodalAssetEncoder was amodal in name only (visible crop, pose[6]
+is_occluded hard-coded 0, cycle/inverse terms a camera-ignoring model
+passes). Neural Assets trains its tokens on a second frame; occluder-free
+ground truth for a crowd is what only a simulator can give -> the mechanism
+difference + "why CARLA" argument. Originals backed up in backup_pre_amodal/
+(from faf0cb2). Everything new is OFF unless asked for: the plain method run
+is unchanged (launch it from faf0cb2 or from this code -- same behaviour).
+[x] amodal_capture.py: per pair, re-renders the SAME frozen frame with each
+    actor's occluders removed (other cars moved under the map, other walkers
+    hidden by moving their frozen skeleton's root bone underground; parked
+    cars + occluding map objects switched off), from both cameras. Layers = actors that cannot hide each other. QA per actor
+    (contain, visible-part PSNR, residual). amodal_data.py = format + gate +
+    targets. selftest / inspect / cleanup subcommands.
+    Measured on the way (all 2026-10-05, Town10HD/Town01):
+      - first tiny-step tick after a 50 ms one still jumps (walker 15 cm) ->
+        the pair itself is now taken frozen, after one frozen tick
+      - first frame after a camera jump is not a settled render (28-30 dB vs
+        4 frames later; trees floating in the sky in a test) -> 4 normal ticks
+        after moving the cameras. carla_data_v4 took EVERY pair on that first
+        frame (pipeline2_carla_v2._before_capture hook is a no-op for it).
+      - teleported AI walkers snap back (0/40 hidden) unless their controller
+        is stopped (37/37) -- but stop/start crashed the client (stack overflow
+        in go_to_location on walkers traffic had killed) every ~25 samples;
+        hiding by skeleton (get_pose_from_animation + show_pose + root bone)
+        needs no controller at all: 0 crashes in 180 samples
+      - crowd decay with NO amodal at all: 250 walkers lost 16 controllers in
+        40 s sim -> v4 runs thinned/froze as they went. Amodal collector
+        refreshes the whole crowd every 100 samples.
+      - QA after fixes: walkers' visible-part agreement median ~29-33 dB,
+        vehicles ~29 dB (removed occluders take their shadows/reflections),
+        ~97% of actors clean status; unremovable occluders = vegetation.
+[x] COLLECTION DONE 2026-10-06 08:12 (bash collect_amodal_all.sh; log
+    amodal_collect.log; 13 crash restarts, 1 after the skeleton fix).
+    FINAL QA over all 8,300 pairs: 6.39 actors/pair, 98.9% clean status,
+    4.92 usable in the source view, 0.83 usable AND >= 10% hidden (~6,900
+    occluded actors with ground truth), 3.82 usable in the target view,
+    1.4 s of extra capture per pair.
+    carla_data_amodal/: Town01/03/04/10HD 1200 std + 400 large each, Town02
+    600+200 (val), Town05 800+300 (test) = 8,300 pairs, ~5-8 s each.
+    Only in-view actors are touched; the wrapper cleans/restarts/resumes after
+    any failure. Samples Town01_000000-000654 were captured with the older
+    controller-stop method (same QA, a few more crash restarts).
+    First 415 Town01 pairs: 99.2% of actors clean, ~4 usable per pair, but only
+    ~0.5 per pair >= 10% hidden in the source (sparse town) -> the trainer
+    samples amodal batches weighted toward occluded actors.
+    eval_amodal smoke test on 30 real pairs (model stubbed = coarse render):
+    observed 19.8 dB / occluded 10.8 / unseen 8.9 -- the split behaves; ~1
+    actor in 3 pairs has occluded-then-visible pixels, hence the larger
+    val/test sets.
+[x] Trainer (pipeline2_compositional.py, SLConfig AMODAL SUPERVISION note):
+    --amodal_dir (separate stream, own coarse cache; feeds ONLY the new terms)
+      amod_enc  AmodalDecoder: asset code -> whole source-view appearance
+      amod_tgt  bring-one-actor-to-front composite in the target view, its
+                region blanked in the conditioning, rank -> 0; latent
+                epsilon-MSE over the full t range, masked to the actor
+    --amodal_cue  pose[6] = occlusion cue (outline touching nearer things/frame)
+    sbatch: AMODAL=1 (adds both + cue, dir checkpoints_comp_v4_amodal).
+[x] Evaluation (pipeline2_provenance.py):
+    eval_amodal  per actor, target pixels split by what the SOURCE showed:
+                 observed / occluded (behind something) / unseen; compare_amodal
+                 = paired diffs + bootstrap CIs. THIS is week 7 item G, exact.
+    eval_identity: src_occluded / src_visible strata added (its old
+                 "heavily_occluded" split was on TARGET visibility although the
+                 docstring said source).
+[x] Tests: test_amodal.py (in the sbatch sanity block); all old suites pass.
+[x] 2026-10-06, the rest of the original pitch ("one code = the whole actor"):
+    --amodal_crop   occlusion-aware encoder input: RGB + visible mask +
+                    nearer-occluder mask over the visible box x1.4 (the plain
+                    crop of a pedestrian cut off by a car ends where the car
+                    begins, so the encoder never saw the car). Encoder 3 -> 5
+                    channels; depth-only, so real photos get it too.
+    view-consistent amod_enc: the decoder is conditioned on (camera move, actor
+                    pose) and must also rebuild the actor's whole TARGET-view
+                    appearance from the SOURCE code (amodal_view_weight 0.5).
+    probe_amodal    THE MECHANISM TEST: freeze a checkpoint's actor encoder,
+                    train a fresh decoder, read the HIDDEN part back out on
+                    Town02; controls = random encoder, no code. No SD weights
+                    needed. Smoke-tested on the real data.
+    sbatch AMODAL=1 | losses | inputs (full arm / supervision only / input
+                    changes only -- the control that separates the two).
+    Measured: 8.9% of occluded usable actors fall outside max_actors=10
+    (3.8% of all actors) -- a real bias, left alone for matched runs.
+[ ] When collection is done: amodal_capture.py inspect; copy carla_data_amodal
+    to Sol (/scratch/vshonnav/deepcamera/carla_data_amodal); commit the code.
+[ ] Short calibration run on Sol: AMODAL=1 NUM_EPOCHS=10 RUN_TAG=calib --
+    read the loss-composition shares (aim ~10-25% each for amod_enc/amod_tgt;
+    weights are first guesses) and sampled_sharp.
+[ ] Full amodal arm AMODAL=1 (100 epochs, same recipe). The fixed method run
+    64477615 TIES the no-token ablation 64477642, i.e. the tokens currently add
+    nothing the coarse render lacks; hidden appearance is exactly what the
+    coarse render lacks, so this is now the main lever. Then the controls:
+    AMODAL=data first (decides whether the hidden parts did anything), then
+    AMODAL=inputs if the arm wins.
+[x] 2026-10-06 the extra-data control: sbatch AMODAL=data (--amodal_plain,
+    SLConfig.amodal_plain; dir ..._amodal_data). Why: the arm is not
+    data-matched -- the amodal stream adds a batch of the 8,300 amodal pairs
+    every 2nd step (amod_tgt is a denoising loss on their target views,
+    masked to the actor), i.e. more images AND more compute than the plain
+    method. The control keeps the stream, sampler, chosen actor, masks,
+    weights, steps and the occlusion-aware inputs, but trains on the ORDINARY
+    target view with its own conditioning and ranks (nothing composited or
+    blanked) and runs no amod_enc (no AmodalDecoder built). test_amodal.py
+    test_plain_control: same pixels/weights as the arm, real image, untouched
+    cond and ranks, amod_enc None, masked gradient. Run it with EXACTLY the
+    arm's EXTRA_ARGS. AMODAL=1 vs AMODAL=data = the hidden parts alone.
+[ ] probe_amodal on: plain method, no-token ablation, amodal arm (+ inputs
+    arm). The claim: hidden_gain_vs_random_encoder is ~0 for the plain method
+    and clearly > 0 for the amodal arm.
+[ ] eval_amodal on amodal val (then test) for: plain method, amodal arm,
+    ControlNet; compare_amodal. The "occluded" row is the claim; "unseen" is
+    the control.
+[ ] Related work: Neural Assets (cross-frame token training = implicit amodal),
+    pix2gestalt (amodal completion from synthetic 2-D occlusions), amodal
+    datasets (KINS, COCOA: masks, not appearance). The defensible claim is
+    amodal APPEARANCE ground truth for mutually occluding crowds with
+    consistent 3-D geometry across views.
+    2026-10-06: checked and cited -- COCOA, KINS, SAIL-VOS (GTA-V amodal
+    MASKS), WALT (street webcams, unoccluded objects COMPOSITED), pix2gestalt,
+    HiScene (1.32M pasted/overlaid pairs, one view). Nobody removes the real
+    occluders in place in both views.
+[x] 2026-10-06 documents: deck v7 slides 14-24 appended (amodal section,
+    incl. 16-17 "before": how a hidden person was handled and why the tokens
+    never learned the hidden part, 21 before/after, 22 why it is required);
+    rebuild with deck_build/build_amodal_slides.py from the 13-slide original
+    in backup_pre_amodal/docs/. Proposal Doc
+    (claude.ai/code/artifact/ee9f0d50-...) rev 61: B3, gap G6, RQ5, E8, amodal
+    set, risks/status/timeline rows, references; .docx re-exported and
+    finished with finish_proposal.py (native equations, widths, header rows).
+    Novelty matrix: section F (rows 34-35), At a Glance row 12, Novelty Claim
+    section, Evidence row 33. Originals in backup_pre_amodal/docs/.
+
+======================================================================
+WEEK 5  (Oct 12 - Oct 18)   Ablations running
+======================================================================
+[ ] Launch the matched ablation runs (same budget, same settings)
+[ ] Mid-run provenance eval on VAL only (SPLIT=val): KEPT, D-LIFT, P-LIFT,
+      per move type and per turn bin; watch the "large" sampled-eval group
+[ ] Test hole down-weighting (0.3 now) on large moves if holes dominate
+
+======================================================================
+WEEK 6  (Oct 19 - Oct 25)   Finish training, tune on val
+======================================================================
+[ ] Finish baseline, method and ablation runs
+[ ] Tune inference knobs on VAL only (provenance `sweep`: guidance, known_blend)
+[ ] Freeze checkpoints for the test evaluation
+
+======================================================================
+WEEK 7  (Oct 26 - Nov 1)   Extended provenance protocol
+======================================================================
+[~] A. Exact labels with a cause (sky / outside-the-frame done via the renderer;
+       still to do: from BOTH views' GT depth, behind-actor / behind-static /
+       actor's own far side)
+[ ] B. Fixed controls: oracle GT-depth warp, coarse render, warp+inpaint ladder
+[ ] C. Plausibility metrics for invented regions: semantic mIoU vs GT labels,
+       depth/shape agreement, calibrated LPIPS or DreamSim, masked KID
+[ ] D. Error vs distance-from-evidence curves
+[ ] G. Per-actor split: observed part vs invented part
+[ ] Replace the uncalibrated VGG distance with calibrated LPIPS/DreamSim
+
+======================================================================
+WEEK 8  (Nov 2 - Nov 8)   Baselines and real photos
+======================================================================
+[ ] External baselines: coarse + off-the-shelf inpainting; GEN3C zero-shot (qualitative)
+[ ] Real-photo set through the estimator path (pre-cache HF models on a login node)
+[ ] Stepped vs one-shot evaluation of large turns (STEPPED=1)
+[ ] If time: E. multi-sample diversity/calibration, F. invented-content consistency
+
+======================================================================
+WEEK 9  (Nov 9 - Nov 15)   Test-set evaluation
+======================================================================
+[ ] Full evaluation on TEST (SPLIT=test), every method, all 7 experiments
+[ ] Tables and figures (orbit strip one-shot vs stepped, provenance maps)
+[ ] Paired bootstrap intervals for every headline comparison
+
+======================================================================
+WEEKS 10-11  (Nov 16 - Nov 29)   Writing
+======================================================================
+[ ] Results and analysis chapters; limitations; negative results stated plainly
+[ ] Complete draft to advisor by Nov 29
+
+======================================================================
+WEEK 12  (Nov 30 - early Dec)   Revise and submit
+======================================================================
+[ ] Advisor feedback, revisions, final checks, submission
+
+======================================================================
+OPEN DECISIONS (settle before the week-3 launches)
+======================================================================
+1. [SETTLED 2026-09-28] Flip augmentation: on for both (p=0.5).
+2. [SETTLED 2026-09-28] best.pt: ONE rule for both -- the compositional rule
+   (sampled VGG distance x blur penalty, 16 fixed val images, half largest
+   turns). NOT the "val provenance score" the proposal names: compositional
+   was already running with this rule and keeps only its last 3 checkpoints,
+   so provenance-based selection is impossible for it. Update the proposal's
+   wording (Baseline section, "held equal" list).
+3. Known remaining differences to report honestly: trainable size (~381M vs
+   ~898M), batch size (8 vs 12), losses. The matched ablations answer these.
+4. Large-move scope: the proposal treats 40-60 deg as "measure, not solve".
+   Stepped generation is a cheap inference-time option; keep it as an
+   evaluated variant, not a core claim, unless it clearly helps.
+
+======================================================================
+RISKS TO WATCH
+======================================================================
+- Validation has no large moves: the "large" sampled-eval group and any
+  large-turn tuning run on ~9 pairs until Town02 is topped up.
+- Quarantine excludes the hardest target-side occlusions (59 pairs where an
+  unseen tree/wall/bus covers the "co-visible" region). State it as a
+  limitation; exact per-pixel occlusion labels (protocol extension A) would
+  let those pairs back in.
+- Uncommitted code: the 2026-09-26 changes exist only in the working tree.
+- Old provenance numbers (renderer before the sky fix, old geometry) are
+  superseded; never mix them with v4 results (paper_results_v4/ only).
+- Compute: two 3-day runs + ablations in weeks 3-6; queue delays eat slack.
