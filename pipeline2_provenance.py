@@ -144,6 +144,10 @@ Usage:
   python pipeline2_provenance.py orbit --checkpoint ckpt/best.pt \\
       --image street.jpg --max_yaw 60 --steps 7
 
+  # 6. Seed-averaged tables (2026-10-19): eval_all --seed k per root, then
+  python pipeline2_provenance.py merge_seeds --backends compositional controlnet \\
+      --roots results/val results/val_seed1 results/val_seed2 --out_root results/val_seeds3
+
 NOTE on testing: written without a live diffusers/GPU environment, like
 pipeline2_controlnet.py's and pipeline2_compositional.py's first versions.
 Every diffusers/SD call mirrors pipeline2_controlnet.py's already-proven
@@ -156,6 +160,7 @@ Author: Vishnu
 """
 
 import os
+import re
 import json
 import math
 import zlib
@@ -292,9 +297,13 @@ CONTRACT_MANIFEST = [
      "without it the eval silently scores raw weights best.pt was not chosen on"),
     ("pipeline2_compositional", "_apply_ema_shadow", "returns", "str",
      "EMA status reporting"),
+    # actor_guidance (2026-10-19): _generate_compositional ALWAYS passes it
+    # (None = the two-branch sampler), so an older _run_sample would fail on
+    # the first sample of a run -- refused here instead, in seconds.
     ("pipeline2_compositional", "_run_sample", "params",
-     ["generator", "guidance_scale", "known_blend"],
-     "seeded, guided sampling; known_blend would silently no-op without it"),
+     ["generator", "guidance_scale", "known_blend", "actor_guidance"],
+     "seeded, guided sampling; known_blend would silently no-op without it; "
+     "actor_guidance is the separate actor-token CFG scale (--actor_guidance)"),
     ("pipeline2_compositional", "blend_known", "exists", None,
      "known-region compositing for the compositional backend"),
     ("pipeline2_compositional", "extract_actor_assets", "exists", None,
@@ -543,6 +552,12 @@ class Bundle:
     unc_head: object = None
     slc: object = None
     comp_bundle: Optional[dict] = None   # the raw dict _run_sample expects
+    # Actor-token guidance (2026-10-19, compositional only): a SEPARATE CFG
+    # scale for the actor-token stream, handed to _run_sample. None = off, the
+    # two-branch sampler every earlier result used. Set only by an explicit
+    # --actor_guidance, never inherited from the checkpoint, and written into
+    # every result JSON beside guidance_scale.
+    actor_guidance: Optional[float] = None
 
 
 def detect_backend(ckpt: dict) -> str:
@@ -578,7 +593,8 @@ def load_bundle(checkpoint_path: str,
                 guidance_scale_override: Optional[float] = None,
                 known_blend_override: Optional[float] = None,
                 use_ema: bool = True,
-                allow_ema_mismatch: bool = False) -> Bundle:
+                allow_ema_mismatch: bool = False,
+                actor_guidance_override: Optional[float] = None) -> Bundle:
     """
     Load a ControlNet-backend checkpoint for inference.
 
@@ -611,7 +627,13 @@ def load_bundle(checkpoint_path: str,
         return _load_compositional_bundle(
             checkpoint_path, ckpt, mixed_precision, cfg,
             guidance_scale_override, known_blend_override,
-            use_ema, allow_ema_mismatch)
+            use_ema, allow_ema_mismatch,
+            actor_guidance_override=actor_guidance_override)
+    if actor_guidance_override is not None:
+        # ControlNet has no actor-token stream to guide. Bundle.actor_guidance
+        # stays None, so its JSONs say "off" rather than echo the request.
+        log.warning(f"--actor_guidance {actor_guidance_override} ignored: the "
+                    f"controlnet backend has no actor-token stream.")
 
     saved_cfg = ckpt.get("config", {}) or {}
     model_id = pretrained_model or ckpt.get("pretrained_model", DEFAULT_PRETRAINED_MODEL)
@@ -730,7 +752,9 @@ def _load_compositional_bundle(checkpoint_path: str, ckpt: dict,
                                guidance_scale_override: Optional[float],
                                known_blend_override: Optional[float],
                                use_ema: bool = True,
-                               allow_ema_mismatch: bool = False) -> Bundle:
+                               allow_ema_mismatch: bool = False,
+                               actor_guidance_override: Optional[float] = None
+                               ) -> Bundle:
     """
     Wrap pipeline2_compositional._load_bundle rather than reimplementing it.
 
@@ -793,11 +817,20 @@ def _load_compositional_bundle(checkpoint_path: str, ckpt: dict,
     # parameter, so the knob can never be silently inert.
     known_blend = float(known_blend_override or 0.0)
 
+    # Actor-token guidance (2026-10-19): explicit only. A checkpoint's own
+    # slc.sample_actor_guidance is NOT inherited -- an eval that used the lever
+    # must say so on its command line and in its JSON, and a default run stays
+    # bit-identical to every earlier one. Checked against the RESOLVED
+    # guidance_scale: a value the sampler would ignore comes back None, so
+    # the JSON records what actually reached it (2026-10-19).
+    actor_guidance = _check_actor_guidance(actor_guidance_override, slc, guidance_scale)
+
     wd = b["wd"]
     autocast_ctx = ((lambda: torch.autocast(device_type=b["device"].type, dtype=wd))
                     if wd != torch.float32 else None)
     log.info(f"Loaded {checkpoint_path} (epoch {b['epoch']}) "
              f"| backend=compositional | guidance_scale={guidance_scale} "
+             f"| actor_guidance={actor_guidance} "
              f"| known_blend={known_blend} "
              f"| max_actors={slc.max_actors} | lora_rank={slc.unet_lora_rank} "
              f"| ema={ema_status}")
@@ -809,7 +842,74 @@ def _load_compositional_bundle(checkpoint_path: str, ckpt: dict,
                   guidance_scale=guidance_scale, known_blend=known_blend,
                   epoch=(b["epoch"] if isinstance(b["epoch"], int) else -1),
                   composer=b["composer"], unc_head=b["unc_head"], slc=slc,
-                  comp_bundle=b)
+                  comp_bundle=b, actor_guidance=actor_guidance)
+
+
+def _actor_guidance_inert(slc, guidance_scale: float, value: float) -> Optional[str]:
+    """
+    Why the trainer's sampler would IGNORE actor guidance `value` at this
+    guidance scale, or None when it takes the actor-guided path.
+    pcomp.use_actor_guidance is the single rule (g_a == g, no actor stream
+    under abl_no_actor_tokens, ... -> the two-branch sampler, bit for bit),
+    asked rather than restated so the two files cannot drift; the reasons
+    below only name the likely cause. Added 2026-10-19 after a review found
+    inert values written into JSON headers, sweep cells and alias dirs as
+    though the lever had run.
+    """
+    import pipeline2_compositional as pcomp
+    rule = getattr(pcomp, "use_actor_guidance", None)
+    if rule is not None and rule(slc, guidance_scale, value):
+        return None
+    if getattr(slc, "abl_no_actor_tokens", False):
+        return "this is a no-actor-token ablation (abl_no_actor_tokens): no actor stream to guide"
+    if float(value) == float(guidance_scale):
+        return f"actor_guidance == guidance_scale ({value}) IS the two-branch sampler"
+    if rule is None:
+        return "pipeline2_compositional here predates use_actor_guidance (no lever to run)"
+    if guidance_scale <= 1.0:
+        return (f"pipeline2_compositional.use_actor_guidance runs the two-branch "
+                f"sampler at guidance_scale={guidance_scale} (CFG off)")
+    return "pipeline2_compositional.use_actor_guidance runs the two-branch sampler"
+
+
+def _check_actor_guidance(value: Optional[float], slc,
+                          guidance_scale: Optional[float] = None) -> Optional[float]:
+    """
+    Validate an actor-guidance scale for a compositional checkpoint and say
+    when it is out of distribution. None passes through (off).
+
+    The third sampler branch (actors dropped, everything else kept) is only
+    trained when the checkpoint was trained with actor-stream dropout
+    (SLConfig.actor_dropout_p > 0). Without it the branch is the same
+    untrained-null problem _load_compositional_bundle already warns about for
+    guidance_scale -- so warn, but continue: it was asked for explicitly, and
+    "what does it do on a checkpoint never trained for it" is a fair ablation.
+
+    With `guidance_scale` given (2026-10-19), a value the sampler would ignore
+    (_actor_guidance_inert) is warned about and returned as None -- what
+    reaches the sampler, and so what every JSON header records -- instead of
+    being echoed as though the lever had run.
+    """
+    if value is None:
+        return None
+    v = float(value)
+    if not math.isfinite(v) or v < 0:
+        raise SystemExit(f"--actor_guidance must be a finite number >= 0, got {value!r}")
+    if guidance_scale is not None:
+        why = _actor_guidance_inert(slc, guidance_scale, v)
+        if why:
+            log.warning(f"actor_guidance={v} requested but INERT: {why}. The sampler "
+                        f"runs the two-branch path either way, so it is recorded as "
+                        f"actor_guidance=None.")
+            return None
+    adrop = float(getattr(slc, "actor_dropout_p", 0.0) or 0.0)
+    if adrop <= 0:
+        log.warning(
+            f"actor_guidance={v} requested, but this checkpoint was trained with "
+            f"actor_dropout_p=0 (or predates it): the no-actor branch it guides "
+            f"against is OUT OF DISTRIBUTION. Continuing because it was asked "
+            f"for explicitly; do not read these numbers as the lever's effect.")
+    return v
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1262,6 +1362,9 @@ def _generate_compositional(bundle: Bundle, scene: SceneAssets,
         steps=num_inference_steps, generator=generator,
         guidance_scale=bundle.guidance_scale,
         known_blend=float(bundle.known_blend or 0.0),
+        # Always passed, None included (= the two-branch sampler), so a stale
+        # _run_sample fails loudly -- check_contracts refuses it up front.
+        actor_guidance=bundle.actor_guidance,
     )
 
     # (B,3,H,W) float in [-1,1]  ->  (H,W,3) uint8
@@ -1764,17 +1867,23 @@ def _to_uint8(img_m11: torch.Tensor) -> np.ndarray:
 def _generate_for_eval(bundle: Bundle, assets: SceneAssets,
                        coarse: np.ndarray, hole: np.ndarray, seg: np.ndarray,
                        move: CameraMove, num_inference_steps: int,
-                       max_step_deg: float, max_step_m: float
-                       ) -> Tuple[np.ndarray, int]:
+                       max_step_deg: float, max_step_m: float,
+                       seed: int = 0) -> Tuple[np.ndarray, int]:
     """One generation for the eval loops: one-shot (max_step_deg <= 0, the
     behaviour every earlier result used) or stepped. Either way it is scored
-    against the ORIGINAL scene's provenance maps."""
+    against the ORIGINAL scene's provenance maps.
+
+    `seed` (2026-10-19) seeds the sampler's noise generator, which
+    generate_view_full hands to BOTH backends' samplers alike (ControlNet's
+    sample_novel_view and the compositional _run_sample), so a seed-averaged
+    eval re-rolls every backend the same way. 0 = every earlier result."""
     if max_step_deg and max_step_deg > 0:
         img, _unc, n = generate_view_progressive(bundle, assets, move, max_step_deg,
-                                                 max_step_m, num_inference_steps)
+                                                 max_step_m, num_inference_steps,
+                                                 seed=seed)
         return img, n
     return generate_view(bundle, assets, coarse, hole, seg, move,
-                         num_inference_steps=num_inference_steps), 1
+                         num_inference_steps=num_inference_steps, seed=seed), 1
 
 
 def eval_provenance(checkpoint: str, data_dir: str, output: str,
@@ -1786,7 +1895,8 @@ def eval_provenance(checkpoint: str, data_dir: str, output: str,
                     cfg: Optional[Config] = None, split: str = "val",
                     max_step_deg: float = 0.0, max_step_m: float = 4.0,
                     use_ema: bool = True,
-                    allow_ema_mismatch: bool = False):
+                    allow_ema_mismatch: bool = False,
+                    actor_guidance: Optional[float] = None):
     """
     Split every fidelity number by PROVENANCE and report the coarse render
     as a do-nothing control in each stratum.
@@ -1819,7 +1929,8 @@ def eval_provenance(checkpoint: str, data_dir: str, output: str,
                          guidance_scale_override=guidance_scale,
                          known_blend_override=known_blend,
                          use_ema=use_ema,
-                         allow_ema_mismatch=allow_ema_mismatch)
+                         allow_ema_mismatch=allow_ema_mismatch,
+                         actor_guidance_override=actor_guidance)
     rows = []
     # PSNR alone cannot settle D-LIFT on a 100%-invented stratum -- see
     # PerceptualScorer's docstring for why. Scored alongside, always.
@@ -1903,6 +2014,7 @@ def eval_provenance(checkpoint: str, data_dir: str, output: str,
     out = {"checkpoint": checkpoint, "epoch": bundle.epoch, "split": split,
            "guidance_scale": bundle.guidance_scale,
            "known_blend": bundle.known_blend,
+           "actor_guidance": bundle.actor_guidance,
            "max_step_deg": max_step_deg, "max_step_m": max_step_m,
            "ema": bundle.ema_status, "backend": bundle.backend,
            **_run_stamp(),
@@ -1920,11 +2032,37 @@ def _mean(vals) -> Optional[float]:
     return round(float(np.mean(vals)), 3) if vals else None
 
 
-def _summarise_provenance(rows: List[dict]) -> dict:
-    """Overall + per-delta-tercile aggregates."""
+def _provenance_strata(rows: List[dict]) -> Dict[str, List[dict]]:
+    """
+    The strata _summarise_provenance reports besides "all", in its order:
+    delta terciles (relative to THESE rows), move types, and the fixed |turn|
+    bins (empty bins left out). Factored out 2026-10-19 so compare's paired
+    strata table cuts the data exactly as the provenance table does.
+    """
     mags = sorted(r["delta_mag"] for r in rows)
     t1 = mags[len(mags) // 3] if len(mags) >= 3 else float("inf")
     t2 = mags[2 * len(mags) // 3] if len(mags) >= 3 else float("inf")
+    out = {
+        "small_delta": [r for r in rows if r["delta_mag"] <= t1],
+        "mid_delta": [r for r in rows if t1 < r["delta_mag"] <= t2],
+        "large_delta": [r for r in rows if r["delta_mag"] > t2],
+    }
+    # By move type: only orbit/lateral moves have parallax, so an in-place
+    # average cannot stand in for them (and vice versa).
+    for t in sorted({r.get("move_type", "inplace") for r in rows}):
+        out[f"move_{t}"] = [r for r in rows if r.get("move_type", "inplace") == t]
+    # By |turn| in FIXED bins. The terciles above are relative to whatever mix
+    # was scored, so they can never isolate the 40-60 deg range the thesis
+    # targets; these can, and they stay comparable across datasets and runs.
+    for lo, hi in TURN_BINS:
+        sub_ = [r for r in rows if lo <= abs(r.get("delta_yaw", 0.0)) < hi]
+        if sub_:
+            out[_turn_key(lo, hi)] = sub_
+    return out
+
+
+def _summarise_provenance(rows: List[dict]) -> dict:
+    """Overall + per-stratum aggregates (strata: _provenance_strata)."""
 
     def agg(subset: List[dict]) -> dict:
         if not subset:
@@ -2005,23 +2143,9 @@ def _summarise_provenance(rows: List[dict]) -> dict:
                                 if r.get("gen_steps") is not None]),
         }
 
-    out = {
-        "all": agg(rows),
-        "small_delta": agg([r for r in rows if r["delta_mag"] <= t1]),
-        "mid_delta": agg([r for r in rows if t1 < r["delta_mag"] <= t2]),
-        "large_delta": agg([r for r in rows if r["delta_mag"] > t2]),
-    }
-    # By move type: only orbit/lateral moves have parallax, so an in-place
-    # average cannot stand in for them (and vice versa).
-    for t in sorted({r.get("move_type", "inplace") for r in rows}):
-        out[f"move_{t}"] = agg([r for r in rows if r.get("move_type", "inplace") == t])
-    # By |turn| in FIXED bins. The terciles above are relative to whatever mix
-    # was scored, so they can never isolate the 40-60 deg range the thesis
-    # targets; these can, and they stay comparable across datasets and runs.
-    for lo, hi in TURN_BINS:
-        sub_ = [r for r in rows if lo <= abs(r.get("delta_yaw", 0.0)) < hi]
-        if sub_:
-            out[_turn_key(lo, hi)] = agg(sub_)
+    out = {"all": agg(rows)}
+    for key, sub_ in _provenance_strata(rows).items():
+        out[key] = agg(sub_)
     return out
 
 
@@ -2120,7 +2244,8 @@ def eval_identity(checkpoint: str, data_dir: str, output: str,
                   known_blend: Optional[float] = None,
                   cfg: Optional[Config] = None, split: str = "val",
                   use_ema: bool = True,
-                  allow_ema_mismatch: bool = False):
+                  allow_ema_mismatch: bool = False,
+                  actor_guidance: Optional[float] = None):
     """
     Is the person at +40 degrees the SAME person?
 
@@ -2159,7 +2284,8 @@ def eval_identity(checkpoint: str, data_dir: str, output: str,
                          guidance_scale_override=guidance_scale,
                          known_blend_override=known_blend,
                          use_ema=use_ema,
-                         allow_ema_mismatch=allow_ema_mismatch)
+                         allow_ema_mismatch=allow_ema_mismatch,
+                         actor_guidance_override=actor_guidance)
     embedder = ActorEmbedder(bundle.device)
     percep = PerceptualScorer(bundle.device)
     records = []
@@ -2243,6 +2369,7 @@ def eval_identity(checkpoint: str, data_dir: str, output: str,
                  f"{MIN_IDENTITY_SHORT_SIDE}px (see MIN_IDENTITY_BOX)")
     out = {"checkpoint": checkpoint, "epoch": bundle.epoch, "split": split,
            "ema": bundle.ema_status, "backend": bundle.backend,
+           "actor_guidance": bundle.actor_guidance,
            **_run_stamp(),
            "n_actors": len(records), "min_identity_box": min_identity_box,
            "skipped_small_boxes": skipped_small,
@@ -2526,7 +2653,7 @@ def eval_amodal(checkpoint: str, data_dir: str, output: str, n_samples: int = 0,
                 known_blend: Optional[float] = None,
                 cfg: Optional[Config] = None, split: str = "val",
                 use_ema: bool = True, allow_ema_mismatch: bool = False,
-                min_px: int = 20):
+                min_px: int = 20, actor_guidance: Optional[float] = None):
     """
     THE AMODAL MEASUREMENT (plan item G, made exact). For every actor with
     amodal ground truth, its pixels in the real target frame are split by
@@ -2551,7 +2678,8 @@ def eval_amodal(checkpoint: str, data_dir: str, output: str, n_samples: int = 0,
     bundle = load_bundle(checkpoint, pretrained_model, mixed_precision, cfg,
                          guidance_scale_override=guidance_scale,
                          known_blend_override=known_blend,
-                         use_ema=use_ema, allow_ema_mismatch=allow_ema_mismatch)
+                         use_ema=use_ema, allow_ema_mismatch=allow_ema_mismatch,
+                         actor_guidance_override=actor_guidance)
     percep = PerceptualScorer(bundle.device)
     gate = AmodalGate()
     records: List[dict] = []
@@ -2622,7 +2750,8 @@ def eval_amodal(checkpoint: str, data_dir: str, output: str, n_samples: int = 0,
                                "a dataset collected by amodal_capture.py, with this split's town?")
     summary = _summarise_amodal(records)
     out = {"checkpoint": checkpoint, "epoch": bundle.epoch, "split": split,
-           "ema": bundle.ema_status, "backend": bundle.backend, **_run_stamp(),
+           "ema": bundle.ema_status, "backend": bundle.backend,
+           "actor_guidance": bundle.actor_guidance, **_run_stamp(),
            "n_samples": n_samples_used, "n_actors": len(records),
            "summary": summary, "records": records}
     Path(output).parent.mkdir(parents=True, exist_ok=True)
@@ -2759,7 +2888,8 @@ def export_views(checkpoint: str, image: Optional[str], output_dir: str,
                  known_blend: Optional[float] = None,
                  cfg: Optional[Config] = None, split: str = "val",
                  use_ema: bool = True,
-                 allow_ema_mismatch: bool = False):
+                 allow_ema_mismatch: bool = False,
+                 actor_guidance: Optional[float] = None):
     """
     Turn ONE unlabelled street photograph into N labelled novel views
     (in-place rotations: + pitch = tilt down, + height = up).
@@ -2797,7 +2927,8 @@ def export_views(checkpoint: str, image: Optional[str], output_dir: str,
                          guidance_scale_override=guidance_scale,
                          known_blend_override=known_blend,
                          use_ema=use_ema,
-                         allow_ema_mismatch=allow_ema_mismatch)
+                         allow_ema_mismatch=allow_ema_mismatch,
+                         actor_guidance_override=actor_guidance)
     assets, src_label = resolve_scene(cfg, image, data_dir, sample_index, split)
     log.info(f"Parsed {src_label} (once, reused for all {len(yaws)} views)")
     log.info(f"Scene graph: {len(assets.persons)} people, {len(assets.vehicles)} vehicles")
@@ -3055,7 +3186,8 @@ def edit_scene(checkpoint: str, image: Optional[str], edit: str, output: str,
                known_blend: Optional[float] = None,
                cfg: Optional[Config] = None, split: str = "val",
                use_ema: bool = True,
-               allow_ema_mismatch: bool = False):
+               allow_ema_mismatch: bool = False,
+               actor_guidance: Optional[float] = None):
     """
     Render the same novel view with and without a scene-graph edit.
 
@@ -3079,7 +3211,8 @@ def edit_scene(checkpoint: str, image: Optional[str], edit: str, output: str,
                          guidance_scale_override=guidance_scale,
                          known_blend_override=known_blend,
                          use_ema=use_ema,
-                         allow_ema_mismatch=allow_ema_mismatch)
+                         allow_ema_mismatch=allow_ema_mismatch,
+                         actor_guidance_override=actor_guidance)
     assets, src_label = resolve_scene(cfg, image, data_dir, sample_index, split)
     log.info(f"Source: {src_label}")
     ids = [int(a["instance_id"]) for a in assets.actors]
@@ -3253,7 +3386,8 @@ def orbit(checkpoint: str, image: Optional[str], output: str,
           cfg: Optional[Config] = None, split: str = "val",
           in_place: bool = False, max_step_deg: float = 0.0,
           use_ema: bool = True,
-          allow_ema_mismatch: bool = False):
+          allow_ema_mismatch: bool = False,
+          actor_guidance: Optional[float] = None):
     """
     Sweep from -max_yaw to +max_yaw and write the strip.
 
@@ -3287,7 +3421,8 @@ def orbit(checkpoint: str, image: Optional[str], output: str,
                          guidance_scale_override=guidance_scale,
                          known_blend_override=known_blend,
                          use_ema=use_ema,
-                         allow_ema_mismatch=allow_ema_mismatch)
+                         allow_ema_mismatch=allow_ema_mismatch,
+                         actor_guidance_override=actor_guidance)
     assets, src_label = resolve_scene(cfg, image, data_dir, sample_index, split)
     log.info(f"Source: {src_label}")
     yaws = list(np.linspace(-max_yaw, max_yaw, steps))
@@ -3430,7 +3565,9 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
              cfg: Optional[Config] = None, split: str = "val",
              max_step_deg: float = 0.0, max_step_m: float = 4.0,
              use_ema: bool = True,
-             allow_ema_mismatch: bool = False):
+             allow_ema_mismatch: bool = False,
+             actor_guidance: Optional[float] = None,
+             seed: int = 0):
     """
     eval_provenance and eval_identity in a SINGLE pass.
 
@@ -3447,13 +3584,21 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
     helpers, and the two JSONs stay comparable with the split versions. This is
     a scheduling change, not a measurement change -- and the split commands
     remain available for spot checks.
+
+    `seed` (2026-10-19): the sampler's noise seed, the same for every sample
+    and both backends. 0 is what every earlier JSON used, so they stay
+    comparable. A seed-AVERAGED evaluation -- declared before looking, to cut
+    the sampling noise in a paired gap of ~0.1 dB -- runs this once per seed
+    into its own results root (the sbatch's EVAL_SEED) and combines them with
+    `merge_seeds`; the merged root is a drop-in for `compare`.
     """
     cfg = cfg or Config()
     bundle = load_bundle(checkpoint, pretrained_model, mixed_precision, cfg,
                          guidance_scale_override=guidance_scale,
                          known_blend_override=known_blend,
                          use_ema=use_ema,
-                         allow_ema_mismatch=allow_ema_mismatch)
+                         allow_ema_mismatch=allow_ema_mismatch,
+                         actor_guidance_override=actor_guidance)
     percep = PerceptualScorer(bundle.device)
     embedder = ActorEmbedder(bundle.device)
 
@@ -3469,7 +3614,7 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
             # THE one generation. Everything below reads from it.
             gen, n_steps = _generate_for_eval(bundle, assets, coarse, hole, seg_t,
                                               move, num_inference_steps,
-                                              max_step_deg, max_step_m)
+                                              max_step_deg, max_step_m, seed=seed)
             tgt = _to_uint8(batch["tgt_rgb"][i])
             _require_same(gen, tgt, "generated view", "target frame")
             _require_same(coarse, tgt, "coarse render", "target frame")
@@ -3563,9 +3708,18 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
         failures.raise_summary()
 
     prov_summary = _summarise_provenance(rows)
+    # seed and actor_guidance (2026-10-19) are recorded because neither is
+    # reconstructible afterwards, and merge_seeds / compare read them. So is
+    # the rest of what fixes the measurement (split, step caps, sampler steps,
+    # precision): merge_seeds refuses to average passes that differ in any of
+    # them, and before this header carried them that check could never fire.
+    run_setup = {"split": split, "max_step_deg": max_step_deg, "max_step_m": max_step_m,
+                 "num_inference_steps": num_inference_steps,
+                 "mixed_precision": mixed_precision}
     prov = {"checkpoint": checkpoint, "epoch": bundle.epoch,
             "guidance_scale": bundle.guidance_scale,
             "known_blend": bundle.known_blend,
+            "actor_guidance": bundle.actor_guidance, "seed": seed, **run_setup,
             "ema": bundle.ema_status, "backend": bundle.backend,
             **_run_stamp(),
             "n_scored": len(rows), "summary": prov_summary, "rows": rows}
@@ -3583,6 +3737,9 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
                      f"{MIN_IDENTITY_SHORT_SIDE}px")
         ident = {"checkpoint": checkpoint, "epoch": bundle.epoch,
                  "ema": bundle.ema_status, "backend": bundle.backend,
+                 "guidance_scale": bundle.guidance_scale,
+                 "known_blend": bundle.known_blend,
+                 "actor_guidance": bundle.actor_guidance, "seed": seed, **run_setup,
                  **_run_stamp(),
                  "n_actors": len(records), "min_identity_box": min_identity_box,
                  "skipped_small_boxes": skipped_small,
@@ -3597,6 +3754,294 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+#  MERGE_SEEDS -- seed-averaged evaluation (2026-10-19)
+# ─────────────────────────────────────────────────────────────────────────────
+# The method leads ControlNet by +0.13 dB PSNR at d 0.12 (RECIPE=parity), and
+# part of every per-sample difference is the sampler's noise draw. Scoring each
+# sample under K seeds and averaging per sample BEFORE pairing shrinks that
+# part ~1/K, for K eval passes and nothing else changed: same samples, same
+# metrics, same summaries, same `compare`. K is declared before looking.
+#
+# Every row field eval_all writes is classified here, read off the dicts it
+# builds (and checked against the JSONs its selftest writes):
+#   KEY   -- pairs a row across seeds;
+#   FIXED -- a function of the sample alone (camera, geometry, the coarse
+#            render and everything scored from it, the actor boxes): must
+#            agree across seeds, and is kept;
+#   GEN   -- computed from the generated image: averaged (nanmean).
+# A field in none of them STOPS the merge. A new metric has to be classified
+# on purpose, not averaged or copied by default.
+_PROV_KEY = ("sample",)
+_PROV_FIXED = ("move_type", "delta_pitch", "delta_yaw", "delta_mag", "shift_m",
+               "hole_frac", "sky_frac", "disocc_frac", "n_actors",
+               "outside_frac", "inside_frac", "gen_steps",
+               "coarse_psnr_all", "coarse_psnr_known", "coarse_psnr_hole",
+               "coarse_psnr_disocc", "coarse_lpips_all", "coarse_lpips_disocc",
+               "coarse_lpips_known", "coarse_lpips_outside", "coarse_lpips_inside",
+               "coarse_lpcal_disocc", "coarse_lpcal_known")
+_PROV_GEN = ("psnr_all", "ssim_all", "psnr_known", "psnr_hole", "psnr_disocc",
+             "psnr_sky", "lpips_all", "lpips_disocc", "lpips_known",
+             "lpips_outside", "lpips_inside", "lpcal_disocc", "lpcal_known")
+_IDENT_KEY = ("sample", "instance_id")
+_IDENT_FIXED = ("category", "delta_mag", "move_type", "tgt_visibility",
+                "source_area_px", "src_visibility", "src_visibility_exact",
+                "box_w", "box_h", "actor_psnr_coarse", "actor_lpips_coarse",
+                "actor_lpcal_coarse", "cos_target", "cos_coarse")
+_IDENT_GEN = ("actor_psnr_model", "actor_lpips_model", "actor_lpcal_model",
+              "cos_model", "cos_other")
+# Header fields. MUST_MATCH: a difference means the roots measured different
+# things -- refused. PER_RUN: differ per seed pass by design (recorded in
+# merged_from). DERIVED: rebuilt from the merged rows. Anything else must
+# simply agree across the roots, or the merge stops.
+_MERGE_MUST_MATCH = ("epoch", "ema", "backend", "guidance_scale", "known_blend",
+                     "actor_guidance", "split", "max_step_deg", "max_step_m",
+                     "num_inference_steps", "mixed_precision",
+                     "min_identity_box", "skipped_small_boxes")
+_MERGE_PER_RUN = ("checkpoint", "slurm_job_id", "written_at", "seed")
+_MERGE_DERIVED = ("n_scored", "summary", "rows", "n_actors", "records")
+
+
+def _same_value(a, b) -> bool:
+    """Equality for seed-independent values. Floats get a small tolerance:
+    the coarse-render perceptual scores run through VGG on whichever GPU each
+    pass got, and must not stop a merge over the last few bits."""
+    if a is None or b is None:
+        return a is None and b is None
+    if isinstance(a, (bool, str)) or isinstance(b, (bool, str)):
+        return a == b
+    if isinstance(a, int) and isinstance(b, int):        # counts, ids, epochs: exact
+        return a == b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        if isinstance(a, float) and isinstance(b, float) and math.isnan(a) and math.isnan(b):
+            return True
+        return math.isclose(a, b, rel_tol=1e-4, abs_tol=1e-6)
+    return a == b
+
+
+def _merge_rows(per_root: List[List[dict]], roots: List[str], key: tuple,
+                fixed: tuple, gen: tuple, what: str) -> List[dict]:
+    """One merged row per KEY, in the first root's order (see _PROV_KEY)."""
+    known = set(key) | set(fixed) | set(gen)
+    index = []
+    for rows, root in zip(per_root, roots):
+        d = {}
+        for r in rows:
+            unknown = sorted(set(r) - known)
+            if unknown:
+                raise SystemExit(
+                    f"merge_seeds: {what} in {root} has unclassified field(s) "
+                    f"{unknown}. Add each to the FIXED or GEN list beside "
+                    f"merge_seeds (seed-independent or generation-dependent) "
+                    f"before merging -- refusing to guess.")
+            k = tuple(r[f] for f in key)
+            if k in d:
+                raise SystemExit(f"merge_seeds: {what} {k} appears twice in {root}")
+            d[k] = r
+        index.append(d)
+    ref = set(index[0])
+    for d, root in zip(index[1:], roots[1:]):
+        if set(d) != ref:
+            a_only, b_only = sorted(ref - set(d)), sorted(set(d) - ref)
+            raise SystemExit(
+                f"merge_seeds: {what} sets differ -- {len(a_only)} only in "
+                f"{roots[0]} (e.g. {a_only[:3]}), {len(b_only)} only in {root} "
+                f"(e.g. {b_only[:3]}). A sample that failed in one pass cannot "
+                f"be averaged over seeds it does not have; re-run that pass.")
+    merged = []
+    for r0 in per_root[0]:
+        k = tuple(r0[f] for f in key)
+        recs = [d[k] for d in index]
+        for r, root in zip(recs[1:], roots[1:]):
+            if set(r) != set(r0):
+                raise SystemExit(
+                    f"merge_seeds: {what} {k} has fields {sorted(set(r0) ^ set(r))} "
+                    f"in only one of {roots[0]} / {root} -- the passes ran with "
+                    f"different scorers (e.g. `lpips` installed for one only).")
+        out = {}
+        for f, v0 in r0.items():
+            vals = [r[f] for r in recs]
+            if f in key:
+                out[f] = v0
+            elif f in fixed:
+                for v, root in zip(vals[1:], roots[1:]):
+                    if not _same_value(v0, v):
+                        raise SystemExit(
+                            f"merge_seeds: {what} {k}: seed-independent field {f!r} "
+                            f"is {v0!r} in {roots[0]} but {v!r} in {root} -- these "
+                            f"passes did not score the same scenes with the same code.")
+                out[f] = v0
+            else:
+                present = [v for v in vals if v is not None]
+                if not present:
+                    out[f] = None
+                elif len(present) != len(vals):
+                    # None = "stratum too small to score", a property of the
+                    # mask, so it cannot differ between seeds of one sample.
+                    raise SystemExit(f"merge_seeds: {what} {k}: {f!r} is None in some "
+                                     f"seeds only ({vals}) -- refusing to average a subset.")
+                else:
+                    arr = np.asarray(present, dtype=np.float64)
+                    out[f] = (float(np.nanmean(arr)) if not np.isnan(arr).all()
+                              else float("nan"))
+        merged.append(out)
+    return merged
+
+
+def _merge_headers(heads: List[dict], roots: List[str], what: str) -> dict:
+    """The merged JSON's header: R0's keys and order, MUST_MATCH checked,
+    per-pass fields replaced by `seeds` / `merged_from`."""
+    for h, root in zip(heads, roots):
+        if "seeds" in h or "merged_from" in h:
+            raise SystemExit(f"merge_seeds: {root}'s {what} is already a merge -- "
+                             f"merge the per-seed roots directly, so every seed "
+                             f"carries equal weight.")
+    seeds = [int(h.get("seed", 0) or 0) for h in heads]   # pre-2026-10-19 = seed 0
+    if len(set(seeds)) != len(seeds):
+        raise SystemExit(f"merge_seeds: duplicate seeds {seeds} across {roots} -- "
+                         f"the same draw twice is not two samples of the noise.")
+    keys = list(dict.fromkeys(k for h in heads for k in h))
+    first = {}
+    for k in keys:
+        if k in _MERGE_PER_RUN or k in _MERGE_DERIVED:
+            continue
+        # Compared among the roots that RECORD the key: an identity JSON from
+        # before 2026-10-19 has no guidance_scale (its provenance twin, checked
+        # too, does). actor_guidance is the exception: absent means off.
+        have = [(r, h.get(k)) for r, h in zip(roots, heads)
+                if k in h or k == "actor_guidance"]
+        first[k] = have[0][1]
+        bad = [(r, v) for r, v in have[1:] if not _same_value(have[0][1], v)]
+        if bad:
+            kind = "must match" if k in _MERGE_MUST_MATCH else "is not per-seed"
+            raise SystemExit(
+                f"merge_seeds: refusing to merge {what}: {k!r} {kind} but differs -- "
+                f"{have[0][0]}={have[0][1]!r}, " + ", ".join(f"{r}={v!r}" for r, v in bad))
+    import datetime
+    out = {}
+    for k in keys:
+        if k == "seed":
+            out["seeds"] = seeds
+        elif k == "slurm_job_id":
+            # Joined, so compare's same-job check still pairs two merges made
+            # from the same set of passes and flags two that were not. None if
+            # ANY pass is unstamped (2026-10-19): a joined '?+?' is truthy and
+            # read as a job id, which silenced compare's "predates run
+            # stamping" warning. Each pass's id stays in merged_from.
+            ids = [h.get(k) for h in heads]
+            out[k] = "+".join(str(i) for i in ids) if all(ids) else None
+        elif k == "written_at":
+            out[k] = datetime.datetime.now().isoformat(timespec="seconds")
+        elif k in _MERGE_DERIVED:
+            out[k] = None                         # filled by the caller
+        elif k == "checkpoint":
+            out[k] = heads[0].get(k)              # each pass's is in merged_from
+        else:
+            out[k] = first[k]
+    out.setdefault("seeds", seeds)
+    out["merged_from"] = [{"root": r, "seed": s, "slurm_job_id": h.get("slurm_job_id"),
+                           "written_at": h.get("written_at"),
+                           "checkpoint": h.get("checkpoint")}
+                          for r, s, h in zip(roots, seeds, heads)]
+    return out
+
+
+def merge_seeds(roots: List[str], backends: List[str], out_root: str) -> dict:
+    """
+    Average eval_all results over sampler seeds, per sample (and per actor).
+
+    Each root is one eval_all pass (pipeline2_provenance.sbatch EVAL_SEED=k
+    writes <split>_seed<k>; seed 0 is the plain root). Per backend: the sample
+    sets and (sample, instance_id) sets must be identical, seed-independent
+    fields must agree, and epoch / ema / guidance_scale / actor_guidance /
+    known_blend (and, where both record them, split / max_step_* /
+    num_inference_steps / mixed_precision) must match -- otherwise it
+    refuses. Generation-dependent fields are averaged; summaries are
+    recomputed with the same _summarise_provenance / _summarise_identity
+    eval_all uses, so
+    <out_root>/<backend>/ is a drop-in for `compare`. run_info.json is copied
+    from the first root. K=1 reproduces its input.
+    """
+    import shutil
+    if not roots:
+        raise SystemExit("merge_seeds: no --roots given")
+    out_p = Path(out_root).resolve()
+    if any(Path(r).resolve() == out_p for r in roots):
+        raise SystemExit(f"merge_seeds: --out_root {out_root} is one of the inputs")
+    report = {}
+    for b in backends:
+        provs, idents, ident_roots = [], [], []
+        for r in roots:
+            f = Path(r) / b / "provenance_eval.json"
+            if not f.exists():
+                raise SystemExit(f"merge_seeds: missing {f}")
+            provs.append(json.loads(f.read_text()))
+            fi = Path(r) / b / "identity_eval.json"
+            if fi.exists():
+                idents.append(json.loads(fi.read_text()))
+                ident_roots.append(r)
+        if idents and len(idents) != len(roots):
+            missing = [r for r in roots if r not in ident_roots]
+            raise SystemExit(f"merge_seeds: {b}: identity_eval.json missing under "
+                             f"{missing} but present elsewhere")
+
+        head = _merge_headers(provs, roots, f"{b}/provenance_eval.json")
+        rows = _merge_rows([p.get("rows", []) for p in provs], roots,
+                           _PROV_KEY, _PROV_FIXED, _PROV_GEN, f"{b} sample")
+        head["n_scored"] = len(rows)
+        head["summary"] = _summarise_provenance(rows)
+        head["rows"] = rows
+        # The seed noise floor itself: each pass's headline means. Their
+        # spread is what one seed's table could not resolve.
+        spec = dict(_LIFT_SPECS)
+        per_seed = {}
+        for name in ("psnr_all", "D-LIFT", "P-LIFT", "KEPT"):
+            ms = []
+            for p in provs:
+                v = [spec[name](r) for r in p.get("rows", [])]
+                v = [x for x in v if x is not None]
+                ms.append(float(np.mean(v)) if v else None)
+            per_seed[name] = ms
+        head["per_seed_means"] = per_seed
+        dst = Path(out_root) / b
+        dst.mkdir(parents=True, exist_ok=True)
+        with open(dst / "provenance_eval.json", "w") as f:
+            json.dump(head, f, indent=2)
+
+        n_act = 0
+        if idents:
+            ih = _merge_headers(idents, roots, f"{b}/identity_eval.json")
+            recs = _merge_rows([d.get("records", []) for d in idents], roots,
+                               _IDENT_KEY, _IDENT_FIXED, _IDENT_GEN, f"{b} actor")
+            ih["n_actors"] = n_act = len(recs)
+            ih["summary"] = _summarise_identity(recs) if recs else {}
+            ih["records"] = recs
+            with open(dst / "identity_eval.json", "w") as f:
+                json.dump(ih, f, indent=2)
+
+        infos = [Path(r) / b / "run_info.json" for r in roots]
+        if infos[0].exists():
+            shutil.copyfile(infos[0], dst / "run_info.json")
+            srcs = set()
+            for fi in infos:
+                if fi.exists():
+                    srcs.add(json.loads(fi.read_text()).get("source_checkpoint"))
+            if len(srcs) > 1:
+                log.warning(f"merge_seeds: {b}: the passes snapshotted different source "
+                            f"checkpoints {sorted(map(str, srcs))} (same epoch, or the "
+                            f"merge would have refused). run_info.json is {roots[0]}'s.")
+        log.info(f"merge_seeds: {b}: {len(roots)} seed(s) {head['seeds']}, "
+                 f"{len(rows)} samples, {n_act} actors -> {dst}")
+        for name, ms in per_seed.items():
+            v = [m for m in ms if m is not None]
+            if len(v) > 1:
+                log.info(f"    {name:<9} per-seed means "
+                         + " ".join(f"{m:+.4f}" for m in v)
+                         + f"   sd {float(np.std(v, ddof=1)):.4f}")
+        report[b] = {"n_samples": len(rows), "n_actors": n_act, "seeds": head["seeds"]}
+    return report
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 #  SWEEP -- tune the inference-time knobs, no retraining
 # ─────────────────────────────────────────────────────────────────────────────
 def sweep(checkpoint: str, data_dir: str, output: str,
@@ -3605,7 +4050,8 @@ def sweep(checkpoint: str, data_dir: str, output: str,
           n_samples: int = 64, num_inference_steps: int = 30,
           mixed_precision: str = "no", pretrained_model: Optional[str] = None,
           cfg: Optional[Config] = None, use_ema: bool = True,
-          allow_ema_mismatch: bool = False, split: str = "val"):
+          allow_ema_mismatch: bool = False, split: str = "val",
+          actor_guidances: Optional[List[Optional[float]]] = None):
     """
     Score a grid of INFERENCE-time settings on one fixed subset.
 
@@ -3630,15 +4076,60 @@ def sweep(checkpoint: str, data_dir: str, output: str,
 
     Reports P-LIFT (the metric that carries the claim), whole-image PSNR, and
     per-actor perceptual lift for each cell, sorted by P-LIFT.
+
+    actor_guidances (2026-10-19) is a third axis: the actor-token CFG scale,
+    None = off (the two-branch sampler). Default [None] = the old 2-D grid.
+    Compositional only; on ControlNet, and on a no-actor-token ablation, it
+    collapses to [None] with a warning rather than scoring identical cells
+    under different labels. For the same reason a cell the sampler would run
+    two-branch anyway (g_a == g, or whatever else pcomp.use_actor_guidance
+    rules out: _actor_guidance_inert) is scored once, as actor guidance off.
     """
     cfg = cfg or Config()
     guidance = guidance or [1.0, 2.0, 3.0, 5.0, 7.0]
     bundle = load_bundle(checkpoint, pretrained_model, mixed_precision, cfg,
                          use_ema=use_ema, allow_ema_mismatch=allow_ema_mismatch)
     known_blends = known_blends or [0.0]
+    actor_guidances = list(dict.fromkeys(actor_guidances or [None]))
+    if bundle.backend != "compositional" and actor_guidances != [None]:
+        log.warning(f"--actor_guidances {actor_guidances} ignored: the "
+                    f"{bundle.backend} backend has no actor-token stream.")
+        actor_guidances = [None]
+    if getattr(bundle.slc, "abl_no_actor_tokens", False) and actor_guidances != [None]:
+        log.warning(f"--actor_guidances {actor_guidances} ignored: this checkpoint is "
+                    f"a no-actor-token ablation (abl_no_actor_tokens), so there is no "
+                    f"actor stream to guide.")
+        actor_guidances = [None]
+    for ga in actor_guidances:          # validates, and warns once if OOD
+        if ga is not None:
+            _check_actor_guidance(ga, bundle.slc)
+            break
     percep = PerceptualScorer(bundle.device)
 
-    grid = [(g, kb) for g in guidance for kb in known_blends]
+    # A cell the sampler runs two-branch anyway (g_a == g, and whatever else
+    # pcomp.use_actor_guidance rules out) is the same images as that g's off
+    # cell: map it there and score it once (2026-10-19), so no row carries a
+    # lever that did not run. Only the remap is de-duplicated; with nothing
+    # inert the grid is the old one.
+    grid, inert, via_inert = [], [], set()
+    for g in guidance:
+        for kb in known_blends:
+            for ga in actor_guidances:
+                cell = (g, kb, ga)
+                if ga is not None and _actor_guidance_inert(bundle.slc, g, ga):
+                    inert.append((g, ga))
+                    cell = (g, kb, None)
+                    if cell in grid:
+                        continue
+                    via_inert.add(cell)
+                elif cell in via_inert:
+                    continue
+                grid.append(cell)
+    if inert:
+        log.warning(f"{len(set(inert))} (guidance, actor_guidance) pair(s) are inert -- "
+                    f"pcomp.use_actor_guidance runs the two-branch sampler for them "
+                    f"(e.g. g_a == g) -- and are scored once as actor guidance off: "
+                    f"{sorted(set(inert))}")
     acc = {cell: {"plift": [], "psnr": [], "actor_plift": []} for cell in grid}
     failures = _FailureTracker("sweep")
     n_done = 0
@@ -3665,24 +4156,26 @@ def sweep(checkpoint: str, data_dir: str, output: str,
         c_actor = [percep.distance(_crop(coarse, b), _crop(tgt, b))
                    for b in actor_boxes]
 
-        for (g, kb) in grid:
+        for cell in grid:
+            g, kb, ga = cell
             bundle.guidance_scale = g
             bundle.known_blend = kb
+            bundle.actor_guidance = ga
             try:
                 gen = generate_view(bundle, assets, coarse, hole, seg_t, move,
                                     num_inference_steps=num_inference_steps)
             except Exception as e:
-                log.warning(f"cell g={g} kb={kb} failed on "
+                log.warning(f"cell g={g} kb={kb} ga={ga} failed on "
                             f"{batch['sample_name'][i]}: {e}")
                 continue
             m_lp = percep.distance(gen, tgt, disocc_b)
             if m_lp is not None and c_lp is not None:
-                acc[(g, kb)]["plift"].append(c_lp - m_lp)
-            acc[(g, kb)]["psnr"].append(_psnr_uint8(gen, tgt))
+                acc[cell]["plift"].append(c_lp - m_lp)
+            acc[cell]["psnr"].append(_psnr_uint8(gen, tgt))
             for b, cb in zip(actor_boxes, c_actor):
                 mb = percep.distance(_crop(gen, b), _crop(tgt, b))
                 if mb is not None and cb is not None:
-                    acc[(g, kb)]["actor_plift"].append(cb - mb)
+                    acc[cell]["actor_plift"].append(cb - mb)
         n_done += 1
         if n_done % 10 == 0:
             log.info(f"  {n_done}/{n_samples} samples x {len(grid)} settings ...")
@@ -3691,11 +4184,11 @@ def sweep(checkpoint: str, data_dir: str, output: str,
         failures.raise_summary()
 
     rows = []
-    for (g, kb), d in acc.items():
+    for (g, kb, ga), d in acc.items():
         if not d["plift"]:
             continue
         rows.append({
-            "guidance_scale": g, "known_blend": kb,
+            "guidance_scale": g, "known_blend": kb, "actor_guidance": ga,
             "p_lift": float(np.mean(d["plift"])),
             "p_lift_sd": float(np.std(d["plift"], ddof=1)) if len(d["plift"]) > 1 else 0.0,
             "psnr_all": float(np.mean(d["psnr"])),
@@ -3710,7 +4203,12 @@ def sweep(checkpoint: str, data_dir: str, output: str,
     log.info(f"INFERENCE-KNOB SWEEP  ({bundle.backend}, epoch {bundle.epoch}, "
              f"n={n_done} samples, ema={bundle.ema_status})")
     log.info("=" * 84)
-    log.info(f"{'guidance':>9}{'known_blend':>13}{'P-LIFT':>10}{'+/-':>9}"
+    # The actor-guidance column only when that axis is in the grid, so a
+    # default sweep prints exactly the table it always did.
+    ag_axis = actor_guidances != [None]
+    log.info(f"{'guidance':>9}{'known_blend':>13}"
+             + (f"{'actor_g':>9}" if ag_axis else "")
+             + f"{'P-LIFT':>10}{'+/-':>9}"
              f"{'PSNR all':>10}{'actor P-LIFT':>14}{'':>4}")
     log.info("-" * 84)
     best = rows[0] if rows else None
@@ -3718,23 +4216,30 @@ def sweep(checkpoint: str, data_dir: str, output: str,
         mark = "  <-- best" if r is best else ""
         ap = (f"{r['actor_p_lift']:>14.4f}" if r["actor_p_lift"] is not None
               else f"{'--':>14}")
+        agc = ""
+        if ag_axis:
+            agc = (f"{r['actor_guidance']:>9.2f}" if r["actor_guidance"] is not None
+                   else f"{'off':>9}")
         # Standard error of the mean, so a difference between cells can be
         # judged instead of just ranked.
         sem = r["p_lift_sd"] / max(math.sqrt(r["n"]), 1.0)
-        log.info(f"{r['guidance_scale']:>9.1f}{r['known_blend']:>13.2f}"
-                 f"{r['p_lift']:>10.4f}{sem:>9.4f}{r['psnr_all']:>10.2f}"
+        log.info(f"{r['guidance_scale']:>9.1f}{r['known_blend']:>13.2f}" + agc
+                 + f"{r['p_lift']:>10.4f}{sem:>9.4f}{r['psnr_all']:>10.2f}"
                  + ap + mark)
     log.info("-" * 84)
     if best:
         cur = rows[0]
         base = next((r for r in rows if abs(r["guidance_scale"] - 3.0) < 1e-6
-                     and r["known_blend"] == 0.0), None)
+                     and r["known_blend"] == 0.0
+                     and r["actor_guidance"] is None), None)
         if base and base is not best:
             gain = best["p_lift"] - base["p_lift"]
             sem = math.sqrt(best["p_lift_sd"] ** 2 + base["p_lift_sd"] ** 2) / \
                 max(math.sqrt(best["n"]), 1.0)
             log.info(f"Best cell beats the current default (guidance 3.0, "
-                     f"known_blend 0) by {gain:+.4f} P-LIFT (~{gain/max(sem,1e-9):.1f} "
+                     f"known_blend 0"
+                     + (", actor guidance off" if ag_axis else "")
+                     + f") by {gain:+.4f} P-LIFT (~{gain/max(sem,1e-9):.1f} "
                      f"SEM). For scale, compare it with the paired P-LIFT gap "
                      f"in head_to_head.json.")
         elif base is best:
@@ -3999,6 +4504,13 @@ _LIFT_SPECS = [
     # calibrated-LPIPS twins; skipped (no rows) unless both runs had `lpips`
     ("P-LIFT_cal",    lambda r: _sub(r.get("coarse_lpcal_disocc"), r.get("lpcal_disocc"))),
     ("KEPT_cal",      lambda r: _sub(r.get("coarse_lpcal_known"), r.get("lpcal_known"))),
+    # 2026-10-19: P-LIFT split by WHY the pixel is a hole -- beyond the source
+    # frame (extrapolation) vs hidden inside it (disocclusion proper), where
+    # the actor tokens should matter most. Rows written before 2026-09-25 lack
+    # the fields and these are skipped, like the _cal twins. Appended last so
+    # every earlier metric keeps its place in the table and the JSON.
+    ("P-LIFT_out",    lambda r: _sub(r.get("coarse_lpips_outside"), r.get("lpips_outside"))),
+    ("P-LIFT_in",     lambda r: _sub(r.get("coarse_lpips_inside"), r.get("lpips_inside"))),
 ]
 
 
@@ -4069,13 +4581,95 @@ def _slope_ci(x: List[float], y: List[float], n_boot: int = 2000, seed: int = 0)
     return base, float(np.percentile(sl, 2.5)), float(np.percentile(sl, 97.5))
 
 
+# ── 2026-10-19: dependence- and multiplicity-aware versions ────────────────
+# PER-ACTOR rows are not independent: the actors of one frame share its
+# camera move, its coarse render and its noise draw, so an i.i.d. bootstrap
+# over actors treats eight correlated actors as eight samples and its CI is
+# too narrow. The cluster bootstrap resamples whole FRAMES (the unit that was
+# actually sampled). And the paired strata table runs one test per stratum,
+# so its verdicts are Holm-corrected within each metric.
+# Fewest frames (clusters) a per-actor cluster CI is given a verdict on: the
+# paired-strata n >= 30 rule. A percentile cluster bootstrap over a handful of
+# frames is far too narrow -- null false-positive rate at nominal 5%: 1.00 at
+# 1 frame, 0.50 at 2, 0.18 at 5, 0.09 at 10, 0.08 at 30 (review, 2026-10-19).
+ACTOR_CLUSTER_MIN_FRAMES = 30
+
+
+def _boot_mean_draws(diffs: List[float], groups: Optional[List] = None,
+                     n_boot: int = 5000, seed: int = 0) -> np.ndarray:
+    """Bootstrap distribution of the mean difference. groups=None: i.i.d.
+    over observations -- exactly the draws _bootstrap_ci makes for the same
+    seed. Otherwise over clusters: unique groups resampled with replacement,
+    statistic = sum of the drawn groups' diffs / their count."""
+    arr = np.asarray(diffs, dtype=np.float64)
+    rng = np.random.RandomState(seed)
+    if groups is None:
+        idx = rng.randint(0, len(arr), size=(n_boot, len(arr)))
+        return arr[idx].mean(axis=1)
+    codes: Dict = {}
+    gi = np.asarray([codes.setdefault(g, len(codes)) for g in groups])  # first-seen order
+    sums = np.bincount(gi, weights=arr, minlength=len(codes))
+    cnts = np.bincount(gi, minlength=len(codes)).astype(np.float64)
+    idx = rng.randint(0, len(codes), size=(n_boot, len(codes)))
+    return sums[idx].sum(axis=1) / cnts[idx].sum(axis=1)
+
+
+def _cluster_bootstrap_ci(diffs: List[float], groups: List, n_boot: int = 5000,
+                          seed: int = 0):
+    """Percentile 95% CI on the mean difference, resampling whole clusters
+    (here: frames). Same (mean, lo, hi) contract as _bootstrap_ci; with every
+    group a singleton it IS _bootstrap_ci."""
+    if not diffs:
+        return None, None, None
+    draws = _boot_mean_draws(diffs, groups, n_boot, seed)
+    return (float(np.mean(diffs)), float(np.percentile(draws, 2.5)),
+            float(np.percentile(draws, 97.5)))
+
+
+def _boot_p(draws: np.ndarray) -> float:
+    """Two-sided bootstrap p-value for 'mean difference = 0':
+    2 * min(P(mean* <= 0), P(mean* >= 0)), clipped to 1. With the same
+    draws, p < 0.05 exactly when _boot_ci95's interval excludes zero (not
+    always np.percentile's, which interpolates -- see there)."""
+    d = np.asarray(draws)
+    return float(min(1.0, 2.0 * min(float((d <= 0).mean()), float((d >= 0).mean()))))
+
+
+def _boot_ci95(draws: np.ndarray) -> Tuple[float, float]:
+    """95% percentile interval at the OUTER order statistics, no
+    interpolation: for n draws and k = floor((n-1)/40), the (k+1)-th smallest
+    and (k+1)-th largest. lo > 0 iff #(draws <= 0) <= k iff that count is
+    < n/40 iff _boot_p < 0.05 (and likewise for hi < 0), for every n. The
+    paired-strata table prints this beside p (2026-10-19): np.percentile's
+    linear interpolation could print a CI excluding 0 next to p = 0.050 and
+    verdict 'tie' (1 dataset in ~2000 in review)."""
+    srt = np.sort(np.asarray(draws, dtype=np.float64))
+    k = ((len(srt) - 1) * 25) // 1000                  # floor((n-1)/40), exact
+    return float(srt[k]), float(srt[len(srt) - 1 - k])
+
+
+def _holm(pvals: List[float]) -> List[float]:
+    """Holm step-down adjusted p-values, in the input order. Controls the
+    family-wise error rate with no independence assumption -- the strata
+    overlap (a tercile and a turn bin share samples), so that matters."""
+    m = len(pvals)
+    order = sorted(range(m), key=lambda i: pvals[i])
+    adj, run = [0.0] * m, 0.0
+    for rank, i in enumerate(order):
+        run = max(run, min(1.0, (m - rank) * float(pvals[i])))
+        adj[i] = run
+    return adj
+
+
 def actor_gallery(checkpoints: List[str], data_dir: str, identity_json: str,
                   output: str, labels: Optional[List[str]] = None, n: int = 30,
                   category: str = "person", which: str = "worst",
                   split: str = "val", num_inference_steps: int = 30,
                   mixed_precision: str = "no", pretrained_model: Optional[str] = None,
                   cfg: Optional[Config] = None, crop_px: int = 128,
-                  use_ema: bool = True, allow_ema_mismatch: bool = False) -> dict:
+                  use_ema: bool = True, allow_ema_mismatch: bool = False,
+                  seed: int = 0,
+                  actor_guidances: Optional[List[Optional[float]]] = None) -> dict:
     """
     LOOK AT THE ACTORS THE NUMBERS ARE ABOUT. Picks actors from an eval_all
     identity_eval.json -- by default the `n` people whose perceptual lift over
@@ -4089,6 +4683,9 @@ def actor_gallery(checkpoints: List[str], data_dir: str, identity_json: str,
     plain coarse render it was given -- while ControlNet was positive (+0.020).
     Over-sharpened texture is the guess; this is how to check it.
     `which`: worst | best | random (seeded). `category`: person | vehicle | all.
+    `seed` / `actor_guidances` (2026-10-19): the eval_all seed the JSON was
+    scored with, and one actor-guidance scale per checkpoint (None = off), so
+    a column labelled <run>__ag5 shows what that run actually generated.
     """
     cfg = cfg or Config()
     recs = json.loads(Path(identity_json).read_text()).get("records", [])
@@ -4109,8 +4706,14 @@ def actor_gallery(checkpoints: List[str], data_dir: str, identity_json: str,
     for r in picks:
         want.setdefault(r["sample"], []).append(r)
 
+    ags = list(actor_guidances or [])
+    if len(ags) > len(checkpoints):
+        raise SystemExit(f"{len(ags)} --actor_guidances for {len(checkpoints)} checkpoints")
+    ags += [None] * (len(checkpoints) - len(ags))
     bundles = [load_bundle(c, pretrained_model, mixed_precision, cfg, use_ema=use_ema,
-                           allow_ema_mismatch=allow_ema_mismatch) for c in checkpoints]
+                           allow_ema_mismatch=allow_ema_mismatch,
+                           actor_guidance_override=ag)
+               for c, ag in zip(checkpoints, ags)]
     labels = list(labels or []) + [Path(c).parent.name or Path(c).stem
                                    for c in checkpoints[len(labels or []):]]
 
@@ -4143,7 +4746,8 @@ def actor_gallery(checkpoints: List[str], data_dir: str, identity_json: str,
         coarse, hole, inst, _sky, seg_t = render_provenance(assets, move)
         tgt = _to_uint8(batch["tgt_rgb"][i])
         gens = [_generate_for_eval(b, assets, coarse, hole, seg_t, move,
-                                   num_inference_steps, 0.0, 4.0)[0] for b in bundles]
+                                   num_inference_steps, 0.0, 4.0, seed=seed)[0]
+                for b in bundles]
         boxes = {r["instance_id"]: r["bbox_xywh"] for r in actor_records(assets, inst, move)}
         for r in want[name]:
             box = boxes.get(r["instance_id"])
@@ -4193,11 +4797,56 @@ def actor_gallery(checkpoints: List[str], data_dir: str, identity_json: str,
 # ablation on a recipe variant, e.g. no_actor_tokens on the cap backbone).
 # The job script asks this code, so the names it accepts and the pairs it
 # compares are the ones the selftest checks.
+#
+# ACTOR-GUIDANCE ALIASES (2026-10-19): <name>__ag<value> is compositional run
+# <name> -- the same checkpoint dir -- sampled with --actor_guidance <value>,
+# into its own results dir, so `compare` pairs the inference lever against the
+# very run it is applied to. Names are [A-Za-z0-9_], so 'p' is the decimal
+# point: __ag5, __ag4p5. Refused for controlnet (no actor stream) and for an
+# alias of an alias. pipeline2_provenance.sbatch parses it with the same
+# pattern, after plan_compares has validated every name. Refused too for a
+# compositional_abl_no_actor_tokens* run (2026-10-19): it has no actor stream
+# either, so the alias would be a full eval_all identical to its base, labelled
+# with a lever that never ran (the loader would record it as None anyway).
 KNOWN_ABLATIONS = ("no_actor_tokens", "no_layout", "no_depth_rank", "source_labels")
 _NAME_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
+_AG_ALIAS = re.compile(r"^(.+)__ag([0-9]+(?:p[0-9]+)?)$")
+
+
+def split_backend_alias(name: str) -> Tuple[str, Optional[float]]:
+    """(base backend name, actor guidance or None). A name that is not a
+    well-formed alias comes back unchanged with None."""
+    m = _AG_ALIAS.match(name)
+    if not m:
+        return name, None
+    return m.group(1), float(m.group(2).replace("p", "."))
+
+
+def _actor_guidance_arg(s: str) -> Optional[float]:
+    """argparse type for actor-guidance values: a number >= 0 ('4.5', or
+    '4p5' as in a backend alias), or none/off for the two-branch sampler, so
+    a sweep grid can keep the baseline beside the lever."""
+    t = str(s).strip().lower()
+    if t in ("none", "off", "null"):
+        return None
+    try:
+        v = float(t.replace("p", "."))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not an actor-guidance value: {s!r}")
+    if not math.isfinite(v) or v < 0:
+        raise argparse.ArgumentTypeError(f"actor guidance must be finite and >= 0: {s!r}")
+    return v
 
 
 def backend_name_ok(name: str) -> bool:
+    if "__ag" in name:
+        base, ag = split_backend_alias(name)
+        # malformed (__ag4p, __agx), an alias of an alias, not compositional,
+        # or the no-actor-token ablation (nothing for the lever to guide)
+        if ag is None or "__ag" in base or not base.startswith("compositional") \
+                or base.startswith("compositional_abl_no_actor_tokens"):
+            return False
+        return backend_name_ok(base)
     if name in ("compositional", "controlnet"):
         return True
     if not name.startswith("compositional_") or not set(name) <= _NAME_CHARS \
@@ -4230,7 +4879,10 @@ def compare_plan(method: str, backends: List[str]) -> List[Tuple[str, str, str]]
     if bad:
         raise SystemExit(f"bad backend name(s) {bad}: expected compositional, controlnet, "
                          f"compositional_<run tag>, or compositional_abl_<ablation>[_<run tag>] "
-                         f"with <ablation> in {list(KNOWN_ABLATIONS)}")
+                         f"with <ablation> in {list(KNOWN_ABLATIONS)}; any compositional "
+                         f"name may carry an actor-guidance alias __ag<value> "
+                         f"('p' = decimal point: __ag5, __ag4p5), controlnet and "
+                         f"compositional_abl_no_actor_tokens* may not (no actor stream)")
     if method == "controlnet":
         raise SystemExit("METHOD must be a compositional backend, not controlnet")
     plan = [(method, "controlnet", h2h_filename(method, "controlnet"))]
@@ -4289,6 +4941,31 @@ def compare(results_root: str, backend_a: str = "compositional",
         log.warning("THE TWO BACKENDS USED DIFFERENT WEIGHT SETS (one EMA, one "
                     "raw). Every difference below is confounded by that. Re-run "
                     "the odd one out before quoting any of this.")
+    # HOW EACH SIDE WAS SAMPLED (2026-10-19). An actor-guidance alias differs
+    # from its base run in exactly one setting, and a seed-averaged root
+    # (merge_seeds) has less sampling noise than a single-seed one; both have
+    # to be visible next to the numbers. Pre-2026-10-19 JSONs: seed 0, off.
+    sampling = {}
+    for lab, d_ in (("a", da), ("b", db)):
+        sampling[lab] = {"guidance_scale": d_.get("guidance_scale"),
+                         "actor_guidance": d_.get("actor_guidance"),
+                         "known_blend": d_.get("known_blend"),
+                         "seeds": d_.get("seeds") or [d_.get("seed", 0)]}
+    log.info("sampling: " + " | ".join(
+        f"{lab.upper()} guidance={sm['guidance_scale']} actor_guidance="
+        f"{sm['actor_guidance']} seeds={sm['seeds']}" for lab, sm in sampling.items()))
+    if sorted(sampling["a"]["seeds"]) != sorted(sampling["b"]["seeds"]):
+        log.warning("A and B were sampled under DIFFERENT SEED SETS. The paired "
+                    "difference is still unbiased, but its noise is not what either "
+                    "side's own table suggests. Average both over the same seeds.")
+    # An alias and its base run (or two aliases of one run) must be the SAME
+    # checkpoint: the sbatch snapshots `latest` once per backend, and a
+    # training job writing meanwhile could hand them different epochs.
+    if split_backend_alias(backend_a)[0] == split_backend_alias(backend_b)[0] \
+            and da.get("epoch") != db.get("epoch"):
+        log.warning(f"{backend_a} and {backend_b} are the same run sampled two ways, "
+                    f"but were evaluated at DIFFERENT EPOCHS ({da.get('epoch')} vs "
+                    f"{db.get('epoch')}). The difference below is not the lever's alone.")
     log.info("=" * 88)
     log.info(f"{'metric':<12}{'mean diff':>11}{'95% CI':>21}{'win rate':>9}"
              f"{'d':>8}{'median':>10}{'verdict':>10}")
@@ -4297,6 +4974,7 @@ def compare(results_root: str, backend_a: str = "compositional",
     out = {"backend_a": backend_a, "backend_b": backend_b,
            "epoch_a": da.get("epoch"), "epoch_b": db.get("epoch"),
            "n_paired": len(shared), "metrics": {}, "delta_trend": {}}
+    out["sampling"] = sampling
 
     for name, fn in _LIFT_SPECS:
         diffs, wins, base_b = [], 0, []
@@ -4343,21 +5021,29 @@ def compare(results_root: str, backend_a: str = "compositional",
     # be CUT for iteration: the compositional-vs-ControlNet P-LIFT gap is
     # ~0.02, so a run only needs enough samples to resolve that.
     mde_lines = []
+    out["mde"] = {}
     for name, spec in out["metrics"].items():
         sd, nn = spec.get("sd_of_diffs"), spec.get("n", 0)
         if sd and nn:
             mde = 1.96 * sd / math.sqrt(nn)
+            # 80% power at alpha 0.05 (2.8 = 1.96 + 0.84, 2026-10-19): an
+            # effect exactly at the MDE above is detected only HALF the time,
+            # so n is planned against this one.
+            mde80 = 2.8 * sd / math.sqrt(nn)
             n_for_half = int(math.ceil((1.96 * sd / (abs(spec["mean_diff"]) / 2)) ** 2)) \
                 if spec["mean_diff"] else None
-            mde_lines.append((name, mde, spec["mean_diff"], n_for_half))
+            mde_lines.append((name, mde, mde80, spec["mean_diff"], n_for_half))
+            out["mde"][name] = {"mde95": mde, "mde80": mde80, "n": nn}
     if mde_lines:
         log.info("")
-        log.info(f"{'metric':<12}{'MDE at this n':>15}{'observed':>11}"
+        log.info(f"{'metric':<12}{'MDE at this n':>15}{'MDE80':>9}{'observed':>11}"
                  f"{'n to halve the CI':>20}")
-        for name, mde, obs, nh in mde_lines:
-            log.info(f"{name:<12}{mde:>15.4f}{obs:>+11.4f}"
+        for name, mde, mde80, obs, nh in mde_lines:
+            log.info(f"{name:<12}{mde:>15.4f}{mde80:>9.4f}{obs:>+11.4f}"
                      + (f"{nh:>20}" if nh else f"{'--':>20}"))
         log.info("MDE = smallest paired difference resolvable at 95% with this n.")
+        log.info("MDE80 = the difference this n detects with 80% power (2.8 SD/sqrt(n)).")
+        log.info("  Plan n against MDE80: an effect AT the MDE is a coin flip.")
         log.info("  A 'tie' on a metric whose MDE exceeds any plausible effect is")
         log.info("  an underpowered test, not a null result. Conversely, where the")
         log.info("  observed effect is several times the MDE, n can be cut for")
@@ -4375,6 +5061,76 @@ def compare(results_root: str, backend_a: str = "compositional",
     log.info("  the per-sample differences are skewed and MEDIAN is the honest summary.")
     log.info("=" * 88)
 
+    # ── PAIRED STRATA (2026-10-19) ───────────────────────────────────────
+    # The provenance table's own strata (delta terciles of the SHARED rows,
+    # move types, fixed |turn| bins -- _provenance_strata), as paired tests.
+    # Reading "A wins at large turns" off two tables' stratum means is how a
+    # +0.13 dB overall lead gets over-read. Each stratum is tested, and the
+    # verdicts are Holm-corrected within each metric: the strata are one
+    # family of looks at the same samples. Below n=30 a stratum is printed but
+    # not tested -- its bootstrap CI is unreliable and it would only dilute
+    # the family.
+    spec_fn = dict(_LIFT_SPECS)
+    out["strata"] = {}
+    try:
+        strata_keys = {sname: [r["sample"] for r in sub] for sname, sub in
+                       _provenance_strata([ra[k] for k in shared]).items()}
+    except KeyError:                      # rows without delta_mag: very old JSONs
+        strata_keys = {}
+    if strata_keys:
+        log.info("")
+        log.info("=" * 88)
+        log.info("PAIRED STRATA  (the provenance table's strata, A minus B; "
+                 "verdicts Holm-corrected per metric)")
+        log.info("=" * 88)
+        log.info(f"{'metric':<12}{'stratum':<14}{'n':>5}{'mean diff':>11}{'95% CI':>21}"
+                 f"{'d':>7}{'p':>7}{'p Holm':>8}{'verdict':>9}")
+        log.info("-" * 88)
+        for name in ("psnr_all", "D-LIFT", "P-LIFT", "P-LIFT_out", "KEPT"):
+            fn = spec_fn[name]
+            cells = {}
+            for sname, ks in strata_keys.items():
+                diffs = [fn(ra[k]) - fn(rb[k]) for k in ks
+                         if fn(ra[k]) is not None and fn(rb[k]) is not None]
+                if not diffs:
+                    continue
+                c = {"n": len(diffs), "mean_diff": float(np.mean(diffs)),
+                     "interpretable": len(diffs) >= 30, "ci95": [None, None],
+                     "cohens_d": None, "p_boot": None, "p_holm": None,
+                     "significant": False, "verdict": "not interpretable"}
+                if c["interpretable"]:
+                    draws = _boot_mean_draws(diffs)
+                    sd = float(np.std(diffs, ddof=1))
+                    c.update(ci95=list(_boot_ci95(draws)),     # agrees with p_boot
+                             cohens_d=(c["mean_diff"] / sd) if sd > 1e-12 else 0.0,
+                             p_boot=_boot_p(draws))
+                cells[sname] = c
+            if not cells:
+                continue
+            family = [sn for sn, c in cells.items() if c["interpretable"]]
+            for sn, ph in zip(family, _holm([cells[sn]["p_boot"] for sn in family])):
+                c = cells[sn]
+                c["p_holm"], c["significant"] = ph, bool(ph < 0.05)
+                c["verdict"] = (("A wins" if c["mean_diff"] > 0 else "B wins")
+                                if c["significant"] else "tie")
+            for sn, c in cells.items():
+                if c["interpretable"]:
+                    lo, hi = c["ci95"]
+                    log.info(f"{name:<12}{sn:<14}{c['n']:>5}{c['mean_diff']:>+11.4f}"
+                             f"{f'[{lo:+.4f}, {hi:+.4f}]':>21}{c['cohens_d']:>+7.2f}"
+                             f"{c['p_boot']:>7.3f}{c['p_holm']:>8.3f}{c['verdict']:>9}")
+                else:
+                    log.info(f"{name:<12}{sn:<14}{c['n']:>5}{c['mean_diff']:>+11.4f}"
+                             f"{'--':>21}{'--':>7}{'--':>7}{'--':>8}{'--':>9}"
+                             f"   <-- n<30, not interpretable")
+            out["strata"][name] = cells
+            log.info("-" * 88)
+        log.info("Holm-adjusted within each metric; p is the two-sided bootstrap p from the")
+        log.info("  same draws as the CI (outer order statistics, so CI excludes 0 iff")
+        log.info("  p < 0.05). One stratum winning while the rest tie is a")
+        log.info("  hypothesis for the next PRE-DECLARED run, not a finding of this one.")
+        log.info("=" * 88)
+
     # ── does the advantage grow with camera delta? ───────────────────────
     log.info("")
     log.info("=" * 88)
@@ -4382,6 +5138,7 @@ def compare(results_root: str, backend_a: str = "compositional",
     log.info("=" * 88)
     log.info(f"{'metric':<14}{'backend':<16}{'slope/10deg':>14}{'95% CI':>24}")
     log.info("-" * 88)
+    out["diff_slope"] = {}
     for name, fn in _LIFT_SPECS:
         for label, rows in ((backend_a, ra), (backend_b, rb)):
             xs, ys = [], []
@@ -4400,7 +5157,28 @@ def compare(results_root: str, backend_a: str = "compositional",
             out["delta_trend"].setdefault(name, {})[label] = {
                 "slope_per_10deg": 10 * sl, "ci95": [10 * lo, 10 * hi],
                 "significant": bool((10 * lo > 0) or (10 * hi < 0))}
-        log.info("-" * 88)
+        # THE DIFFERENCE'S OWN SLOPE (2026-10-19): the paired A - B per sample
+        # regressed on delta. "A's slope is significant and B's is not" does
+        # NOT show the advantage grows; only this row can. On a common sample
+        # set its OLS slope is exactly slope_A - slope_B, with a CI that keeps
+        # the pairing.
+        xs, ys = [], []
+        for k in shared:
+            va, vb = fn(ra[k]), fn(rb[k])
+            if va is not None and vb is not None:
+                xs.append(ra[k].get("delta_mag", 0.0))
+                ys.append(va - vb)
+        sl, lo, hi = _slope_ci(xs, ys)
+        if sl is not None:
+            dsig = (10 * lo > 0) or (10 * hi < 0)
+            log.info(f"{name:<14}{'difference':<16}{10*sl:>+14.4f}"
+                     + f"{f'[{10*lo:+.4f}, {10*hi:+.4f}]':>24}"
+                     + ("   SIGNIFICANT" if dsig else "   n.s."))
+            out["diff_slope"][name] = {"slope_per_10deg": 10 * sl,
+                                       "ci95": [10 * lo, 10 * hi],
+                                       "significant": bool(dsig), "n": len(xs)}
+        if name in out["delta_trend"] or name in out["diff_slope"]:
+            log.info("-" * 88)                # not after metrics with no rows
     log.info("ONLY quote a slope marked SIGNIFICANT. Tercile means are not a trend:")
     log.info("  job 63636572's P-LIFT terciles read 0.082 / 0.089 / 0.092 and looked like")
     log.info("  a clean rise, but the fitted slope is +0.0072/10deg with a CI that")
@@ -4409,6 +5187,9 @@ def compare(results_root: str, backend_a: str = "compositional",
     log.info("A SIGNIFICANT positive slope means the advantage genuinely GROWS with")
     log.info("  camera delta -- the differentiation claim, since reconstruction methods")
     log.info("  degrade off-trajectory. Quote the slope and its CI, never the terciles.")
+    log.info("The claim 'A's ADVANTAGE grows with delta' is the 'difference' row (A - B")
+    log.info("  per sample, regressed on delta). One backend's slope significant and the")
+    log.info("  other's not is NOT evidence for it; the difference row must be SIGNIFICANT.")
     log.info("=" * 88)
 
     # ── PER-ACTOR, PAIRED BY (sample, instance_id) ───────────────────────
@@ -4452,6 +5233,21 @@ def compare(results_root: str, backend_a: str = "compositional",
                 med_sv = float(np.median([aa[k]["src_visibility"] for k in sk]))
                 strata["src_occluded"] = [k for k in sk if aa[k]["src_visibility"] <= med_sv]
                 strata["src_visible"] = [k for k in sk if aa[k]["src_visibility"] > med_sv]
+            # 2026-10-19: where the actor-token claim should show. By move
+            # type (only orbit/lateral moves carry parallax), people on orbits
+            # (the motion that hides and reveals them), and people the SOURCE
+            # photo showed well (what the tokens are encoded from). "a&b" is
+            # an intersection. Reported under actor_cluster only; per_actor
+            # keeps exactly the strata (and i.i.d. numbers) it always had.
+            legacy_strata = set(strata)
+            for t in sorted({aa[k].get("move_type", "inplace") for k in keys}):
+                strata[f"move_{t}"] = [k for k in keys
+                                       if aa[k].get("move_type", "inplace") == t]
+            strata["person&move_orbit"] = [k for k in strata["person"]
+                                           if aa[k].get("move_type", "inplace") == "orbit"]
+            if "src_visible" in strata:
+                vis_keys = set(strata["src_visible"])
+                strata["person&src_visible"] = [k for k in strata["person"] if k in vis_keys]
             # (label, per-record value, higher-is-better)
             actor_specs = [
                 ("psnr_lift", lambda r: _sub(r.get("actor_psnr_model"),
@@ -4461,47 +5257,97 @@ def compare(results_root: str, backend_a: str = "compositional",
                 ("percep_cal", lambda r: _sub(r.get("actor_lpcal_coarse"),
                                               r.get("actor_lpcal_model"))),
             ]
+            W = 128
             log.info("")
-            log.info("=" * 88)
+            log.info("=" * W)
             log.info(f"PER-ACTOR PAIRED HEAD-TO-HEAD  ({len(keys)} actors matched "
                      f"by (sample, instance_id); {len(aa)} / {len(ab)} available)")
-            log.info("=" * 88)
-            log.info(f"{'metric':<12}{'stratum':<17}{'n':>5}{'mean diff':>10}"
-                     f"{'95% CI':>20}{'win':>6}{'d':>6}{'median':>9}{'verdict':>8}")
-            log.info("-" * 88)
+            log.info("=" * W)
+            log.info(f"{'metric':<12}{'stratum':<19}{'n':>5}{'frames':>7}{'mean diff':>10}"
+                     f"{'cluster 95% CI':>20}{'iid 95% CI':>20}{'deff':>6}"
+                     f"{'win':>6}{'d':>6}{'median':>9}{'verdict':>8}")
+            log.info("-" * W)
             out["per_actor"] = {}
+            out["actor_cluster"] = {}
+            n_actor_tests = 0
             for mname, fn in actor_specs:
                 for sname, ks in strata.items():
-                    diffs, wins = [], 0
+                    diffs, wins, frames = [], 0, []
                     for k in ks:
                         va, vb = fn(aa[k]), fn(ab[k])
                         if va is None or vb is None:
                             continue
                         diffs.append(va - vb)
                         wins += (va > vb)
+                        frames.append(k[0])
                     if len(diffs) < 10:
                         continue
-                    m, lo, hi = _bootstrap_ci(diffs)
+                    # i.i.d. over actors: exactly what _bootstrap_ci returned
+                    # here before (same draws), kept for per_actor and as the
+                    # reference the design effect is measured against.
+                    iid = _boot_mean_draws(diffs)
                     arr = np.asarray(diffs, float)
+                    m = float(arr.mean())
+                    lo, hi = float(np.percentile(iid, 2.5)), float(np.percentile(iid, 97.5))
                     sd = float(arr.std(ddof=1))
                     d = (m / sd) if sd > 1e-12 else 0.0
                     med = float(np.median(arr))
                     wr = wins / len(diffs)
                     sig = (lo > 0 or hi < 0)
-                    verdict = ("A wins" if m > 0 else "B wins") if sig else "tie"
                     flag = _skew_flag(m, med, d, wr)
-                    log.info(f"{mname:<12}{sname:<17}{len(diffs):>5}{m:>+10.4f}"
-                             f"{f'[{lo:+.4f}, {hi:+.4f}]':>20}"
-                             f"{100*wr:>5.0f}%{d:>+6.2f}{med:>+9.4f}{verdict:>8}"
-                             + flag)
-                    out["per_actor"].setdefault(mname, {})[sname] = {
-                        "mean_diff": m, "ci95": [lo, hi], "win_rate": wr,
-                        "cohens_d": d, "median_diff": med, "n": len(diffs),
-                        "significant": bool(sig), "skew_note": flag.strip(" <-")}
-                log.info("-" * 88)
+                    # FRAMES are the sampled unit, so the cluster CI sets the
+                    # verdict. deff = var(cluster)/var(iid) of the two
+                    # bootstrap means: how far the i.i.d. CI overstated the
+                    # precision (deff 2 ~ half the effective sample size).
+                    # Only from ACTOR_CLUSTER_MIN_FRAMES frames up (2026-10-19):
+                    # with a handful of frames the percentile CI collapses
+                    # (1 frame: zero width), so noise read as a win.
+                    n_frames = len(set(frames))
+                    clo = chi = deff = None
+                    csig, verdict = False, "not interpretable"
+                    if n_frames >= ACTOR_CLUSTER_MIN_FRAMES:
+                        cl = _boot_mean_draws(diffs, frames)
+                        clo, chi = float(np.percentile(cl, 2.5)), float(np.percentile(cl, 97.5))
+                        v_iid = float(np.var(iid))
+                        deff = float(np.var(cl)) / v_iid if v_iid > 0 else None
+                        csig = (clo > 0 or chi < 0)
+                        verdict = ("A wins" if m > 0 else "B wins") if csig else "tie"
+                        n_actor_tests += 1
+                    log.info(f"{mname:<12}{sname:<19}{len(diffs):>5}{n_frames:>7}{m:>+10.4f}"
+                             + (f"{f'[{clo:+.4f}, {chi:+.4f}]':>20}" if clo is not None
+                                else f"{'--':>20}")
+                             + f"{f'[{lo:+.4f}, {hi:+.4f}]':>20}"
+                             + (f"{deff:>6.2f}" if deff is not None else f"{'--':>6}")
+                             + f"{100*wr:>5.0f}%{d:>+6.2f}{med:>+9.4f}"
+                             + (f"{verdict:>8}" if clo is not None else f"{'--':>8}")
+                             + (flag if clo is not None else
+                                f"   <-- {n_frames} frame(s) < {ACTOR_CLUSTER_MIN_FRAMES}, "
+                                f"not interpretable"))
+                    if sname in legacy_strata:
+                        out["per_actor"].setdefault(mname, {})[sname] = {
+                            "mean_diff": m, "ci95": [lo, hi], "win_rate": wr,
+                            "cohens_d": d, "median_diff": med, "n": len(diffs),
+                            "significant": bool(sig), "skew_note": flag.strip(" <-")}
+                    out["actor_cluster"].setdefault(mname, {})[sname] = {
+                        "mean_diff": m, "n": len(diffs), "n_frames": n_frames,
+                        "interpretable": clo is not None,
+                        "ci95_cluster": [clo, chi], "ci95_iid": [lo, hi],
+                        "design_effect": deff, "win_rate": wr, "cohens_d": d,
+                        "median_diff": med, "significant": bool(csig),
+                        "significant_iid": bool(sig), "verdict": verdict,
+                        "skew_note": flag.strip(" <-")}
+                if mname in out["actor_cluster"]:
+                    log.info("-" * W)
             log.info("Matched per ACTOR, not per image, so an image with eight actors")
-            log.info("  contributes eight paired observations -- the right unit for a")
-            log.info("  crowded-scene claim, and more power than 500 frames.")
+            log.info("  contributes eight paired observations -- but not eight INDEPENDENT")
+            log.info("  ones: they share the frame's camera move, coarse render and noise draw.")
+            log.info("  So the VERDICT comes from the cluster CI, which resamples whole frames")
+            log.info(f"  ('frames' = how many; under {ACTOR_CLUSTER_MIN_FRAMES} frames there is "
+                     f"no cluster CI and no")
+            log.info("  verdict). 'iid 95% CI' is the old per-actor CI, kept for")
+            log.info("  comparison; deff = var(cluster)/var(iid) says how far it overstated the")
+            log.info("  precision. per_actor in the JSON is unchanged (i.i.d.); actor_cluster")
+            log.info("  holds the cluster numbers and verdicts.")
             log.info("")
             log.info("A SKEWED flag means the mean is not the typical actor: the win rate")
             log.info("  disagrees with what the effect size predicts, so a minority with")
@@ -4511,12 +5357,16 @@ def compare(results_root: str, backend_a: str = "compositional",
             log.info("  it is the crowded-scene claim and it is the one most likely to")
             log.info("  be skewed, because occlusion severity itself is long-tailed.")
             log.info("")
-            log.info(f"MULTIPLE COMPARISONS: this command now runs ~{2 * len(strata) + len(_LIFT_SPECS)} tests. The")
-            log.info("  strata overlap (all = person + vehicle = heavy + mostly), so they are")
-            log.info("  not independent, but at alpha=0.05 roughly one isolated 'wins' is")
-            log.info("  expected by chance. Trust a metric that is significant ACROSS")
+            n_strata_tests = sum(c.get("interpretable", False) for cells in
+                                 out.get("strata", {}).values() for c in cells.values())
+            log.info(f"MULTIPLE COMPARISONS: this command runs {len(out['metrics'])} headline, "
+                     f"{n_strata_tests} strata (Holm-corrected) and {n_actor_tests} per-actor "
+                     f"(cluster) tests.")
+            log.info("  The per-actor strata overlap (all = person + vehicle = heavy + mostly)")
+            log.info("  and are NOT multiplicity-corrected: at alpha=0.05 roughly one isolated")
+            log.info("  'wins' is expected by chance. Trust a metric that is significant ACROSS")
             log.info("  strata, not a single cell.")
-            log.info("=" * 88)
+            log.info("=" * W)
         else:
             log.warning("No actors matched across backends -- the two runs saw "
                         "different scene graphs (see the seeding fix in "
@@ -4803,7 +5653,7 @@ def selftest(output_dir: Optional[str] = None) -> int:
         import pipeline2_compositional as pcomp
 
         def stub_run_sample(_b, cond, _d5, _assets, steps=24, generator=None,
-                            guidance_scale=1.0, known_blend=0.0):
+                            guidance_scale=1.0, known_blend=0.0, actor_guidance=None):
             B = cond.shape[0]
             # The REAL contract: (B,3,H,W) float in [-1,1], plus a logvar map.
             # Different in both shape and range from sample_novel_view's
@@ -5039,6 +5889,20 @@ def selftest(output_dir: Optional[str] = None) -> int:
                     "compositional_abl_no_layout_", "compositional_cap-2",
                     "controlnet_cap", "comp"):
             assert not backend_name_ok(bad), bad
+        # Actor-guidance aliases (2026-10-19): any compositional name with an
+        # actor stream -- never controlnet or the no-actor-token ablation,
+        # never malformed or nested; 'p' is the decimal point.
+        for ok in ("compositional__ag5", "compositional_parity_adrop__ag4p5",
+                   "compositional_abl_no_layout_cap__ag3"):
+            assert backend_name_ok(ok), ok
+        for bad in ("controlnet__ag5", "compositional__ag", "compositional__ag4p",
+                    "compositional__agx", "compositional__ag5__ag3",
+                    "compositional_abl_typo__ag5",
+                    "compositional_abl_no_actor_tokens_cap__ag3",
+                    "compositional_abl_no_actor_tokens__ag5"):
+            assert not backend_name_ok(bad), bad
+        assert split_backend_alias("compositional_parity_adrop__ag4p5") == \
+            ("compositional_parity_adrop", 4.5)
         # Default METHOD: exactly the comparisons (and file names) every
         # earlier job wrote.
         assert compare_plan("compositional", ["compositional", "compositional_cap",
@@ -5220,6 +6084,25 @@ def selftest(output_dir: Optional[str] = None) -> int:
             assert k in ident["summary"]["all"], k
     check("eval_all: one pass yields both JSONs with the split commands' keys",
           t_eval_all)
+
+    def t_merge_seeds():
+        # 2026-10-19. merge_seeds refuses any row field it has not classified,
+        # so running it on what eval_all just wrote is the guard that a new
+        # metric gets classified (FIXED or GEN) in the same edit. K=1 must
+        # reproduce its input exactly.
+        import shutil
+        src = out_dir / "seed_root" / "stub"
+        src.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(out_dir / "fused_prov.json", src / "provenance_eval.json")
+        shutil.copyfile(out_dir / "fused_ident.json", src / "identity_eval.json")
+        merge_seeds([str(out_dir / "seed_root")], ["stub"], str(out_dir / "seed_merged"))
+        a = json.loads((src / "provenance_eval.json").read_text())
+        m = json.loads((out_dir / "seed_merged" / "stub" / "provenance_eval.json").read_text())
+        mi = json.loads((out_dir / "seed_merged" / "stub" / "identity_eval.json").read_text())
+        assert m["rows"] == a["rows"] and m["summary"] == a["summary"], "K=1 merge changed rows"
+        assert m["seeds"] == [0] and mi["seeds"] == [0], (m["seeds"], mi["seeds"])
+    check("merge_seeds: every eval_all field classified; K=1 reproduces the input",
+          t_merge_seeds)
 
     def t_gallery():
         # Reads the JSON eval_all just wrote, re-renders those samples and
@@ -5422,6 +6305,13 @@ def _add_common(p, needs_data=False, needs_image=False):
                         "with pipeline2_controlnet.py cfg_sweep before choosing")
     p.add_argument("--known_blend", type=float, default=None,
                    help="Override RePaint-style known-region compositing strength")
+    # 2026-10-19. Off (None) by default: the two-branch sampler, as before.
+    p.add_argument("--actor_guidance", type=_actor_guidance_arg, default=None,
+                   help="Compositional only: a SEPARATE classifier-free guidance "
+                        "scale for the actor-token stream (three-branch sampling "
+                        "in _run_sample). In distribution only for checkpoints "
+                        "trained with actor_dropout_p > 0. Default: off. Recorded "
+                        "in the result JSONs; ignored, with a warning, on controlnet")
     p.add_argument("--no_ema", action="store_true",
                    help="Evaluate the RAW checkpoint weights instead of the EMA "
                         "shadow. Both trainers select best.pt under EMA, so this "
@@ -5531,6 +6421,10 @@ def parse_args():
                    help="0 = the whole split (default). A cap keeps the FIRST n "
                         "by name, which drops the latest-collected samples")
     p.add_argument("--min_identity_box", type=int, default=MIN_IDENTITY_BOX)
+    p.add_argument("--seed", type=int, default=0,
+                   help="Sampler noise seed, the same for every sample and both "
+                        "backends (default 0 = every earlier result). Run once per "
+                        "seed into separate roots, then merge_seeds")
     p.add_argument("--out_provenance", default="provenance_eval.json")
     p.add_argument("--out_identity", default="identity_eval.json")
     p.add_argument("--max_step_deg", type=float, default=0.0,
@@ -5553,6 +6447,12 @@ def parse_args():
     p.add_argument("--known_blends", type=float, nargs="+", default=None,
                    help="known-region compositing strengths (0 = off, 1 = the "
                         "coarse render's known cells pinned); both backends")
+    p.add_argument("--actor_guidances", type=_actor_guidance_arg, nargs="+",
+                   default=None,
+                   help="Compositional only (2026-10-19): actor-token guidance "
+                        "scales as a third grid axis; 'none' = off (the two-branch "
+                        "sampler), so `none 3 5` keeps the baseline in the grid. "
+                        "Default: off only. Ignored on controlnet")
     p.add_argument("--n_samples", type=int, default=64,
                    help="Per cell. 64 resolves a P-LIFT difference of ~0.012 "
                         "at 95%% -- see the MDE line compare prints")
@@ -5603,6 +6503,24 @@ def parse_args():
     p.add_argument("--pretrained_model", default=None)
     p.add_argument("--num_inference_steps", type=int, default=30)
     p.add_argument("--mixed_precision", choices=["no", "fp16", "bf16"], default="no")
+    # 2026-10-19: re-render what the eval scored -- the same seed, and each
+    # column's own actor guidance ('none' = off; one value per checkpoint).
+    p.add_argument("--seed", type=int, default=0,
+                   help="the eval_all --seed the identity JSON was scored with")
+    p.add_argument("--actor_guidances", type=_actor_guidance_arg, nargs="*",
+                   default=None,
+                   help="one per --checkpoints ('none' = off); default all off")
+
+    p = sub.add_parser(
+        "merge_seeds",
+        help="Average eval_all results over sampler seeds: one results root per "
+             "seed in, one merged root out (per-sample means of the "
+             "generation-dependent fields, summaries recomputed). The merged "
+             "root is a drop-in for compare. No GPU, seconds")
+    p.add_argument("--roots", nargs="+", required=True,
+                   help="results roots, one per seed (each holds <backend>/*.json)")
+    p.add_argument("--backends", nargs="+", required=True)
+    p.add_argument("--out_root", required=True)
 
     p = sub.add_parser(
         "compare",
@@ -5646,13 +6564,17 @@ def main():
 
     # Before anything that needs a checkpoint: selftest takes none.
     if a.mode == "sweep":
+        # --actor_guidances is the grid axis; a lone --actor_guidance (the
+        # flag every command shares) is a one-value axis.
+        ags = a.actor_guidances or ([a.actor_guidance] if a.actor_guidance is not None
+                                    else None)
         sweep(a.checkpoint, a.data_dir, a.output, guidance=a.guidance,
               known_blends=a.known_blends, n_samples=a.n_samples,
               num_inference_steps=a.num_inference_steps,
               mixed_precision=a.mixed_precision,
               pretrained_model=a.pretrained_model,
               use_ema=not a.no_ema, allow_ema_mismatch=a.allow_ema_mismatch,
-              split=a.split)
+              split=a.split, actor_guidances=ags)
         return
     if a.mode == "eps_by_t":
         eps_by_t(a.checkpoints, a.data_dir, a.output, labels=a.labels,
@@ -5675,12 +6597,16 @@ def main():
         for row in compare_plan(a.method, a.backends):
             print(" ".join(row))
         return
+    if a.mode == "merge_seeds":
+        merge_seeds(a.roots, a.backends, a.out_root)
+        return
     if a.mode == "actor_gallery":
         actor_gallery(a.checkpoints, a.data_dir, a.identity_json, a.output,
                       labels=a.labels, n=a.n, category=a.category, which=a.which,
                       split=a.split, num_inference_steps=a.num_inference_steps,
                       mixed_precision=a.mixed_precision,
-                      pretrained_model=a.pretrained_model)
+                      pretrained_model=a.pretrained_model,
+                      seed=a.seed, actor_guidances=a.actor_guidances)
         return
     if a.mode == "compare_amodal":
         compare_amodal(a.results, a.output)
@@ -5692,7 +6618,8 @@ def main():
                   guidance_scale=a.guidance_scale,
                   known_blend=a.known_blend,
                   use_ema=not a.no_ema,
-                  allow_ema_mismatch=a.allow_ema_mismatch)
+                  allow_ema_mismatch=a.allow_ema_mismatch,
+                  actor_guidance=a.actor_guidance)
 
     common["split"] = a.split
     if getattr(a, "camera_height", None) is not None:     # --image commands only
@@ -5708,7 +6635,7 @@ def main():
         eval_all(a.checkpoint, a.data_dir, a.out_provenance, a.out_identity,
                  n_samples=a.n_samples, min_identity_box=a.min_identity_box,
                  max_step_deg=a.max_step_deg, max_step_m=a.max_step_m,
-                 **common)
+                 seed=a.seed, **common)
     elif a.mode == "eval_amodal":
         eval_amodal(a.checkpoint, a.data_dir, a.output, n_samples=a.n_samples, **common)
     elif a.mode == "eval_identity":

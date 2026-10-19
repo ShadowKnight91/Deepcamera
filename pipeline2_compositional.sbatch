@@ -64,7 +64,7 @@ for f in pipeline2_carla_v2.py pipeline2_controlnet.py pipeline2_compositional.p
          selfcall_check.py test_compositional.py test_geometry.py test_backends_smoke.py \
          check_geometry.py carla_data_v4_quarantine.tsv \
          amodal_data.py amodal_capture.py test_amodal.py test_parity_grounding.py \
-         test_training_fixes.py; do
+         test_actor_guidance.py test_training_fixes.py; do
     if [ ! -f "$PROJECT_DIR/$f" ]; then
         echo "MISSING: $PROJECT_DIR/$f -- rsync it to Sol before resubmitting" >&2
         exit 1
@@ -135,8 +135,38 @@ echo "Matched ablation: $ABLATION"
 #   sbatch --export=ALL,RECIPE=parity pipeline2_compositional.sbatch
 #   sbatch --export=ALL,RECIPE=parity,ABLATION=no_actor_tokens pipeline2_compositional.sbatch
 #   sbatch --export=ALL,RECIPE=parity,GROUNDED=1 pipeline2_compositional.sbatch
-# Evaluate (cap and ControlNet results from 65574876 are reused):
-#   sbatch --export=ALL,SPLIT=val,METHOD=compositional_cap,BACKENDS="compositional_parity compositional_abl_no_actor_tokens_parity" pipeline2_provenance.sbatch
+# Evaluate the method against ITS OWN no-token ablation and the baseline
+# (corrected 2026-10-19: this read METHOD=compositional_cap, which never paired
+# parity with its own no-token ablation):
+#   sbatch --export=ALL,SPLIT=val,METHOD=compositional_parity,BACKENDS="compositional_parity compositional_abl_no_actor_tokens_parity controlnet" pipeline2_provenance.sbatch
+#
+# ACTOR-STREAM DROPOUT + ACTOR GUIDANCE (2026-10-19, method only). Parity put
+# the method marginally ahead of ControlNet (PSNR +0.13 dB, d 0.12) and the
+# actor tokens +0.15 dB over their matched ablation. A method-only inference
+# lever on top: the actor tokens get their own guidance scale g_a (three-branch
+# CFG, eps = e_u + g (e_noactor - e_u) + g_a (e_c - e_noactor)), made
+# in-distribution by --actor_dropout_p (each training row loses its actor
+# stream with that probability; bg, camera and ControlNet image are kept).
+# --sampled_eval_actor_guidance logs a second sampled score (sampled_ag_*)
+# beside the standard one; best.pt still follows the standard score. With CFG
+# off (g <= 1) g_a is the g = 1 limit, e_noactor + g_a (e_c - e_noactor); where
+# it is inert (the no-token ablation, g_a == g) that score is skipped, warned.
+#   sbatch --export=ALL,RECIPE=parity,RUN_TAG=parity_adrop,EXTRA_ARGS="--actor_dropout_p 0.1 --sampled_eval_actor_guidance 5" pipeline2_compositional.sbatch
+#   sbatch --export=ALL,RECIPE=parity,GROUNDED=1,RUN_TAG=parity_adrop,EXTRA_ARGS="--actor_dropout_p 0.1 --sampled_eval_actor_guidance 5" pipeline2_compositional.sbatch
+# The dropout is INERT under --ablation no_actor_tokens (no actor stream, no
+# random draw: that run trains exactly as before), so the existing
+# checkpoints_comp_v4_abl_no_actor_tokens_parity is the exact matched ablation
+# for parity_adrop -- no new ablation run. The grounded variant
+# (-> checkpoints_comp_v4_parity_adrop_grounded) is matched the same way by the
+# grounded parity ablation (-> checkpoints_comp_v4_abl_no_actor_tokens_parity_grounded)
+# and compared with the plain grounded run; both come from:
+#   sbatch --export=ALL,RECIPE=parity,GROUNDED=1 pipeline2_compositional.sbatch
+#   sbatch --export=ALL,RECIPE=parity,GROUNDED=1,ABLATION=no_actor_tokens pipeline2_compositional.sbatch
+# --actor_dropout_p needs --cfg_null_image and pad masking / grounded tokens
+# (RECIPE=parity has both; the trainer refuses otherwise), and a resume must
+# repeat the same EXTRA_ARGS (it refuses a different --actor_dropout_p). The
+# evaluation applies g_a only when asked (pipeline2_provenance.py
+# --actor_guidance), never from the checkpoint.
 RECIPE="${RECIPE:-}"
 GROUNDED="${GROUNDED:-0}"
 COMPILE="${COMPILE:-0}"
@@ -306,6 +336,18 @@ echo "=================="
 echo "== parity + grounded-token tests =="
 ( cd "$PROJECT_DIR" && python test_parity_grounding.py )
 echo "==================================="
+
+# --- ACTOR-STREAM DROPOUT + ACTOR GUIDANCE TESTS (2026-10-19) ---------------
+# --actor_dropout_p in _anchor_loss (bit-identical at 0 and under the no-token
+# ablation, no random draw there, never in validation; dropped rows' actor keys
+# masked under pad masking and grounded tokens) and three-branch actor guidance
+# in both samplers (None / == guidance / no actors = the two-branch sampler;
+# the no-actor third masks every actor key), the second sampled score, the
+# resume guard and the SLConfig round trip, on a tiny REAL UNet + ControlNet.
+# CPU, about a minute.
+echo "== actor dropout + actor guidance tests =="
+( cd "$PROJECT_DIR" && python test_actor_guidance.py )
+echo "=========================================="
 
 # --- TRAINING-PATH FIXES (2026-10-15, second review) -----------------------
 # Padded actor slots masked out of attention (a masked sequence == the same

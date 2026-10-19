@@ -344,6 +344,16 @@ class SLConfig:
     # own PSNR. The standard score -- and so best.pt -- is untouched, which is
     # what lets a run switch it on mid-way. Off by default: it doubles the eval.
     sampled_eval_known_blend: float = 0.0
+    # ACTOR GUIDANCE AS A SECOND SCORE (2026-10-19), the same pattern: > 0 also
+    # samples the fixed subset with three-branch guidance at this actor-stream
+    # scale (see sample_actor_guidance), from the same seed, and logs
+    # sampled_ag_*. The standard score -- and so best.pt -- is untouched, so a
+    # run can switch it on mid-way. Off by default: it doubles the eval again.
+    # Where the lever is inert (abl_no_actor_tokens, or a scale that reduces to
+    # the standard sampler: use_actor_guidance) the pass is skipped with a
+    # warning and no sampled_ag_* is logged -- it would only re-log the
+    # standard score under another name (2026-10-19 review).
+    sampled_eval_actor_guidance: float = 0.0
 
     # EMA of the trainable weights. Cheap, and the sibling ControlNet
     # backend lists CFG+EMA as its real win. Used for validation, the
@@ -583,6 +593,20 @@ class SLConfig:
     # 63136347, but sample() defaulted to 1.0 so NO grid has ever used it.
     # Free sharpness, no retraining required.
     sample_guidance: float = 3.0
+    # THREE-BRANCH ACTOR GUIDANCE (2026-10-19, method only). None = the usual
+    # two-branch CFG. A number g_a gives the actor tokens their own scale:
+    #   eps = e_u + g (e_noactor - e_u) + g_a (e_c - e_noactor)
+    # e_noactor = the model with the actor stream off (drop_actor_rows: actor
+    # tokens zeroed and masked; bg, camera and ControlNet image kept), so g
+    # scales the scene conditioning and g_a what the actor tokens add to it;
+    # g_a == g is two-branch CFG exactly. CFG off (g <= 1) is the g = 1 limit,
+    # as in the two-branch sampler: eps = e_noactor + g_a (e_c - e_noactor), two
+    # passes (continuous at g = 1). This field drives the in-training
+    # sample grid only (best.pt is untouched; sampled_eval_actor_guidance scores
+    # it separately, the provenance evaluation takes its own). In-distribution
+    # only after training with actor_dropout_p > 0; ignored under
+    # abl_no_actor_tokens. One more UNet+ControlNet pass per step (3B rows).
+    sample_actor_guidance: Optional[float] = None
 
     # min-SNR-gamma reweighting of the anchor epsilon-loss (Hang et al.).
     # Standard, cheap fix for exactly the symptom this run showed: val_psnr
@@ -595,6 +619,19 @@ class SLConfig:
     # so a guidance_scale > 1 is available at sampling time. Costs nothing
     # extra during training.
     cond_dropout_p: float = 0.1
+    # ACTOR-STREAM DROPOUT (2026-10-19, method only). Per training sample, with
+    # this probability the actor stream is switched off for that row
+    # (drop_actor_rows: n_actors -> 0, so the composer zeroes its actor tokens
+    # and the region masks their keys in UNet + ControlNet) while bg, camera and
+    # the ControlNet image stay. It trains the no-actor branch that
+    # sample_actor_guidance contrasts against; without it that branch is a
+    # conditioning the model never saw. Needs cfg_null_image and attention
+    # masking (mask_pad_tokens or grounded_tokens), else SystemExit: unmasked,
+    # a dropped row would read zero "sink" keys. Inert under abl_no_actor_tokens
+    # (no random draw), so the existing no-token run is the matched ablation of
+    # a run with it on. Never applied in validate()/eval. Saved in ck["slc"]; a
+    # resume may not change it. 0 = off.
+    actor_dropout_p: float = 0.0
     # Cap the batch for the grad-enabled VAE decode in the pixel term (a
     # full batch-8 decode with gradients is what OOM'd job 62908990).
     pixel_subbatch: int = 4
@@ -1316,6 +1353,127 @@ def needs_attn_processor(slc) -> bool:
     return bool(getattr(slc, "grounded_tokens", False) or getattr(slc, "mask_pad_tokens", False))
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+#  ACTOR-STREAM DROPOUT + THREE-BRANCH ACTOR GUIDANCE (2026-10-19, method only)
+#  SLConfig.actor_dropout_p trains a "no-actor" branch; the samplers'
+#  actor_guidance contrasts against it. Everything that defines that branch is
+#  here, shared by training, CompositionalTrainer.sample and _run_sample.
+# ─────────────────────────────────────────────────────────────────────────────
+def drop_actor_rows(assets: dict, rows: Optional[torch.Tensor] = None) -> dict:
+    """The actor stream switched off: a shallow copy of a batch's assets with
+    n_actors = 0 on `rows` (bool (B,); None = every row). Through the composer
+    that zeroes those rows' actor tokens, through actor_region it masks their
+    keys -- the no-actor conditioning. ONE definition for the training-time
+    dropout and both samplers' no-actor branch, so they cannot drift."""
+    n = assets["n_actors"]
+    out = dict(assets)
+    out["n_actors"] = (torch.zeros_like(n) if rows is None
+                       else torch.where(rows.to(n.device), torch.zeros_like(n), n))
+    return out
+
+
+def use_actor_guidance(slc, guidance_scale: float, actor_guidance: Optional[float]) -> bool:
+    """Whether a sampler takes the actor-guided path: an actor scale given that
+    changes the result, and an actor stream to guide (not abl_no_actor_tokens).
+    g_a == g is two-branch CFG exactly; with CFG off (g <= 1: the g = 1 limit,
+    actor_guided_eps) g_a == 1 is plain e_c, the two-branch sampler too.
+    Otherwise the two-branch sampler runs exactly as before. Callers that
+    label output as actor-guided ask this first. (2026-10-19 review: g <= 1
+    used to switch the lever off silently -- the output jumped at g = 1 and
+    the g = 1 cells were labelled actor-guided while bit-identical to off.)"""
+    if actor_guidance is None or getattr(slc, "abl_no_actor_tokens", False):
+        return False
+    g_a, g = float(actor_guidance), float(guidance_scale)
+    return g_a != g and g_a != max(g, 1.0)
+
+
+def three_branch_inputs(slc, assets: dict, lat_hw: Tuple[int, int], B: int,
+                        with_uncond: bool = True):
+    """For ONE batched guidance call on 3B rows ordered [cond, no-actor,
+    uncond]: (a3, rk3) -- the asset fields the region reads (n_actors with the
+    middle third zeroed, tgt_box repeated) and the region kwargs. The uncond
+    rows keep the cond region, as tile(2) does for two-branch guidance (the
+    null sequence is one token repeated, so which of its keys are masked does
+    not change the attention output). with_uncond=False (CFG off): the 2B
+    rows [cond, no-actor] of the g = 1 limit."""
+    n = assets["n_actors"]
+    k = 3 if with_uncond else 2
+    a3 = {"n_actors": torch.cat([n, drop_actor_rows(assets)["n_actors"], n][:k])}
+    if "tgt_box" in assets:
+        a3["tgt_box"] = assets["tgt_box"].repeat(k, 1, 1)
+    return a3, region_kwargs(actor_region(slc, a3, lat_hw), k * B)
+
+
+def actor_guided_eps(e_c, e_a0, e_u, guidance_scale: float, actor_guidance: float):
+    """e_u + g (e_a0 - e_u) + g_a (e_c - e_a0): g scales the scene conditioning
+    (bg, camera, ControlNet image), g_a what the actor tokens add on top of it.
+    g_a == g reduces to two-branch CFG, e_u + g (e_c - e_u). e_u None = CFG
+    off (g <= 1): the g = 1 limit, e_a0 + g_a (e_c - e_a0), as the two-branch
+    sampler's g <= 1 is plain e_c -- so the output is continuous at g = 1."""
+    if e_u is None:
+        return e_a0 + actor_guidance * (e_c - e_a0)
+    return e_u + guidance_scale * (e_a0 - e_u) + actor_guidance * (e_c - e_a0)
+
+
+def actor_guidance_branches(slc, compose, assets: dict, lat_hw: Tuple[int, int],
+                            ehs, ehs_u, cond_d, cond_u, rk: dict, batched: bool) -> dict:
+    """What a sampler's three-branch step needs, built once per sampling call.
+    `compose(assets)` is that sampler's own composer call (trainer: _compose;
+    bundle: _bundle_ehs); the no-actor sequence is compose(drop_actor_rows(
+    assets)) with its own region (every actor key masked under pad_only /
+    grounded). batched: one call on 3B rows (three_branch_inputs); else three
+    calls -- the cfg_batch=False semantics, one branch at a time. ehs_u None
+    (CFG off): no uncond branch, [cond, no-actor] only (2B rows / two calls)."""
+    B = ehs.shape[0]
+    a0 = drop_actor_rows(assets)
+    ehs_a0 = compose(a0).to(ehs.dtype)
+    br = dict(batched=batched, ehs=ehs, ehs_a0=ehs_a0, ehs_u=ehs_u, cond=cond_d,
+              cond_u=cond_u, rk=rk, rk_a0=region_kwargs(actor_region(slc, a0, lat_hw), B))
+    if batched:
+        unc = ehs_u is not None
+        br["ehs3"] = torch.cat([ehs, ehs_a0] + ([ehs_u] if unc else []))
+        br["cond3"] = torch.cat([cond_d, cond_d] + ([cond_u] if unc else []))
+        br["rk3"] = three_branch_inputs(slc, assets, lat_hw, B, with_uncond=unc)[1]
+    return br
+
+
+def actor_guided_step(eps_fn, li, t, br: dict, guidance_scale: float, actor_guidance: float):
+    """One three-branch noise prediction from actor_guidance_branches' dict.
+    eps_fn(latents, t, ehs, cond_img, region_kwargs) is the sampler's own
+    ControlNet + UNet call."""
+    k = 2 if br["ehs_u"] is None else 3          # 2 = CFG off, no uncond branch
+    if br["batched"]:
+        e = eps_fn(torch.cat([li] * k), t, br["ehs3"], br["cond3"], br["rk3"]).chunk(k)
+        e_c, e_a0, e_u = e[0], e[1], (e[2] if k == 3 else None)
+    else:
+        e_c = eps_fn(li, t, br["ehs"], br["cond"], br["rk"])
+        e_a0 = eps_fn(li, t, br["ehs_a0"], br["cond"], br["rk_a0"])
+        e_u = eps_fn(li, t, br["ehs_u"], br["cond_u"], br["rk"]) if k == 3 else None
+    return actor_guided_eps(e_c, e_a0, e_u, guidance_scale, actor_guidance)
+
+
+def check_actor_dropout(slc) -> None:
+    """Refuse (SystemExit) an SLConfig.actor_dropout_p whose dropped rows would
+    not be the samplers' no-actor branch. 0 always passes. > 0 needs
+    cfg_null_image (per-sample dropout, a zero-image null branch: the rule the
+    three branches are defined on) and attention masking -- mask_pad_tokens or
+    grounded_tokens -- since without it a dropped row's zeroed actor tokens are
+    still attended to as zero keys (an attention sink)."""
+    p_a = float(getattr(slc, "actor_dropout_p", 0.0) or 0.0)
+    if p_a == 0.0:
+        return
+    if not 0.0 < p_a <= 1.0:
+        raise SystemExit(f"--actor_dropout_p must be in [0, 1], got {p_a:g}")
+    missing = [what for what, ok in (
+        ("--cfg_null_image", bool(getattr(slc, "cfg_null_image", False))),
+        ("--mask_pad_tokens or --grounded_tokens", needs_attn_processor(slc))) if not ok]
+    if missing:
+        raise SystemExit(f"--actor_dropout_p {p_a:g} needs {' and '.join(missing)} "
+                         f"(sbatch RECIPE=parity sets both): a dropped row must be the "
+                         f"samplers' no-actor branch -- per-sample dropout with a zero-image "
+                         f"null branch, and the zeroed actor tokens masked out of attention.")
+
+
 class GroundedAttnProcessor:
     """diffusers attention processor: AttnProcessor2_0, except that a
     CROSS-attention call given `region` applies ActorRegion's mask. Self-
@@ -1861,6 +2019,9 @@ class CompositionalTrainer:
             raise ValueError("amodal_dir and slc.amodal_on must be set together")
         if slc.amodal_plain and not slc.amodal_on:
             raise ValueError("amodal_plain is a control ON the amodal stream: it needs amodal_dir")
+        # SLConfig.actor_dropout_p (2026-10-19): refused before SD is loaded when
+        # a dropped row would not be the samplers' no-actor branch.
+        check_actor_dropout(slc)
         # >0 = pre-flight mode: run this many train/val batches of ONE epoch,
         # render a sample grid, then exit without checkpointing. Exists
         # because jobs 62908089 / 62908990 / 63098303 each burned ~1h of
@@ -1923,6 +2084,11 @@ class CompositionalTrainer:
                      f"w_recon={slc.w_recon} anchor_weight_norm={slc.anchor_weight_norm} "
                      f"| min_snr_gamma={slc.min_snr_gamma} ema_decay={slc.ema_decay} "
                      f"lr_schedule={slc.lr_schedule}")
+        if float(getattr(slc, "actor_dropout_p", 0.0) or 0.0) > 0:
+            log.info(f"Actor-stream dropout: p={slc.actor_dropout_p:g} per sample (n_actors -> 0, "
+                     f"bg / camera / image kept; SLConfig.actor_dropout_p)"
+                     + (" -- INERT under abl_no_actor_tokens: no actor stream to drop"
+                        if slc.abl_no_actor_tokens else ""))
 
         # Gradient checkpointing on the two modules whose activations
         # dominate a training step. Essential here, not optional: unlike the
@@ -2271,6 +2437,23 @@ class CompositionalTrainer:
         tgt = tgt.to(self.device, self.weight_dtype)
         with torch.no_grad():
             latents = self.vae_latent_cache.encode(self.vae, tgt, list(names), "tgt")
+        # SLConfig.actor_dropout_p (2026-10-19): per-sample actor-stream dropout,
+        # the training half of three-branch guidance. Dropped rows go through
+        # drop_actor_rows (n_actors -> 0), so the region and the sequence composed
+        # below are the samplers' no-actor branch: actor tokens zeroed and masked,
+        # bg / camera / ControlNet image kept. Drawn before the CFG drop, which is
+        # unchanged (a row both take just gets the null branch). Training only,
+        # and NO random draw when off or under abl_no_actor_tokens.
+        p_a = float(getattr(slc, "actor_dropout_p", 0.0) or 0.0)
+        adrop = None
+        self._last_actor_drop_frac = None
+        if train and p_a > 0 and not getattr(slc, "abl_no_actor_tokens", False):
+            adrop = torch.rand(cond.shape[0]) < p_a
+            self._last_actor_drop_frac = float(adrop.float().mean())
+            if bool(adrop.any()):
+                assets = drop_actor_rows(assets, adrop)
+            else:
+                adrop = None
         region = self._region(assets)
         cond_in, drop = cond, None
         if null_img:
@@ -2300,6 +2483,8 @@ class CompositionalTrainer:
                 keep = torch.ones(B_, dtype=torch.bool) if drop is None else ~drop.cpu()
             else:
                 keep = torch.full((B_,), not getattr(self, "_last_compose_null", False))
+            if adrop is not None:
+                keep = keep & ~adrop.cpu()     # an actor-dropped row did not see its actors
             self._anchor_aux = {"x0": pred_x0.detach(), "keep": keep}
         hole = cond[:, 3:4].to(self.device)
         hlat = F.interpolate(hole.float(), size=model_pred.shape[-2:], mode="area")
@@ -2928,6 +3113,7 @@ class CompositionalTrainer:
             torch.cuda.reset_peak_memory_stats()
         pool = getattr(self, "_prefetch_pool", None)
         dev = getattr(self, "device", None)
+        adrop_fr = []                       # SLConfig.actor_dropout_p: rows dropped per step
 
         def build(raw):
             out = self._build_carla_batch(raw)
@@ -3037,6 +3223,8 @@ class CompositionalTrainer:
                 log.info(f"  latent-cache consistency: min corr {corr:.4f} "
                          f"(floor {self.slc.latent_cache_min_corr})")
             l_anchor = self._anchor_loss(cond, tgt, delta_v, assets, names)
+            if getattr(self, "_last_actor_drop_frac", None) is not None:
+                adrop_fr.append(self._last_actor_drop_frac)
             a_rec = 0.0
             if isinstance(l_anchor, tuple):
                 # (eps, recon) share one forward -> ONE backward (bw_joint).
@@ -3178,6 +3366,10 @@ class CompositionalTrainer:
         # Surfaced so train() can assert a pre-flight actually executed
         # something. An epoch that ran zero batches used to be silent.
         out["steps"] = agg["n"]
+        if adrop_fr:                        # only with actor_dropout_p > 0: old JSON unchanged
+            out["train_actor_drop_frac"] = float(np.mean(adrop_fr))
+            log.info(f"  actor-stream dropout: {100 * out['train_actor_drop_frac']:.1f}% of rows "
+                     f"(p={self.slc.actor_dropout_p:g})")
         mins = (time.perf_counter() - t_epoch0) / 60.0
         peak_gb = (torch.cuda.max_memory_allocated() / 1e9) if torch.cuda.is_available() else 0.0
         out.update(epoch_minutes=round(mins, 3), gpu_step_minutes=round(t_step / 60.0, 3),
@@ -3310,6 +3502,23 @@ class CompositionalTrainer:
         kb = float(getattr(self.slc, "sampled_eval_known_blend", 0.0) or 0.0)
         kb_tot = [0.0, 0.0, 0.0, 0.0]               # psnr, vggp, sharp, coarse psnr
         kb_part = {"std": [0.0, 0], "large": [0.0, 0]}
+        # SLConfig.sampled_eval_actor_guidance (2026-10-19), the same pattern: a
+        # SECOND pass, same call and seed plus three-branch actor guidance, logged
+        # as sampled_ag_*. The standard pass (and so best.pt) is unchanged.
+        ag = float(getattr(self.slc, "sampled_eval_actor_guidance", 0.0) or 0.0)
+        if ag > 0 and not use_actor_guidance(self.slc, self.slc.sample_guidance, ag):
+            # 2026-10-19 review: inert here, so the pass would re-log the standard
+            # score as sampled_ag_* (and pay for it). Skipped, said once per run.
+            if not getattr(self, "_ag_eval_warned", False):
+                why = ("abl_no_actor_tokens: no actor stream to guide"
+                       if getattr(self.slc, "abl_no_actor_tokens", False) else
+                       f"it reduces to the standard sampler at cfg {self.slc.sample_guidance:g}")
+                log.warning(f"sampled_eval_actor_guidance={ag:g} skipped ({why}); "
+                            f"no sampled_ag_* is logged.")
+                self._ag_eval_warned = True
+            ag = 0.0
+        ag_tot = [0.0, 0.0, 0.0]                    # psnr, vggp, sharp
+        ag_part = {"std": [0.0, 0.0, 0.0, 0], "large": [0.0, 0.0, 0.0, 0]}
         for (cond, tgt, delta_v, assets, group) in self._sampled_eval_batch:
             g = torch.Generator(device=self.device).manual_seed(1234)
             img, _ = self.sample(cond, delta_v, assets,
@@ -3341,6 +3550,18 @@ class CompositionalTrainer:
                 kb_tot[2] += float(sharpness_ratio(img_k, t).sum())
                 kb_tot[3] += sum(psnr(coarse[i:i + 1], t[i:i + 1]) for i in range(b))
                 kb_part[group][0] += pk; kb_part[group][1] += b
+            if ag > 0:
+                g = torch.Generator(device=self.device).manual_seed(1234)
+                img_a, _ = self.sample(cond, delta_v, assets,
+                                       steps=self.slc.sampled_eval_steps, generator=g,
+                                       guidance_scale=self.slc.sample_guidance,
+                                       actor_guidance=ag)
+                pa = sum(psnr(img_a[i:i + 1], t[i:i + 1]) for i in range(b))
+                va = float(self.percep(img_a, t)) * b
+                sa = float(sharpness_ratio(img_a, t).sum())
+                ag_tot[0] += pa; ag_tot[1] += va; ag_tot[2] += sa
+                acc_a = ag_part[group]
+                acc_a[0] += pa; acc_a[1] += va; acc_a[2] += sa; acc_a[3] += b
         nimg = max(nimg, 1)
         kb_metrics = {}
         if kb > 0:
@@ -3351,6 +3572,16 @@ class CompositionalTrainer:
             for g_, (ps_, n_) in kb_part.items():
                 if n_:
                     kb_metrics[f"sampled_psnr_kb_{g_}"] = ps_ / n_
+        ag_metrics = {}
+        if ag > 0:
+            ag_metrics = {"sampled_ag_psnr": ag_tot[0] / nimg,
+                          "sampled_ag_vggp": ag_tot[1] / nimg,
+                          "sampled_ag_sharp": ag_tot[2] / nimg}
+            for g_, (ps_, vg_, sh_, n_) in ag_part.items():
+                if n_:                      # the same batches as the standard splits
+                    ag_metrics.update({f"sampled_ag_psnr_{g_}": ps_ / n_,
+                                       f"sampled_ag_vggp_{g_}": vg_ / n_,
+                                       f"sampled_ag_sharp_{g_}": sh_ / n_})
         split_metrics = {}
         for g, (ps, vg, sh, n) in part.items():
             if n:
@@ -3370,7 +3601,7 @@ class CompositionalTrainer:
         return {"sampled_psnr": tot_psnr / nimg,
                 "sampled_vggp": tot_lpips / nimg,
                 "sampled_sharp": tot_sharp / nimg,
-                **split_metrics, **kb_metrics}
+                **split_metrics, **kb_metrics, **ag_metrics}
 
     def _build_sampled_eval_set(self) -> list:
         """The FIXED sampled-eval subset: the first N validation samples (the
@@ -3419,7 +3650,7 @@ class CompositionalTrainer:
     def sample(self, cond, delta_v, assets, steps: int = 24,
                generator: Optional[torch.Generator] = None,
                guidance_scale: float = 1.0, known_blend: float = 0.0,
-               cfg_batch: bool = True):
+               cfg_batch: bool = True, actor_guidance: Optional[float] = None):
         """guidance_scale > 1 enables classifier-free guidance against the
         learned null sequence (trained via SLConfig.cond_dropout_p). Costs a
         second UNet+ControlNet pass per step, so it's off (1.0) by default for
@@ -3428,7 +3659,11 @@ class CompositionalTrainer:
         pipeline2_controlnet.sample_novel_view does; False = two calls (the old
         path, same result up to float rounding). known_blend > 0 pins the
         coarse render's known cells (blend_known); 0 samples exactly as
-        before."""
+        before. actor_guidance (2026-10-19): the actor tokens' own guidance
+        scale -- a third, no-actor branch (SLConfig.sample_actor_guidance);
+        None, == guidance_scale or abl_no_actor_tokens = the two-branch sampler
+        exactly (use_actor_guidance). With CFG off (g <= 1) it is the g = 1
+        limit, [cond, no-actor] only (actor_guided_eps)."""
         sch = UniPCMultistepScheduler.from_config(self.noise_scheduler.config)
         sch.set_timesteps(steps, device=self.device)
         cn = self.accelerator.unwrap_model(self.controlnet).eval()
@@ -3461,14 +3696,25 @@ class CompositionalTrainer:
                              return_dict=False, **rk_)[0]
 
         batched = use_cfg and cfg_batch
-        if batched:
+        # Three-branch actor guidance: the no-actor branch and its region come
+        # from the helpers _run_sample uses too (actor_guidance_branches).
+        # cfg_batch, not `batched`: with CFG off (ehs_u None) the [cond,
+        # no-actor] pair is still one call (equal whenever CFG is on).
+        three = use_actor_guidance(self.slc, guidance_scale, actor_guidance)
+        if three:
+            br = actor_guidance_branches(self.slc, lambda a_: self._compose(cond, delta_v, a_),
+                                         assets, lat_hw, ehs, ehs_u, cond_d, cond_u, rk,
+                                         cfg_batch)
+        elif batched:
             ehs2, cond2 = torch.cat([ehs, ehs_u]), torch.cat([cond_d, cond_u])
             rk2 = tile_region_kwargs(rk, 2)
         ts = sch.timesteps
         for i, t in enumerate(ts):
             li = sch.scale_model_input(lat, t)
             with self.accelerator.autocast():
-                if batched:
+                if three:
+                    np_ = actor_guided_step(eps, li, t, br, guidance_scale, float(actor_guidance))
+                elif batched:
                     np_c, np_u = eps(torch.cat([li, li]), t, ehs2, cond2, rk2).chunk(2)
                     np_ = np_u + guidance_scale * (np_c - np_u)
                 else:
@@ -3495,11 +3741,17 @@ class CompositionalTrainer:
         n = min(n, cond.shape[0])
         g = torch.Generator(device=self.device).manual_seed(0)
         gs = self.slc.sample_guidance
+        # SLConfig.sample_actor_guidance (2026-10-19); None = the old call exactly.
+        ag = getattr(self.slc, "sample_actor_guidance", None)
         img, logvar = self.sample(cond[:n], delta_v[:n],
                                   {k: v[:n] for k, v in assets.items()},
-                                  generator=g, guidance_scale=gs)
-        log.info(f"  (sample grid rendered with classifier-free guidance "
-                 f"scale={gs})")
+                                  generator=g, guidance_scale=gs,
+                                  **({} if ag is None else {"actor_guidance": ag}))
+        lbl = ""                            # 2026-10-19 review: label only what ran
+        if ag is not None:
+            lbl = (f", actor guidance {ag:g}" if use_actor_guidance(self.slc, gs, ag)
+                   else f"; sample_actor_guidance {ag:g} inert here, not applied")
+        log.info(f"  (sample grid rendered with classifier-free guidance scale={gs}{lbl})")
         u8 = lambda t: ((t.cpu().permute(1, 2, 0).numpy() + 1) / 2 * 255).clip(0, 255).astype(np.uint8)
         unc = logvar.exp().sqrt()
         unc = (unc / unc.amax().clamp(min=1e-6)).cpu().numpy()
@@ -3621,10 +3873,11 @@ class CompositionalTrainer:
                                  f"same {how} setting, or start a fresh run.")
         # 2026-10-15 switches that change the architecture or what guidance
         # means: a resume may not change them (defaults = the old behaviour,
-        # so every earlier checkpoint passes).
+        # so every earlier checkpoint passes). actor_dropout_p (2026-10-19)
+        # changes the training distribution: same rule.
         for flag, dflt in (("grounded_tokens", False), ("actor_tok_grid", 0),
                            ("region_subgrid", True), ("cfg_null_image", False),
-                           ("mask_pad_tokens", False),
+                           ("mask_pad_tokens", False), ("actor_dropout_p", 0.0),
                            ("max_actors", None), ("n_tok_actor", None)):
             if dflt is None and flag not in ck_slc:
                 continue          # a fake/partial checkpoint: nothing to compare
@@ -3781,6 +4034,13 @@ class CompositionalTrainer:
                         f"vgg_percep={vm['sampled_vggp_kb']:.4f}  "
                         f"sharp={vm['sampled_sharp_kb']:.3f} | coarse render alone "
                         f"psnr={vm['sampled_psnr_coarse']:.2f}  [not used for best.pt]")
+            if "sampled_ag_psnr" in vm:
+                msg += (f"\n      with actor guidance {self.slc.sampled_eval_actor_guidance:g} "
+                        f"(cfg {self.slc.sample_guidance}): psnr={vm['sampled_ag_psnr']:.2f} dB "
+                        f"(std {vm.get('sampled_ag_psnr_std', float('nan')):.2f} | "
+                        f"LARGE {vm.get('sampled_ag_psnr_large', float('nan')):.2f})  "
+                        f"vgg_percep={vm['sampled_ag_vggp']:.4f}  "
+                        f"sharp={vm['sampled_ag_sharp']:.3f}  [not used for best.pt]")
             log.info(msg)
             if self.smoke_steps:
                 # Exercise the sampling path too (it has its own crash
@@ -3971,6 +4231,20 @@ def blend_known(lat, known_lat, known_mask, known_blend: float, noise_scheduler,
     return lat * (1.0 - w) + anchor.to(lat.dtype) * w
 
 
+def _bundle_ehs(b, cond, delta_v, assets):
+    """The composed sequence for a _load_bundle dict -- _bundle_conditioning's
+    and the three-branch sampler's no-actor branch's (2026-10-19), one call."""
+    dev, wd = b["device"], b["wd"]
+    # composer weights are fp32 (see _load_bundle); feed it fp32, then cast
+    # the resulting sequence to the frozen backbone's dtype.
+    return b["composer"](
+        cond.to(dev).float(), delta_v.to(dev).float(),
+        assets["crops"].to(dev).float(), assets["class_id"].to(dev),
+        assets["pose"].to(dev).float(), assets["tgt_uv"].to(dev).float(),
+        assets["tgt_iz"].to(dev).float(), assets["rank"].to(dev),
+        assets["n_actors"].to(dev)).to(wd)
+
+
 def _bundle_conditioning(b, cond, delta_v, assets):
     """For a _load_bundle dict: (ehs, ehs_uncond, cond image, uncond image,
     region kwargs), shared by _run_sample and denoise_eps so the sampler and
@@ -3979,14 +4253,7 @@ def _bundle_conditioning(b, cond, delta_v, assets):
     slc.cfg_null_image (ControlNet's rule), or with the coarse render
     (legacy)."""
     dev, wd, slc = b["device"], b["wd"], b["slc"]
-    # composer weights are fp32 (see _load_bundle); feed it fp32, then cast
-    # the resulting sequence to the frozen backbone's dtype.
-    ehs = b["composer"](
-        cond.to(dev).float(), delta_v.to(dev).float(),
-        assets["crops"].to(dev).float(), assets["class_id"].to(dev),
-        assets["pose"].to(dev).float(), assets["tgt_uv"].to(dev).float(),
-        assets["tgt_iz"].to(dev).float(), assets["rank"].to(dev),
-        assets["n_actors"].to(dev)).to(wd)
+    ehs = _bundle_ehs(b, cond, delta_v, assets)
     ehs_u = b["composer"].null_sequence(cond.shape[0], dev).to(wd)
     cond_d = cond.to(dev, wd)
     cond_u = torch.zeros_like(cond_d) if getattr(slc, "cfg_null_image", False) else cond_d
@@ -4029,8 +4296,14 @@ def denoise_eps(b, cond, delta_v, assets, lat, t, uncond: bool = False) -> torch
 
 def _run_sample(b, cond, delta_v, assets, steps=24, generator=None,
                 guidance_scale: float = 1.0, known_blend: float = 0.0,
-                cfg_batch: bool = True):
+                cfg_batch: bool = True, actor_guidance: Optional[float] = None):
     """Shared reverse-diffusion loop for infer / eval, given a _load_bundle.
+
+    actor_guidance (2026-10-19): three-branch guidance with the actor tokens'
+    own scale (see SLConfig.sample_actor_guidance), through the same helpers as
+    CompositionalTrainer.sample. None, == guidance_scale, or a checkpoint
+    trained with abl_no_actor_tokens = the two-branch loop exactly; with CFG
+    off (g <= 1) it is the g = 1 limit, [cond, no-actor] only.
 
     ControlNet's real weights are (by design) always fp32 -- it's a
     trainable module, and accelerate/AMP keeps trainable master weights in
@@ -4062,14 +4335,22 @@ def _run_sample(b, cond, delta_v, assets, steps=24, generator=None,
     # doubled batch (pipeline2_controlnet.sample_novel_view's layout); False =
     # two calls, the old path (same result up to float rounding).
     batched = use_cfg and cfg_batch
-    if batched:
+    three = use_actor_guidance(b["slc"], guidance_scale, actor_guidance)
+    if three:                       # ehs_u None / cfg_batch: as in trainer.sample
+        br = actor_guidance_branches(b["slc"], lambda a_: _bundle_ehs(b, cond, delta_v, a_),
+                                     assets, lat_hw, ehs, ehs_u if use_cfg else None,
+                                     cond_d, cond_u, rk, cfg_batch)
+    elif batched:
         ehs2, cond2 = torch.cat([ehs, ehs_u]), torch.cat([cond_d, cond_u])
         rk2 = tile_region_kwargs(rk, 2)
     ts = sch.timesteps
     for i, t in enumerate(ts):
         li = sch.scale_model_input(lat, t)
         with autocast_ctx():
-            if batched:
+            if three:
+                npd = actor_guided_step(lambda l_, t_, e_, c_, r_: _bundle_eps(b, l_, t_, e_, c_, r_),
+                                        li, t, br, guidance_scale, float(actor_guidance))
+            elif batched:
                 npd_c, npd_u = _bundle_eps(b, torch.cat([li, li]), t, ehs2, cond2, rk2).chunk(2)
                 npd = npd_u + guidance_scale * (npd_c - npd_u)
             else:
@@ -4744,6 +5025,12 @@ def parse_args():
     t.add_argument("--cond_dropout_p", type=float, default=None,
                    help="conditioning-dropout probability for classifier-free guidance "
                         "(default 0.1, 0=off)")
+    t.add_argument("--actor_dropout_p", type=float, default=None,
+                   help="METHOD: per-sample actor-stream dropout (the row's actor tokens off, "
+                        "bg / camera / ControlNet image kept) so three-branch actor guidance is "
+                        "in-distribution. Needs --cfg_null_image and --mask_pad_tokens or "
+                        "--grounded_tokens (RECIPE=parity); inert under --ablation "
+                        "no_actor_tokens. Default 0 = off. See SLConfig.actor_dropout_p")
     t.add_argument("--lr_schedule", choices=["cosine", "constant", "exponential", "cn"],
                    default=None,
                    help="default cosine. 'cn' = the ControlNet baseline's schedule "
@@ -4814,6 +5101,11 @@ def parse_args():
                         "blending at this strength (logged as sampled_*_kb, with the "
                         "coarse render's own PSNR). best.pt still follows the standard "
                         "score. Default 0 = off")
+    t.add_argument("--sampled_eval_actor_guidance", type=float, default=None,
+                   help="> 0: ALSO score the sampled-eval subset with three-branch guidance at "
+                        "this actor-stream scale (same seed; logged as sampled_ag_*). best.pt "
+                        "still follows the standard score; skipped with a warning where it "
+                        "would be inert (no-token ablation, == --sample_guidance). Default 0 = off")
     t.add_argument("--ema_decay", type=float, default=None,
                    help="EMA decay for the trainable weights (default 0.999). "
                         "EMA weights are what validate/sample/best.pt use.")
@@ -4824,6 +5116,10 @@ def parse_args():
     t.add_argument("--sample_guidance", type=float, default=None,
                    help="classifier-free guidance scale for the in-training sample "
                         "grid (default 3.0)")
+    t.add_argument("--sample_actor_guidance", type=float, default=None,
+                   help="the actor tokens' own guidance scale for the in-training sample grid "
+                        "(three-branch guidance; default None = two-branch). See "
+                        "SLConfig.sample_actor_guidance")
     t.add_argument("--smoke_steps", type=int, default=0,
                    help="PRE-FLIGHT: run this many train+val batches of one epoch, "
                         "render a sample grid, then exit WITHOUT checkpointing. Use it "
@@ -4960,7 +5256,8 @@ def main():
                   "pixel_t_max", "sampled_eval_every", "sampled_eval_images",
                   "sampled_eval_steps", "sampled_eval_known_blend", "ema_decay",
                   "flip_aug_p", "w_recon", "grad_probe_every", "region_dilate",
-                  "max_actors", "validate_every"):
+                  "max_actors", "validate_every", "actor_dropout_p",
+                  "sample_actor_guidance", "sampled_eval_actor_guidance"):
             v = getattr(args, k)
             if v is not None:
                 setattr(slc, k, v)

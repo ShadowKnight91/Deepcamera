@@ -95,6 +95,10 @@ BACKENDS="${BACKENDS:-compositional controlnet}"
 # METHOD (and controlnet) need not be in BACKENDS if their results are already
 # under this RESULTS_ROOT from an earlier job, but rescoring them in the same
 # job keeps every number on the same code.
+# Any compositional name may also carry an actor-guidance alias __ag<value>
+# (2026-10-19): the same checkpoint sampled with --actor_guidance <value>, into
+# its own results dir -- see split_backend below. Not controlnet, and not a
+# compositional_abl_no_actor_tokens* run: neither has an actor stream to guide.
 # Names are validated (and the comparisons planned) by pipeline2_provenance.py
 # plan_compares, below, once the modules are known to be in step.
 METHOD="${METHOD:-compositional}"
@@ -132,7 +136,53 @@ if [ "$KNOWN_BLEND" != "0" ]; then
     KB_ARGS=(--known_blend "$KNOWN_BLEND")
     RESULTS_ROOT=${RESULTS_ROOT}_kb${KNOWN_BLEND}
 fi
-echo "Known-region blend: $KNOWN_BLEND | results root: $RESULTS_ROOT"
+# SEED-AVERAGED EVALUATION (2026-10-19). EVAL_SEED=k samples EVERY backend
+# with sampler seed k (eval_all --seed: one seed for all samples and both
+# backends, so the pairing holds) into its own root <root>_seed<k>. Seed 0 is
+# the plain root, i.e. every earlier result. Declare K before looking, run
+# one job per seed, then average per sample and compare the merged root:
+#   python pipeline2_provenance.py merge_seeds --backends <B...> \
+#       --roots <root> <root>_seed1 <root>_seed2 --out_root <root>_seeds3
+#   python pipeline2_provenance.py compare --results_root <root>_seeds3 ...
+# A seed pass only needs eval_all:
+#   sbatch --export=ALL,EVAL_SEED=1,FIGURES=0,SWEEP=0,GALLERY=0,METHOD=...,BACKENDS="..." pipeline2_provenance.sbatch
+EVAL_SEED="${EVAL_SEED:-0}"
+case "$EVAL_SEED" in
+    ''|*[!0-9]*) echo "EVAL_SEED must be a non-negative integer, got '$EVAL_SEED'" >&2; exit 1 ;;
+esac
+EVAL_SEED=$((10#$EVAL_SEED))                  # "02" -> 2: one name per seed
+SEED_ARGS=()
+if [ "$EVAL_SEED" != "0" ]; then
+    SEED_ARGS=(--seed "$EVAL_SEED")
+    RESULTS_ROOT=${RESULTS_ROOT}_seed${EVAL_SEED}
+fi
+# RESULTS_SUFFIX (optional) is appended the same way, to keep a variant's
+# results apart: compare pairs whatever sits under one root.
+RESULTS_SUFFIX="${RESULTS_SUFFIX:-}"
+if [ -n "$RESULTS_SUFFIX" ]; then
+    case "$RESULTS_SUFFIX" in
+        *[!A-Za-z0-9_-]*) echo "RESULTS_SUFFIX may only use [A-Za-z0-9_-], got '$RESULTS_SUFFIX'" >&2; exit 1 ;;
+    esac
+    RESULTS_ROOT=${RESULTS_ROOT}_${RESULTS_SUFFIX}
+fi
+# FIGURES=0 skips export_views / orbit / edit_scene in every backend; SWEEP=0
+# skips the inference-knob sweep. Both on by default, as before.
+FIGURES="${FIGURES:-1}"
+SWEEP="${SWEEP:-1}"
+# SWEEP_AG="3 4 5 6": actor-token guidance as a third sweep axis, for the
+# compositional backends with an actor stream only -- not controlnet, not a
+# compositional_abl_no_actor_tokens* run (an __ag alias sweeps at its own
+# value; 'none' keeps the off setting in the grid). It multiplies the sweep's
+# cost by up to the number of values: cells the sampler runs two-branch anyway
+# (e.g. a value equal to the guidance) are scored once, as off.
+# Default empty = the sweep as before.
+SWEEP_AG="${SWEEP_AG:-}"
+AG_VALUE_RE='^([0-9]+([.p][0-9]+)?|none|off)$'
+for v in $SWEEP_AG; do
+    [[ "$v" =~ $AG_VALUE_RE ]] || {
+        echo "SWEEP_AG: bad value '$v' (numbers >= 0, 4.5 or 4p5, or none)" >&2; exit 1; }
+done
+echo "Known-region blend: $KNOWN_BLEND | eval seed: $EVAL_SEED | results root: $RESULTS_ROOT"
 mkdir -p "$RESULTS_ROOT"
 cd "$PROJECT_DIR" || exit 1
 
@@ -209,6 +259,24 @@ fi
 # ─────────────────────────────────────────────────────────────────────────────
 FAILED_BACKENDS=""
 
+# ACTOR-GUIDANCE ALIASES (2026-10-19). <name>__ag<value> is compositional run
+# <name> -- the SAME checkpoint dir -- sampled with --actor_guidance <value>
+# ('p' = decimal point: __ag5, __ag4p5), into its own results dir, so the
+# compare loop pairs the inference lever against the run it is applied to.
+# Make the alias METHOD to get alias - base and alias - controlnet:
+#   --export=ALL,METHOD=compositional_parity_adrop__ag5,BACKENDS="compositional_parity_adrop__ag5 compositional_parity_adrop controlnet"
+# plan_compares (above) has already validated every name and refused a
+# controlnet alias; this uses the same pattern as
+# pipeline2_provenance.split_backend_alias. Sets BK_BASE and BK_AG ("" = off).
+split_backend () {
+    local re='^(.+)__ag([0-9]+(p[0-9]+)?)$'
+    if [[ "$1" =~ $re ]]; then
+        BK_BASE="${BASH_REMATCH[1]}"; BK_AG="${BASH_REMATCH[2]//p/.}"
+    else
+        BK_BASE="$1"; BK_AG=""
+    fi
+}
+
 # NOTE ON ERROR HANDLING IN HERE. This function is invoked as
 # `if run_backend "$B"; then`, and bash suppresses errexit for the ENTIRE body
 # of a function called from a condition context. So `set -e` does nothing in
@@ -218,11 +286,21 @@ FAILED_BACKENDS=""
 # with half its results missing.
 run_backend () {
     local BACKEND="$1"
-    local OUT_DIR RESULTS SRC_CKPT CKPT
-    case "$BACKEND" in
+    local OUT_DIR RESULTS SRC_CKPT CKPT BASE AG
+    local -a AG_ARGS=()
+    # The checkpoint dir comes from the BASE name; results go under the full
+    # (alias) name. AG_ARGS reaches eval_all and every figure command.
+    split_backend "$BACKEND"; BASE=$BK_BASE; AG=$BK_AG
+    if [ -n "$AG" ]; then
+        if [ "$BASE" = controlnet ]; then
+            echo "FATAL($BACKEND): controlnet has no actor stream to guide" >&2; return 1
+        fi
+        AG_ARGS=(--actor_guidance "$AG")
+    fi
+    case "$BASE" in
         compositional) OUT_DIR=$PROJECT_DIR/checkpoints_comp_v4 ;;
         controlnet)    OUT_DIR=$PROJECT_DIR/checkpoints_cn_v4 ;;
-        compositional_*) OUT_DIR=$PROJECT_DIR/checkpoints_comp_v4_${BACKEND#compositional_} ;;
+        compositional_*) OUT_DIR=$PROJECT_DIR/checkpoints_comp_v4_${BASE#compositional_} ;;
     esac
     RESULTS=$RESULTS_ROOT/$BACKEND
     mkdir -p "$RESULTS"
@@ -232,6 +310,7 @@ run_backend () {
     echo "# BACKEND: $BACKEND"
     echo "# checkpoints: $OUT_DIR"
     echo "# results:     $RESULTS"
+    [ -z "$AG" ] || echo "# actor guidance: $AG (alias of $BASE)"
     echo "# started:     $(date)"
     echo "############################################################"
 
@@ -274,7 +353,7 @@ run_backend () {
     cp "$SRC_CKPT" "$CKPT" || {
         echo "FATAL($BACKEND): could not snapshot $SRC_CKPT" >&2; return 1; }
     echo "Snapshotted $SRC_CKPT -> $CKPT ($(du -h "$CKPT" | cut -f1))"
-    python - "$SRC_CKPT" "$CKPT" "$RESULTS/run_info.json" <<'PY'
+    RUN_AG="$AG" RUN_SEED="$EVAL_SEED" python - "$SRC_CKPT" "$CKPT" "$RESULTS/run_info.json" <<'PY'
 import json, sys, torch, datetime, os
 import pipeline2_provenance as pp
 src, snap, out = sys.argv[1:4]
@@ -313,6 +392,10 @@ info["recipe"] = {
 info["selection"] = os.environ.get("CKPT_SELECT", "latest")
 info["recipe"]["ema_decay_slc"] = slc.get("ema_decay")
 info["recipe"]["sample_guidance"] = slc.get("sample_guidance")
+# How this backend was SAMPLED in this job (2026-10-19): an __ag alias's
+# actor guidance, and EVAL_SEED.
+info["actor_guidance"] = float(os.environ["RUN_AG"]) if os.environ.get("RUN_AG") else None
+info["eval_seed"] = int(os.environ.get("RUN_SEED") or 0)
 json.dump(info, open(out, "w"), indent=2)
 print("run_info:", {k: info[k] for k in ("epoch", "backend", "selection")},
       "| recipe:", info["recipe"])
@@ -359,7 +442,8 @@ PY
     python pipeline2_provenance.py eval_all \
         --checkpoint "$CKPT" --data_dir "$DATA_DIR" --split "$SPLIT" \
         --n_samples "$N_SAMPLES" --min_identity_box 28 --mixed_precision bf16 \
-        ${KB_ARGS[@]+"${KB_ARGS[@]}"} \
+        ${KB_ARGS[@]+"${KB_ARGS[@]}"} ${SEED_ARGS[@]+"${SEED_ARGS[@]}"} \
+        ${AG_ARGS[@]+"${AG_ARGS[@]}"} \
         --out_provenance "$RESULTS/provenance_eval.json" \
         --out_identity "$RESULTS/identity_eval.json" || {
         echo "FATAL($BACKEND): eval_all failed" >&2; rm -f "$CKPT"; return 1; }
@@ -377,9 +461,19 @@ PY
             --checkpoint "$CKPT" --data_dir "$DATA_DIR" --split "$SPLIT" \
             --n_samples "$N_SAMPLES" --min_identity_box 28 --mixed_precision bf16 \
             --max_step_deg 20 ${KB_ARGS[@]+"${KB_ARGS[@]}"} \
+            ${SEED_ARGS[@]+"${SEED_ARGS[@]}"} ${AG_ARGS[@]+"${AG_ARGS[@]}"} \
             --out_provenance "$RESULTS_ROOT/stepped/$BACKEND/provenance_eval.json" \
             --out_identity "$RESULTS_ROOT/stepped/$BACKEND/identity_eval.json" \
             || echo "WARN($BACKEND): stepped eval failed -- one-shot results above are unaffected" >&2
+    fi
+
+    # FIGURES=0 (2026-10-19): a seed pass or a quick re-score needs only the
+    # tables above.
+    if [ "$FIGURES" = "0" ]; then
+        echo "== figures skipped (FIGURES=0): export_views / orbit / edit_scene =="
+        rm -f "$CKPT"
+        echo "# BACKEND $BACKEND finished: $(date)"
+        return 0
     fi
 
     # ── 3/4/5. FIGURES ──────────────────────────────────────────────────────────
@@ -416,6 +510,7 @@ PY
         --checkpoint "$CKPT" "${SRC_ARGS[@]}" \
         --output_dir "$RESULTS/exported_views" \
         --yaws -60 -40 -20 0 20 40 60 --mixed_precision bf16 ${KB_ARGS[@]+"${KB_ARGS[@]}"} \
+        ${AG_ARGS[@]+"${AG_ARGS[@]}"} \
         || echo "WARN($BACKEND): export_views failed -- evals above are unaffected" >&2
 
     echo "== orbit (the 60-degree sweep figure) =="
@@ -423,6 +518,7 @@ PY
         --checkpoint "$CKPT" "${SRC_ARGS[@]}" \
         --output "$RESULTS/orbit.png" --max_yaw 60 --steps 7 \
         --save_frames --mixed_precision bf16 ${KB_ARGS[@]+"${KB_ARGS[@]}"} \
+        ${AG_ARGS[@]+"${AG_ARGS[@]}"} \
         || echo "WARN($BACKEND): orbit failed -- evals above are unaffected" >&2
     # The same sweep generated STEPPED: outward from 0 deg, <= 20 deg per step,
     # each frame built on the one before. Side by side with orbit.png it is the
@@ -432,6 +528,7 @@ PY
         --checkpoint "$CKPT" "${SRC_ARGS[@]}" \
         --output "$RESULTS/orbit_stepped.png" --max_yaw 60 --steps 7 \
         --max_step_deg 20 --mixed_precision bf16 ${KB_ARGS[@]+"${KB_ARGS[@]}"} \
+        ${AG_ARGS[@]+"${AG_ARGS[@]}"} \
         || echo "WARN($BACKEND): stepped orbit failed -- evals above are unaffected" >&2
 
     # edit_scene needs a real instance id. export_views above logs them, and
@@ -477,6 +574,7 @@ except Exception as e:
             --checkpoint "$CKPT" "${SRC_ARGS[@]}" \
             --edit "remove:$EDIT_ID" --delta_yaw "${EDIT_YAW:-0}" \
             --output "$RESULTS/edit_remove.png" --mixed_precision bf16 ${KB_ARGS[@]+"${KB_ARGS[@]}"} \
+            ${AG_ARGS[@]+"${AG_ARGS[@]}"} \
             || echo "WARN($BACKEND): edit_scene failed -- evals above are unaffected" >&2
     else
         echo "No non-ignored actor in the exported views -- skipping edit_scene."
@@ -530,25 +628,48 @@ python pipeline2_provenance.py summarize \
 # -- no retraining. ~15 min per backend at n=64 x 5 settings, and the parse and
 # coarse render are shared across settings so only the sampler repeats.
 # Non-fatal: it is an optimisation, not a result the run depends on.
-for B in $BACKENDS; do
+# SWEEP=0 skips it (2026-10-19); it does not depend on EVAL_SEED, so a seed
+# pass would only repeat it.
+if [ "$SWEEP" != "0" ]; then
+    for B in $BACKENDS; do
+        echo ""
+        echo "== inference-knob sweep ($B) =="
+        CK="$RESULTS_ROOT/$B/run_info.json"
+        SRC=$(python -c "import json,sys; print(json.load(open(sys.argv[1]))['source_checkpoint'])" "$CK" 2>/dev/null) || SRC=""
+        # Actor guidance: an alias sweeps at its own value; SWEEP_AG is a grid
+        # axis for the plain compositional backends with an actor stream only
+        # (a no-actor-token ablation would score copies of its off cells
+        # under other labels; sweep would collapse them, this skips asking).
+        split_backend "$B"
+        SW_AG_ARGS=()
+        if [ -n "$BK_AG" ]; then
+            SW_AG_ARGS=(--actor_guidance "$BK_AG")
+        elif [ -n "$SWEEP_AG" ]; then
+            case "$BK_BASE" in
+                controlnet|compositional_abl_no_actor_tokens*) ;;
+                *) read -r -a SW_AG <<< "$SWEEP_AG"
+                   SW_AG_ARGS=(--actor_guidances "${SW_AG[@]}") ;;
+            esac
+        fi
+        if [ -n "$SRC" ]; then
+            # Always on VAL, whatever $SPLIT is: choosing settings on the test
+            # town and then reporting on it would bias the test numbers.
+            # --known_blends 0 1: known-region compositing (both backends since
+            # 2026-10-11) -- doubles the sweep, but it is the largest inference
+            # lever on PSNR, and the setting chosen here must be used for EVERY
+            # backend in the reported tables.
+            python pipeline2_provenance.py sweep \
+                --checkpoint "$SRC" --data_dir "$DATA_DIR" --split val \
+                --n_samples 64 --guidance 1 2 3 5 7 --known_blends 0 1 --mixed_precision bf16 \
+                ${SW_AG_ARGS[@]+"${SW_AG_ARGS[@]}"} \
+                --output "$RESULTS_ROOT/$B/sweep.json" \
+                || echo "WARN: sweep failed for $B -- evals are unaffected" >&2
+        fi
+    done
+else
     echo ""
-    echo "== inference-knob sweep ($B) =="
-    CK="$RESULTS_ROOT/$B/run_info.json"
-    SRC=$(python -c "import json,sys; print(json.load(open(sys.argv[1]))['source_checkpoint'])" "$CK" 2>/dev/null) || SRC=""
-    if [ -n "$SRC" ]; then
-        # Always on VAL, whatever $SPLIT is: choosing settings on the test
-        # town and then reporting on it would bias the test numbers.
-        # --known_blends 0 1: known-region compositing (both backends since
-        # 2026-10-11) -- doubles the sweep, but it is the largest inference
-        # lever on PSNR, and the setting chosen here must be used for EVERY
-        # backend in the reported tables.
-        python pipeline2_provenance.py sweep \
-            --checkpoint "$SRC" --data_dir "$DATA_DIR" --split val \
-            --n_samples 64 --guidance 1 2 3 5 7 --known_blends 0 1 --mixed_precision bf16 \
-            --output "$RESULTS_ROOT/$B/sweep.json" \
-            || echo "WARN: sweep failed for $B -- evals are unaffected" >&2
-    fi
-done
+    echo "== inference-knob sweep skipped (SWEEP=0) =="
+fi
 
 # ACTOR GALLERY (2026-10-07; GALLERY=0 to skip, a few GPU minutes). The 30
 # people the method scored WORST against the coarse render, re-rendered by
@@ -557,12 +678,18 @@ done
 # (-0.057) while ControlNet's were better (+0.020) -- this is what they look
 # like. The people are METHOD's worst. Non-fatal.
 if [ "${GALLERY:-1}" = "1" ] && [ -f "$RESULTS_ROOT/$METHOD/identity_eval.json" ]; then
-    G_CKPTS=(); G_LABELS=()
+    G_CKPTS=(); G_LABELS=(); G_AGS=(); G_AG_ARGS=()
     G_SUFFIX=""; [ "$METHOD" = compositional ] || G_SUFFIX="_$METHOD"   # keeps earlier galleries
     for B in $BACKENDS; do
         SRC=$(python -c "import json,sys; print(json.load(open(sys.argv[1]))['source_checkpoint'])" \
               "$RESULTS_ROOT/$B/run_info.json" 2>/dev/null) || SRC=""
-        [ -n "$SRC" ] && { G_CKPTS+=("$SRC"); G_LABELS+=("$B"); }
+        split_backend "$B"
+        [ -n "$SRC" ] && { G_CKPTS+=("$SRC"); G_LABELS+=("$B"); G_AGS+=("${BK_AG:-none}"); }
+    done
+    # Each column sampled as its backend was scored (2026-10-19): an __ag
+    # alias with its actor guidance, everything at this job's EVAL_SEED.
+    for v in ${G_AGS[@]+"${G_AGS[@]}"}; do
+        [ "$v" = none ] || { G_AG_ARGS=(--actor_guidances "${G_AGS[@]}"); break; }
     done
     if [ "${#G_CKPTS[@]}" -gt 0 ]; then
         echo ""
@@ -572,6 +699,7 @@ if [ "${GALLERY:-1}" = "1" ] && [ -f "$RESULTS_ROOT/$METHOD/identity_eval.json" 
             --identity_json "$RESULTS_ROOT/$METHOD/identity_eval.json" \
             --data_dir "$DATA_DIR" --split "$SPLIT" --n 30 --category person \
             --which worst --mixed_precision bf16 \
+            ${G_AG_ARGS[@]+"${G_AG_ARGS[@]}"} ${SEED_ARGS[@]+"${SEED_ARGS[@]}"} \
             --output "$RESULTS_ROOT/gallery_people_worst${G_SUFFIX}.png" \
             || echo "WARN: actor_gallery failed -- evals are unaffected" >&2
     fi
