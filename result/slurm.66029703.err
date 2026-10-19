@@ -1,0 +1,1560 @@
+=====================================================================
+Loaded: mamba 2.9.0
+
+Usage example:
+$ mamba create -n myenv -c conda-forge python=3 <package_name>
+$ source activate myenv
+
+Only run "pip install" after activating an environment.
+Running pip without activating an environment is known to cause issues.
+
+To list available environments:
+$ mamba info --envs
+
+More info: docs.rc.asu.edu/python
+
+
+=====================================================================
+     
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Cross-module contracts OK (19 checked, all modules in step).
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+Checking 4 checkpoint(s) ...
+
+  OK      checkpoint_epoch0090.pt                  (epoch 90)
+  OK      checkpoint_epoch0095.pt                  (epoch 95)
+  OK      checkpoint_epoch0100.pt                  (epoch 100)
+  OK      best.pt                                  (epoch 75)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: compositional
+[INFO] HTTP Request: GET https://huggingface.co/api/agent-harnesses "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Rebuilding UNet LoRA at rank 128 (from checkpoint) | parity switches: cfg_null_image=True
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] Padded actor slots masked out of cross-attention on 46 layers (mask_pad_tokens)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] Loaded /tmp/eval_ckpt.66029703.compositional_parity.pt (epoch 100) | backend=compositional | guidance_scale=3.0 | known_blend=0.0 | max_actors=10 | lora_rank=128 | ema=applied (1066 tensors, decay=0.9995)
+[INFO] calibrated LPIPS off (ModuleNotFoundError: No module named 'lpips'); `pip install lpips` to add it
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO]   25 samples, 94 actors ...
+[INFO]   50 samples, 178 actors ...
+[INFO]   75 samples, 275 actors ...
+[INFO]   100 samples, 378 actors ...
+[INFO]   125 samples, 478 actors ...
+[INFO]   150 samples, 569 actors ...
+[INFO]   175 samples, 687 actors ...
+[INFO]   200 samples, 790 actors ...
+[INFO]   225 samples, 870 actors ...
+[INFO]   250 samples, 964 actors ...
+[INFO]   275 samples, 1080 actors ...
+[INFO]   300 samples, 1187 actors ...
+[INFO]   325 samples, 1282 actors ...
+[INFO]   350 samples, 1382 actors ...
+[INFO]   375 samples, 1498 actors ...
+[INFO]   400 samples, 1597 actors ...
+[INFO]   425 samples, 1687 actors ...
+[INFO]   450 samples, 1812 actors ...
+[INFO]   475 samples, 1909 actors ...
+[INFO]   500 samples, 2019 actors ...
+[INFO]   525 samples, 2127 actors ...
+[INFO]   550 samples, 2221 actors ...
+[INFO]   575 samples, 2299 actors ...
+[INFO]   600 samples, 2374 actors ...
+[INFO]   625 samples, 2448 actors ...
+[INFO]   650 samples, 2536 actors ...
+[INFO]   675 samples, 2618 actors ...
+[INFO]   700 samples, 2695 actors ...
+[INFO]   725 samples, 2754 actors ...
+[INFO]   750 samples, 2830 actors ...
+[INFO]   775 samples, 2917 actors ...
+[INFO] 
+[INFO] ==============================================================================
+[INFO] PROVENANCE-STRATIFIED FIDELITY  (n=792)
+[INFO] ==============================================================================
+[INFO] stratum          n   |d|  sky%  dis% PSNR all   known  disocc    sky  D-LIFT  P-LIFT   KEPT
+[INFO] ------------------------------------------------------------------------------
+[INFO] all            792  29.4   9.4  38.8    18.12   21.21   15.80  29.76    1.57  0.2070   1.68
+[INFO] small_delta    265  12.2  15.7  23.6    20.21   21.82   17.19  31.11    3.18  0.2920   1.62
+[INFO] mid_delta      264  26.1   8.6  35.4    18.52   21.00   16.16  29.68    1.72  0.2190   1.97
+[INFO] large_delta    263  49.9   3.8  57.4    15.62   20.80   14.03  28.21   -0.19  0.1100   1.43
+[INFO] move_inplace   246  29.8  10.2  44.6    17.58   22.29   15.20  31.53    1.19  0.1980   1.72
+[INFO] move_lateral   141  11.6  14.3  26.2    19.81   21.60   17.03  29.56    3.08  0.2850   1.65
+[INFO] move_orbit     405  35.3   7.2  39.6    17.87   20.42   15.73  28.68    1.28  0.1860   1.66
+[INFO] turn_00_20     359  14.6  13.5  26.0    19.98   21.79   17.11  31.17    3.01  0.2790   1.79
+[INFO] turn_20_40     203  30.6   8.7  37.8    17.95   20.58   15.67  29.16    1.19  0.2010   1.82
+[INFO] turn_40_60     222  50.9   3.6  59.5    15.39   20.94   13.87  27.65   -0.28  0.1030   1.38
+[INFO] turn_60_up       8  62.5   1.1  63.1    14.97   18.68   13.71  29.80   -1.40  0.0390   1.11
+[INFO] ------------------------------------------------------------------------------
+[INFO] sky%/dis% split the hole mask: sky revealed above the skyline vs genuinely
+[INFO]        disoccluded SURFACE. Only the second is the hard case -- a flat
+[INFO]        median-sky fill already scores well on the first.
+[INFO] D-LIFT = model - coarse on DISOCCLUDED SURFACE only. The contribution of
+[INFO]        the generative prior where geometry is silent and the answer is not
+[INFO]        just 'sky'. A reconstruction method has no defined value here.
+[INFO]        Negative = the prior is losing to a flat grey placeholder, which at
+[INFO]        these PSNRs is a real possibility: PSNR rewards the blurry mean, so
+[INFO]        a sharp-but-wrong hallucination scores below flat grey. Read this
+[INFO]        alongside the sample grid, and add LPIPS before quoting it.
+[INFO] P-LIFT = the SAME comparison as D-LIFT but perceptual (VGG feature
+[INFO]        distance, LPIPS-style, sign flipped so positive still means the model
+[INFO]        wins). THIS IS THE TIEBREAKER. PSNR is minimised by the conditional
+[INFO]        mean, so on a 100%-invented stratum a flat grey fill beats a sharp
+[INFO]        wrong guess by construction -- D-LIFT cannot settle the claim there.
+[INFO]        P-LIFT > 0 with D-LIFT < 0 is the distortion/perception tradeoff:
+[INFO]        report both. BOTH negative means the prior is not contributing.
+[INFO] KEPT = model - coarse, co-visible pixels only. Negative means the diffusion
+[INFO]        stage is destroying fidelity it was handed -> raise known_blend.
+[INFO] ==============================================================================
+[INFO] stratum          n   out%    in%  P-LIFT out  P-LIFT in  steps
+[INFO] all            792   31.8    7.0      0.1840     0.3600   1.00
+[INFO] small_delta    265   14.1    9.5      0.2560     0.3860   1.00
+[INFO] mid_delta      264   28.1    7.3      0.1960     0.3540   1.00
+[INFO] large_delta    263   53.3    4.1      0.1000     0.3390   1.00
+[INFO] move_inplace   246   39.4    5.2      0.1840     0.4010   1.00
+[INFO] move_lateral   141   14.6   11.6      0.2420     0.3540   1.00
+[INFO] move_orbit     405   33.1    6.5      0.1640     0.3360   1.00
+[INFO] turn_00_20     359   16.9    9.0      0.2470     0.3770   1.00
+[INFO] turn_20_40     203   31.0    6.8      0.1770     0.3560   1.00
+[INFO] turn_40_60     222   55.4    4.1      0.0940     0.3400   1.00
+[INFO] turn_60_up       8   60.8    2.3      0.0350     0.2180   1.00
+[INFO] out% = disoccluded pixels BEYOND the source frame (extrapolation);
+[INFO] in%  = disoccluded pixels inside it, hidden behind something.
+[INFO] steps = generation steps per view (1 = one-shot; see --max_step_deg).
+[INFO] ==============================================================================
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/provenance_eval.json
+[INFO] Skipped 279 actor(s): long side under 28px or short side under 8px
+[INFO] 
+[INFO] ======================================================================================
+[INFO] PER-ACTOR FIDELITY  (n=2962 actors)   <-- the quotable table
+[INFO] ======================================================================================
+[INFO] stratum               n  PSNR mdl  PSNR crs  PSNR LIFT   VGGd mdl   VGGd crs   P-LIFT P-LIFTcal
+[INFO] --------------------------------------------------------------------------------------
+[INFO] all                2962     18.56     16.59       1.97     0.8070     0.8750   0.0680        --
+[INFO] person             1341     19.36     18.13       1.23     0.7080     0.7310   0.0230        --
+[INFO] vehicle            1621     17.89     15.31       2.58     0.8890     0.9950   0.1060        --
+[INFO] heavily_occluded   1482     17.91     16.87       1.04     0.8450     0.8640   0.0180        --
+[INFO] mostly_visible     1480     19.20     16.31       2.90     0.7690     0.8870   0.1180        --
+[INFO] src_occluded       1481     18.12     15.90       2.22     0.8570     0.9420   0.0860        --
+[INFO] src_visible        1481     18.99     17.28       1.71     0.7570     0.8080   0.0510        --
+[INFO] move_inplace        790     19.51     17.38       2.12     0.7520     0.7960   0.0440        --
+[INFO] move_lateral        584     18.91     16.83       2.07     0.7760     0.8270   0.0510        --
+[INFO] move_orbit         1588     17.95     16.11       1.85     0.8460     0.9320   0.0860        --
+[INFO] --------------------------------------------------------------------------------------
+[INFO] The generated actor crop vs the REAL target crop, with the coarse render as
+[INFO]   the baseline. VGGd = uncalibrated VGG feature distance (the columns used to
+[INFO]   say LPIPS; they never were). P-LIFTcal = the same lift with calibrated LPIPS,
+[INFO]   '--' unless `lpips` is installed. No embedding, no discrimination headroom -- just
+[INFO]   'did we render this actor where and how it should be'. LIFT columns are
+[INFO]   model minus coarse (sign flipped for LPIPS), so positive always means the
+[INFO]   model wins. heavily_occluded / mostly_visible split on TARGET-view
+[INFO]   visibility; src_occluded / src_visible on what the SOURCE photo showed
+[INFO]   (the crowded-scene claim; exact for 0% of actors, the rest estimated).
+[INFO] ======================================================================================
+[INFO] 
+[INFO] ======================================================================================
+[INFO] CROSS-VIEW ACTOR IDENTITY  (n=2962)   <-- DIAGNOSTIC ONLY, see below
+[INFO] ======================================================================================
+[INFO] stratum               n   model  target  coarse   other  margin  CEILING   norm   box
+[INFO] ------------------------------------------------------------------------------
+[INFO] all                2962  0.9220  0.9240  0.9240  0.7860  0.1360   0.1380 0.9855    93
+[INFO] person             1341  0.9760  0.9800  0.9770  0.8210  0.1550   0.1590 0.9748    53
+[INFO] vehicle            1621  0.8780  0.8790  0.8800  0.7570  0.1210   0.1220 0.9918   127
+[INFO] heavily_occluded   1482  0.9290  0.9330  0.9300  0.7850  0.1440   0.1480 0.9730    63
+[INFO] mostly_visible     1480  0.9160  0.9160  0.9170  0.7860  0.1300   0.1300 1.0000   124
+[INFO] ------------------------------------------------------------------------------
+[INFO] CEILING = target - other: how well the embedder separates a REAL novel view
+[INFO]        of an actor from a DIFFERENT actor. Below 0.05 it has no
+[INFO]        discriminative power on this data and NOTHING in this table is
+[INFO]        quotable -- margin and norm both become ratios of noise. A NEGATIVE
+[INFO]        ceiling means the real target crop was less similar to the source
+[INFO]        than a different actor's crop: a statement about the embedder, not
+[INFO]        about the model. Raise --min_identity_box, or use a real re-ID
+[INFO]        backbone, before reading anything else here.
+[INFO] norm = margin / ceiling: 1.0 means the generated actor is as identifiable
+[INFO]        as a REAL novel view of it. Only printed when the ceiling is usable.
+[INFO] 
+[INFO] THIS TABLE IS NOT QUOTABLE and is kept only as a record of why.
+[INFO]   It asks 'is this the same actor as in the source?', which needs an
+[INFO]   embedding that separates one pedestrian from another. A VGG texture
+[INFO]   embedding cannot, on crops this small: stretching gave a NEGATIVE ceiling
+[INFO]   on people (63529983), and letterboxing made the black padding dominate --
+[INFO]   model, target and coarse then score identically within each class and the
+[INFO]   vehicle ceiling falls to 0.002 (63532968). Two failure modes, same cause.
+[INFO]   The question only needs re-ID when there is no ground truth, and CARLA
+[INFO]   gives us the target frame -- so the table above measures it directly
+[INFO]   instead. Replace this with a real re-ID backbone or drop it.
+[INFO] ======================================================================================
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/identity_eval.json
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: compositional
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Rebuilding UNet LoRA at rank 128 (from checkpoint) | parity switches: cfg_null_image=True
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] Padded actor slots masked out of cross-attention on 46 layers (mask_pad_tokens)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] Loaded /tmp/eval_ckpt.66029703.compositional_parity.pt (epoch 100) | backend=compositional | guidance_scale=3.0 | known_blend=0.0 | max_actors=10 | lora_rank=128 | ema=applied (1066 tensors, decay=0.9995)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Crowdiest val sample in the first 120: index 94 with 50 actors (36 people)
+[INFO] No --image given; using CARLA val sample 94 (GT depth/seg -- NOT the real-photo claim, see scene_from_carla_index)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Parsed CARLA val sample 94 (once, reused for all 7 views)
+[INFO] Scene graph: 3 people, 4 vehicles
+[INFO]   view 00: yaw=-60 pitch=+0 | 0 labelled actors (0 ignore) | 85.2% invented
+[INFO]   view 01: yaw=-40 pitch=+0 | 4 labelled actors (0 ignore) | 68.3% invented
+[INFO]   view 02: yaw=-20 pitch=+0 | 6 labelled actors (0 ignore) | 50.7% invented
+[INFO]   view 03: yaw=+0 pitch=+0 | 7 labelled actors (1 ignore) | 26.7% invented
+[INFO]   view 04: yaw=+20 pitch=+0 | 7 labelled actors (1 ignore) | 52.2% invented
+[INFO]   view 05: yaw=+40 pitch=+0 | 3 labelled actors (0 ignore) | 67.5% invented
+[INFO]   view 06: yaw=+60 pitch=+0 | 1 labelled actors (0 ignore) | 86.5% invented
+[INFO] Wrote 7 labelled views + annotations.json to /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/exported_views
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: compositional
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Rebuilding UNet LoRA at rank 128 (from checkpoint) | parity switches: cfg_null_image=True
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] Padded actor slots masked out of cross-attention on 46 layers (mask_pad_tokens)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] Loaded /tmp/eval_ckpt.66029703.compositional_parity.pt (epoch 100) | backend=compositional | guidance_scale=3.0 | known_blend=0.0 | max_actors=10 | lora_rank=128 | ema=applied (1066 tensors, decay=0.9995)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Crowdiest val sample in the first 120: index 94 with 50 actors (36 people)
+[INFO] No --image given; using CARLA val sample 94 (GT depth/seg -- NOT the real-photo claim, see scene_from_carla_index)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Source: CARLA val sample 94
+[INFO] Mode: orbit about (-1.2, 14.8) m in the source frame (median actor position)
+[INFO]   yaw  -60.0 deg |  58.9% invented | 11 actors visible
+[INFO]   yaw  -40.0 deg |  50.7% invented | 36 actors visible
+[INFO]   yaw  -20.0 deg |  41.4% invented | 38 actors visible
+[INFO]   yaw   +0.0 deg |  26.7% invented | 42 actors visible
+[INFO]   yaw  +20.0 deg |  39.8% invented | 34 actors visible
+[INFO]   yaw  +40.0 deg |  46.1% invented | 17 actors visible
+[INFO]   yaw  +60.0 deg |  52.9% invented | 8 actors visible
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit.png  (7 views, -60 to +60 deg)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: compositional
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Rebuilding UNet LoRA at rank 128 (from checkpoint) | parity switches: cfg_null_image=True
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] Padded actor slots masked out of cross-attention on 46 layers (mask_pad_tokens)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] Loaded /tmp/eval_ckpt.66029703.compositional_parity.pt (epoch 100) | backend=compositional | guidance_scale=3.0 | known_blend=0.0 | max_actors=10 | lora_rank=128 | ema=applied (1066 tensors, decay=0.9995)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Crowdiest val sample in the first 120: index 94 with 50 actors (36 people)
+[INFO] No --image given; using CARLA val sample 94 (GT depth/seg -- NOT the real-photo claim, see scene_from_carla_index)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Source: CARLA val sample 94
+[INFO] Mode: orbit about (-1.2, 14.8) m in the source frame (median actor position)
+[INFO] Mode: STEPPED, <= 20 deg per step, both directions branching off the 0-deg frame
+[INFO]   yaw  -60.0 deg |  58.9% invented | 11 actors visible
+[INFO]   yaw  -40.0 deg |  50.7% invented | 36 actors visible
+[INFO]   yaw  -20.0 deg |  41.4% invented | 38 actors visible
+[INFO]   yaw   +0.0 deg |  26.7% invented | 42 actors visible
+[INFO]   yaw  +20.0 deg |  39.8% invented | 34 actors visible
+[INFO]   yaw  +40.0 deg |  46.1% invented | 17 actors visible
+[INFO]   yaw  +60.0 deg |  52.9% invented | 8 actors visible
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_stepped.png  (7 views, -60 to +60 deg)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: compositional
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Rebuilding UNet LoRA at rank 128 (from checkpoint) | parity switches: cfg_null_image=True
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] Padded actor slots masked out of cross-attention on 46 layers (mask_pad_tokens)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] Loaded /tmp/eval_ckpt.66029703.compositional_parity.pt (epoch 100) | backend=compositional | guidance_scale=3.0 | known_blend=0.0 | max_actors=10 | lora_rank=128 | ema=applied (1066 tensors, decay=0.9995)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Crowdiest val sample in the first 120: index 94 with 50 actors (36 people)
+[INFO] No --image given; using CARLA val sample 94 (GT depth/seg -- NOT the real-photo claim, see scene_from_carla_index)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Source: CARLA val sample 94
+[INFO] Scene graph actors: [263, 1543, 64774, 17414, 20230, 25606, 30470]
+[INFO] Edit 'remove:20230' (same seed, before vs after): changed 3.0% of pixels
+[INFO]   region                                edit   reseed   (reseed = no edit, other seed)
+[INFO]   actor footprint                      48.3%    17.2%
+[INFO]   outside, seen in both renders         2.0%    16.3%   <- leakage: should be ~0
+[INFO]   outside, invented (hole)              2.1%    24.0%
+[INFO]   LOCALISATION inside/outside: 23.60x -- the number to compare across backends (64738175: compositional 9.0x, no-token 18.4x, ControlNet 17.8x)
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/edit_remove.png  (source | before | after | edit-diff | noise-diff)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+Checking 4 checkpoint(s) ...
+
+  OK      checkpoint_epoch0090.pt                  (epoch 90)
+  OK      checkpoint_epoch0095.pt                  (epoch 95)
+  OK      checkpoint_epoch0100.pt                  (epoch 100)
+  OK      best.pt                                  (epoch 90)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: compositional
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Rebuilding UNet LoRA at rank 128 (from checkpoint) | parity switches: cfg_null_image=True
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] Padded actor slots masked out of cross-attention on 46 layers (mask_pad_tokens)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] Loaded /tmp/eval_ckpt.66029703.compositional_abl_no_actor_tokens_parity.pt (epoch 100) | backend=compositional | guidance_scale=3.0 | known_blend=0.0 | max_actors=10 | lora_rank=128 | ema=applied (1066 tensors, decay=0.9995)
+[INFO] calibrated LPIPS off (ModuleNotFoundError: No module named 'lpips'); `pip install lpips` to add it
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO]   25 samples, 94 actors ...
+[INFO]   50 samples, 178 actors ...
+[INFO]   75 samples, 275 actors ...
+[INFO]   100 samples, 378 actors ...
+[INFO]   125 samples, 478 actors ...
+[INFO]   150 samples, 569 actors ...
+[INFO]   175 samples, 687 actors ...
+[INFO]   200 samples, 790 actors ...
+[INFO]   225 samples, 870 actors ...
+[INFO]   250 samples, 964 actors ...
+[INFO]   275 samples, 1080 actors ...
+[INFO]   300 samples, 1187 actors ...
+[INFO]   325 samples, 1282 actors ...
+[INFO]   350 samples, 1382 actors ...
+[INFO]   375 samples, 1498 actors ...
+[INFO]   400 samples, 1597 actors ...
+[INFO]   425 samples, 1687 actors ...
+[INFO]   450 samples, 1812 actors ...
+[INFO]   475 samples, 1909 actors ...
+[INFO]   500 samples, 2019 actors ...
+[INFO]   525 samples, 2127 actors ...
+[INFO]   550 samples, 2221 actors ...
+[INFO]   575 samples, 2299 actors ...
+[INFO]   600 samples, 2374 actors ...
+[INFO]   625 samples, 2448 actors ...
+[INFO]   650 samples, 2536 actors ...
+[INFO]   675 samples, 2618 actors ...
+[INFO]   700 samples, 2695 actors ...
+[INFO]   725 samples, 2754 actors ...
+[INFO]   750 samples, 2830 actors ...
+[INFO]   775 samples, 2917 actors ...
+[INFO] 
+[INFO] ==============================================================================
+[INFO] PROVENANCE-STRATIFIED FIDELITY  (n=792)
+[INFO] ==============================================================================
+[INFO] stratum          n   |d|  sky%  dis% PSNR all   known  disocc    sky  D-LIFT  P-LIFT   KEPT
+[INFO] ------------------------------------------------------------------------------
+[INFO] all            792  29.4   9.4  38.8    17.98   21.15   15.62  29.45    1.40  0.2040   1.62
+[INFO] small_delta    265  12.2  15.7  23.6    20.12   21.82   17.05  30.68    3.03  0.2910   1.62
+[INFO] mid_delta      264  26.1   8.6  35.4    18.40   20.90   16.02  29.40    1.58  0.2130   1.87
+[INFO] large_delta    263  49.9   3.8  57.4    15.38   20.74   13.78  28.02   -0.44  0.1070   1.36
+[INFO] move_inplace   246  29.8  10.2  44.6    17.38   22.22   14.98  31.45    0.97  0.1970   1.66
+[INFO] move_lateral   141  11.6  14.3  26.2    19.66   21.59   16.76  29.10    2.81  0.2810   1.65
+[INFO] move_orbit     405  35.3   7.2  39.6    17.75   20.35   15.61  28.29    1.16  0.1810   1.58
+[INFO] turn_00_20     359  14.6  13.5  26.0    19.90   21.75   16.96  30.81    2.86  0.2790   1.76
+[INFO] turn_20_40     203  30.6   8.7  37.8    17.80   20.48   15.52  28.86    1.03  0.1910   1.72
+[INFO] turn_40_60     222  50.9   3.6  59.5    15.13   20.87   13.59  27.55   -0.56  0.1010   1.30
+[INFO] turn_60_up       8  62.5   1.1  63.1    15.24   18.79   14.06  25.16   -1.05  0.0470   1.22
+[INFO] ------------------------------------------------------------------------------
+[INFO] sky%/dis% split the hole mask: sky revealed above the skyline vs genuinely
+[INFO]        disoccluded SURFACE. Only the second is the hard case -- a flat
+[INFO]        median-sky fill already scores well on the first.
+[INFO] D-LIFT = model - coarse on DISOCCLUDED SURFACE only. The contribution of
+[INFO]        the generative prior where geometry is silent and the answer is not
+[INFO]        just 'sky'. A reconstruction method has no defined value here.
+[INFO]        Negative = the prior is losing to a flat grey placeholder, which at
+[INFO]        these PSNRs is a real possibility: PSNR rewards the blurry mean, so
+[INFO]        a sharp-but-wrong hallucination scores below flat grey. Read this
+[INFO]        alongside the sample grid, and add LPIPS before quoting it.
+[INFO] P-LIFT = the SAME comparison as D-LIFT but perceptual (VGG feature
+[INFO]        distance, LPIPS-style, sign flipped so positive still means the model
+[INFO]        wins). THIS IS THE TIEBREAKER. PSNR is minimised by the conditional
+[INFO]        mean, so on a 100%-invented stratum a flat grey fill beats a sharp
+[INFO]        wrong guess by construction -- D-LIFT cannot settle the claim there.
+[INFO]        P-LIFT > 0 with D-LIFT < 0 is the distortion/perception tradeoff:
+[INFO]        report both. BOTH negative means the prior is not contributing.
+[INFO] KEPT = model - coarse, co-visible pixels only. Negative means the diffusion
+[INFO]        stage is destroying fidelity it was handed -> raise known_blend.
+[INFO] ==============================================================================
+[INFO] stratum          n   out%    in%  P-LIFT out  P-LIFT in  steps
+[INFO] all            792   31.8    7.0      0.1790     0.3600   1.00
+[INFO] small_delta    265   14.1    9.5      0.2520     0.3860   1.00
+[INFO] mid_delta      264   28.1    7.3      0.1870     0.3550   1.00
+[INFO] large_delta    263   53.3    4.1      0.0970     0.3370   1.00
+[INFO] move_inplace   246   39.4    5.2      0.1800     0.4020   1.00
+[INFO] move_lateral   141   14.6   11.6      0.2370     0.3510   1.00
+[INFO] move_orbit     405   33.1    6.5      0.1580     0.3370   1.00
+[INFO] turn_00_20     359   16.9    9.0      0.2450     0.3790   1.00
+[INFO] turn_20_40     203   31.0    6.8      0.1650     0.3540   1.00
+[INFO] turn_40_60     222   55.4    4.1      0.0920     0.3390   1.00
+[INFO] turn_60_up       8   60.8    2.3      0.0450     0.1930   1.00
+[INFO] out% = disoccluded pixels BEYOND the source frame (extrapolation);
+[INFO] in%  = disoccluded pixels inside it, hidden behind something.
+[INFO] steps = generation steps per view (1 = one-shot; see --max_step_deg).
+[INFO] ==============================================================================
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/provenance_eval.json
+[INFO] Skipped 279 actor(s): long side under 28px or short side under 8px
+[INFO] 
+[INFO] ======================================================================================
+[INFO] PER-ACTOR FIDELITY  (n=2962 actors)   <-- the quotable table
+[INFO] ======================================================================================
+[INFO] stratum               n  PSNR mdl  PSNR crs  PSNR LIFT   VGGd mdl   VGGd crs   P-LIFT P-LIFTcal
+[INFO] --------------------------------------------------------------------------------------
+[INFO] all                2962     18.49     16.59       1.90     0.8090     0.8750   0.0660        --
+[INFO] person             1341     19.28     18.13       1.15     0.7130     0.7310   0.0170        --
+[INFO] vehicle            1621     17.83     15.31       2.52     0.8890     0.9950   0.1060        --
+[INFO] heavily_occluded   1482     17.87     16.87       1.00     0.8460     0.8640   0.0170        --
+[INFO] mostly_visible     1480     19.11     16.31       2.80     0.7720     0.8870   0.1150        --
+[INFO] src_occluded       1481     18.06     15.90       2.16     0.8570     0.9420   0.0850        --
+[INFO] src_visible        1481     18.92     17.28       1.64     0.7610     0.8080   0.0470        --
+[INFO] move_inplace        790     19.49     17.38       2.11     0.7510     0.7960   0.0450        --
+[INFO] move_lateral        584     18.86     16.83       2.03     0.7740     0.8270   0.0530        --
+[INFO] move_orbit         1588     17.85     16.11       1.75     0.8510     0.9320   0.0810        --
+[INFO] --------------------------------------------------------------------------------------
+[INFO] The generated actor crop vs the REAL target crop, with the coarse render as
+[INFO]   the baseline. VGGd = uncalibrated VGG feature distance (the columns used to
+[INFO]   say LPIPS; they never were). P-LIFTcal = the same lift with calibrated LPIPS,
+[INFO]   '--' unless `lpips` is installed. No embedding, no discrimination headroom -- just
+[INFO]   'did we render this actor where and how it should be'. LIFT columns are
+[INFO]   model minus coarse (sign flipped for LPIPS), so positive always means the
+[INFO]   model wins. heavily_occluded / mostly_visible split on TARGET-view
+[INFO]   visibility; src_occluded / src_visible on what the SOURCE photo showed
+[INFO]   (the crowded-scene claim; exact for 0% of actors, the rest estimated).
+[INFO] ======================================================================================
+[INFO] 
+[INFO] ======================================================================================
+[INFO] CROSS-VIEW ACTOR IDENTITY  (n=2962)   <-- DIAGNOSTIC ONLY, see below
+[INFO] ======================================================================================
+[INFO] stratum               n   model  target  coarse   other  margin  CEILING   norm   box
+[INFO] ------------------------------------------------------------------------------
+[INFO] all                2962  0.9230  0.9240  0.9240  0.7850  0.1380   0.1390 0.9928    93
+[INFO] person             1341  0.9760  0.9800  0.9770  0.8210  0.1550   0.1590 0.9748    53
+[INFO] vehicle            1621  0.8790  0.8790  0.8800  0.7560  0.1230   0.1230 1.0000   127
+[INFO] heavily_occluded   1482  0.9290  0.9330  0.9300  0.7840  0.1450   0.1490 0.9732    63
+[INFO] mostly_visible     1480  0.9160  0.9160  0.9170  0.7860  0.1300   0.1300 1.0000   124
+[INFO] ------------------------------------------------------------------------------
+[INFO] CEILING = target - other: how well the embedder separates a REAL novel view
+[INFO]        of an actor from a DIFFERENT actor. Below 0.05 it has no
+[INFO]        discriminative power on this data and NOTHING in this table is
+[INFO]        quotable -- margin and norm both become ratios of noise. A NEGATIVE
+[INFO]        ceiling means the real target crop was less similar to the source
+[INFO]        than a different actor's crop: a statement about the embedder, not
+[INFO]        about the model. Raise --min_identity_box, or use a real re-ID
+[INFO]        backbone, before reading anything else here.
+[INFO] norm = margin / ceiling: 1.0 means the generated actor is as identifiable
+[INFO]        as a REAL novel view of it. Only printed when the ceiling is usable.
+[INFO] 
+[INFO] THIS TABLE IS NOT QUOTABLE and is kept only as a record of why.
+[INFO]   It asks 'is this the same actor as in the source?', which needs an
+[INFO]   embedding that separates one pedestrian from another. A VGG texture
+[INFO]   embedding cannot, on crops this small: stretching gave a NEGATIVE ceiling
+[INFO]   on people (63529983), and letterboxing made the black padding dominate --
+[INFO]   model, target and coarse then score identically within each class and the
+[INFO]   vehicle ceiling falls to 0.002 (63532968). Two failure modes, same cause.
+[INFO]   The question only needs re-ID when there is no ground truth, and CARLA
+[INFO]   gives us the target frame -- so the table above measures it directly
+[INFO]   instead. Replace this with a real re-ID backbone or drop it.
+[INFO] ======================================================================================
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/identity_eval.json
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: compositional
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Rebuilding UNet LoRA at rank 128 (from checkpoint) | parity switches: cfg_null_image=True
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] Padded actor slots masked out of cross-attention on 46 layers (mask_pad_tokens)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] Loaded /tmp/eval_ckpt.66029703.compositional_abl_no_actor_tokens_parity.pt (epoch 100) | backend=compositional | guidance_scale=3.0 | known_blend=0.0 | max_actors=10 | lora_rank=128 | ema=applied (1066 tensors, decay=0.9995)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Crowdiest val sample in the first 120: index 94 with 50 actors (36 people)
+[INFO] No --image given; using CARLA val sample 94 (GT depth/seg -- NOT the real-photo claim, see scene_from_carla_index)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Parsed CARLA val sample 94 (once, reused for all 7 views)
+[INFO] Scene graph: 3 people, 4 vehicles
+[INFO]   view 00: yaw=-60 pitch=+0 | 0 labelled actors (0 ignore) | 85.2% invented
+[INFO]   view 01: yaw=-40 pitch=+0 | 4 labelled actors (0 ignore) | 68.3% invented
+[INFO]   view 02: yaw=-20 pitch=+0 | 6 labelled actors (0 ignore) | 50.7% invented
+[INFO]   view 03: yaw=+0 pitch=+0 | 7 labelled actors (1 ignore) | 26.7% invented
+[INFO]   view 04: yaw=+20 pitch=+0 | 7 labelled actors (1 ignore) | 52.2% invented
+[INFO]   view 05: yaw=+40 pitch=+0 | 3 labelled actors (0 ignore) | 67.5% invented
+[INFO]   view 06: yaw=+60 pitch=+0 | 1 labelled actors (0 ignore) | 86.5% invented
+[INFO] Wrote 7 labelled views + annotations.json to /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/exported_views
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: compositional
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Rebuilding UNet LoRA at rank 128 (from checkpoint) | parity switches: cfg_null_image=True
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] Padded actor slots masked out of cross-attention on 46 layers (mask_pad_tokens)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] Loaded /tmp/eval_ckpt.66029703.compositional_abl_no_actor_tokens_parity.pt (epoch 100) | backend=compositional | guidance_scale=3.0 | known_blend=0.0 | max_actors=10 | lora_rank=128 | ema=applied (1066 tensors, decay=0.9995)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Crowdiest val sample in the first 120: index 94 with 50 actors (36 people)
+[INFO] No --image given; using CARLA val sample 94 (GT depth/seg -- NOT the real-photo claim, see scene_from_carla_index)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Source: CARLA val sample 94
+[INFO] Mode: orbit about (-1.2, 14.8) m in the source frame (median actor position)
+[INFO]   yaw  -60.0 deg |  58.9% invented | 11 actors visible
+[INFO]   yaw  -40.0 deg |  50.7% invented | 36 actors visible
+[INFO]   yaw  -20.0 deg |  41.4% invented | 38 actors visible
+[INFO]   yaw   +0.0 deg |  26.7% invented | 42 actors visible
+[INFO]   yaw  +20.0 deg |  39.8% invented | 34 actors visible
+[INFO]   yaw  +40.0 deg |  46.1% invented | 17 actors visible
+[INFO]   yaw  +60.0 deg |  52.9% invented | 8 actors visible
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit.png  (7 views, -60 to +60 deg)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: compositional
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Rebuilding UNet LoRA at rank 128 (from checkpoint) | parity switches: cfg_null_image=True
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] Padded actor slots masked out of cross-attention on 46 layers (mask_pad_tokens)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] Loaded /tmp/eval_ckpt.66029703.compositional_abl_no_actor_tokens_parity.pt (epoch 100) | backend=compositional | guidance_scale=3.0 | known_blend=0.0 | max_actors=10 | lora_rank=128 | ema=applied (1066 tensors, decay=0.9995)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Crowdiest val sample in the first 120: index 94 with 50 actors (36 people)
+[INFO] No --image given; using CARLA val sample 94 (GT depth/seg -- NOT the real-photo claim, see scene_from_carla_index)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Source: CARLA val sample 94
+[INFO] Mode: orbit about (-1.2, 14.8) m in the source frame (median actor position)
+[INFO] Mode: STEPPED, <= 20 deg per step, both directions branching off the 0-deg frame
+[INFO]   yaw  -60.0 deg |  58.9% invented | 11 actors visible
+[INFO]   yaw  -40.0 deg |  50.7% invented | 36 actors visible
+[INFO]   yaw  -20.0 deg |  41.4% invented | 38 actors visible
+[INFO]   yaw   +0.0 deg |  26.7% invented | 42 actors visible
+[INFO]   yaw  +20.0 deg |  39.8% invented | 34 actors visible
+[INFO]   yaw  +40.0 deg |  46.1% invented | 17 actors visible
+[INFO]   yaw  +60.0 deg |  52.9% invented | 8 actors visible
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_stepped.png  (7 views, -60 to +60 deg)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: compositional
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Rebuilding UNet LoRA at rank 128 (from checkpoint) | parity switches: cfg_null_image=True
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] Padded actor slots masked out of cross-attention on 46 layers (mask_pad_tokens)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] Loaded /tmp/eval_ckpt.66029703.compositional_abl_no_actor_tokens_parity.pt (epoch 100) | backend=compositional | guidance_scale=3.0 | known_blend=0.0 | max_actors=10 | lora_rank=128 | ema=applied (1066 tensors, decay=0.9995)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Crowdiest val sample in the first 120: index 94 with 50 actors (36 people)
+[INFO] No --image given; using CARLA val sample 94 (GT depth/seg -- NOT the real-photo claim, see scene_from_carla_index)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Source: CARLA val sample 94
+[INFO] Scene graph actors: [263, 1543, 64774, 17414, 20230, 25606, 30470]
+[INFO] Edit 'remove:20230' (same seed, before vs after): changed 1.8% of pixels
+[INFO]   region                                edit   reseed   (reseed = no edit, other seed)
+[INFO]   actor footprint                      45.2%    16.6%
+[INFO]   outside, seen in both renders         1.0%    16.0%   <- leakage: should be ~0
+[INFO]   outside, invented (hole)              0.9%    21.3%
+[INFO]   LOCALISATION inside/outside: 48.23x -- the number to compare across backends (64738175: compositional 9.0x, no-token 18.4x, ControlNet 17.8x)
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/edit_remove.png  (source | before | after | edit-diff | noise-diff)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+Checking 4 checkpoint(s) ...
+
+  OK      checkpoint_epoch0090.pt                  (epoch 90)
+  OK      checkpoint_epoch0095.pt                  (epoch 95)
+  OK      checkpoint_epoch0100.pt                  (epoch 100)
+  OK      best.pt                                  (epoch 85)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: controlnet
+[INFO] Loading frozen SD components from 'stable-diffusion-v1-5/stable-diffusion-v1-5' ...
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] EMA weights: applied (985/985 keys)
+[INFO] Loaded /tmp/eval_ckpt.66029703.controlnet.pt (epoch 100) | guidance_scale=3.0 | known_blend=0.0
+[INFO] calibrated LPIPS off (ModuleNotFoundError: No module named 'lpips'); `pip install lpips` to add it
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO]   25 samples, 94 actors ...
+[INFO]   50 samples, 178 actors ...
+[INFO]   75 samples, 275 actors ...
+[INFO]   100 samples, 378 actors ...
+[INFO]   125 samples, 478 actors ...
+[INFO]   150 samples, 569 actors ...
+[INFO]   175 samples, 687 actors ...
+[INFO]   200 samples, 790 actors ...
+[INFO]   225 samples, 870 actors ...
+[INFO]   250 samples, 964 actors ...
+[INFO]   275 samples, 1080 actors ...
+[INFO]   300 samples, 1187 actors ...
+[INFO]   325 samples, 1282 actors ...
+[INFO]   350 samples, 1382 actors ...
+[INFO]   375 samples, 1498 actors ...
+[INFO]   400 samples, 1597 actors ...
+[INFO]   425 samples, 1687 actors ...
+[INFO]   450 samples, 1812 actors ...
+[INFO]   475 samples, 1909 actors ...
+[INFO]   500 samples, 2019 actors ...
+[INFO]   525 samples, 2127 actors ...
+[INFO]   550 samples, 2221 actors ...
+[INFO]   575 samples, 2299 actors ...
+[INFO]   600 samples, 2374 actors ...
+[INFO]   625 samples, 2448 actors ...
+[INFO]   650 samples, 2536 actors ...
+[INFO]   675 samples, 2618 actors ...
+[INFO]   700 samples, 2695 actors ...
+[INFO]   725 samples, 2754 actors ...
+[INFO]   750 samples, 2830 actors ...
+[INFO]   775 samples, 2917 actors ...
+[INFO] 
+[INFO] ==============================================================================
+[INFO] PROVENANCE-STRATIFIED FIDELITY  (n=792)
+[INFO] ==============================================================================
+[INFO] stratum          n   |d|  sky%  dis% PSNR all   known  disocc    sky  D-LIFT  P-LIFT   KEPT
+[INFO] ------------------------------------------------------------------------------
+[INFO] all            792  29.4   9.4  38.8    17.99   21.13   15.65  29.86    1.43  0.2070   1.60
+[INFO] small_delta    265  12.2  15.7  23.6    20.10   21.81   17.01  31.11    3.00  0.2910   1.62
+[INFO] mid_delta      264  26.1   8.6  35.4    18.44   20.92   16.11  29.98    1.67  0.2220   1.90
+[INFO] large_delta    263  49.9   3.8  57.4    15.42   20.65   13.82  28.19   -0.40  0.1080   1.27
+[INFO] move_inplace   246  29.8  10.2  44.6    17.51   22.20   15.14  31.62    1.13  0.1990   1.64
+[INFO] move_lateral   141  11.6  14.3  26.2    19.65   21.62   16.72  29.49    2.77  0.2830   1.68
+[INFO] move_orbit     405  35.3   7.2  39.6    17.71   20.31   15.59  28.85    1.14  0.1850   1.55
+[INFO] turn_00_20     359  14.6  13.5  26.0    19.90   21.76   17.02  31.13    2.91  0.2810   1.77
+[INFO] turn_20_40     203  30.6   8.7  37.8    17.84   20.52   15.53  29.57    1.04  0.2010   1.76
+[INFO] turn_40_60     222  50.9   3.6  59.5    15.15   20.76   13.62  27.78   -0.53  0.0990   1.19
+[INFO] turn_60_up       8  62.5   1.1  63.1    15.13   18.80   13.94  25.61   -1.17  0.0490   1.23
+[INFO] ------------------------------------------------------------------------------
+[INFO] sky%/dis% split the hole mask: sky revealed above the skyline vs genuinely
+[INFO]        disoccluded SURFACE. Only the second is the hard case -- a flat
+[INFO]        median-sky fill already scores well on the first.
+[INFO] D-LIFT = model - coarse on DISOCCLUDED SURFACE only. The contribution of
+[INFO]        the generative prior where geometry is silent and the answer is not
+[INFO]        just 'sky'. A reconstruction method has no defined value here.
+[INFO]        Negative = the prior is losing to a flat grey placeholder, which at
+[INFO]        these PSNRs is a real possibility: PSNR rewards the blurry mean, so
+[INFO]        a sharp-but-wrong hallucination scores below flat grey. Read this
+[INFO]        alongside the sample grid, and add LPIPS before quoting it.
+[INFO] P-LIFT = the SAME comparison as D-LIFT but perceptual (VGG feature
+[INFO]        distance, LPIPS-style, sign flipped so positive still means the model
+[INFO]        wins). THIS IS THE TIEBREAKER. PSNR is minimised by the conditional
+[INFO]        mean, so on a 100%-invented stratum a flat grey fill beats a sharp
+[INFO]        wrong guess by construction -- D-LIFT cannot settle the claim there.
+[INFO]        P-LIFT > 0 with D-LIFT < 0 is the distortion/perception tradeoff:
+[INFO]        report both. BOTH negative means the prior is not contributing.
+[INFO] KEPT = model - coarse, co-visible pixels only. Negative means the diffusion
+[INFO]        stage is destroying fidelity it was handed -> raise known_blend.
+[INFO] ==============================================================================
+[INFO] stratum          n   out%    in%  P-LIFT out  P-LIFT in  steps
+[INFO] all            792   31.8    7.0      0.1840     0.3590   1.00
+[INFO] small_delta    265   14.1    9.5      0.2540     0.3850   1.00
+[INFO] mid_delta      264   28.1    7.3      0.1990     0.3560   1.00
+[INFO] large_delta    263   53.3    4.1      0.0990     0.3350   1.00
+[INFO] move_inplace   246   39.4    5.2      0.1830     0.4040   1.00
+[INFO] move_lateral   141   14.6   11.6      0.2410     0.3510   1.00
+[INFO] move_orbit     405   33.1    6.5      0.1650     0.3340   1.00
+[INFO] turn_00_20     359   16.9    9.0      0.2490     0.3770   1.00
+[INFO] turn_20_40     203   31.0    6.8      0.1760     0.3550   1.00
+[INFO] turn_40_60     222   55.4    4.1      0.0910     0.3380   1.00
+[INFO] turn_60_up       8   60.8    2.3      0.0450     0.2050   1.00
+[INFO] out% = disoccluded pixels BEYOND the source frame (extrapolation);
+[INFO] in%  = disoccluded pixels inside it, hidden behind something.
+[INFO] steps = generation steps per view (1 = one-shot; see --max_step_deg).
+[INFO] ==============================================================================
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/provenance_eval.json
+[INFO] Skipped 279 actor(s): long side under 28px or short side under 8px
+[INFO] 
+[INFO] ======================================================================================
+[INFO] PER-ACTOR FIDELITY  (n=2962 actors)   <-- the quotable table
+[INFO] ======================================================================================
+[INFO] stratum               n  PSNR mdl  PSNR crs  PSNR LIFT   VGGd mdl   VGGd crs   P-LIFT P-LIFTcal
+[INFO] --------------------------------------------------------------------------------------
+[INFO] all                2962     18.50     16.59       1.92     0.8100     0.8750   0.0650        --
+[INFO] person             1341     19.34     18.13       1.21     0.7100     0.7310   0.0200        --
+[INFO] vehicle            1621     17.81     15.31       2.50     0.8920     0.9950   0.1030        --
+[INFO] heavily_occluded   1482     17.88     16.87       1.01     0.8470     0.8640   0.0170        --
+[INFO] mostly_visible     1480     19.13     16.31       2.82     0.7730     0.8870   0.1140        --
+[INFO] src_occluded       1481     18.06     15.90       2.16     0.8600     0.9420   0.0820        --
+[INFO] src_visible        1481     18.95     17.28       1.67     0.7600     0.8080   0.0480        --
+[INFO] move_inplace        790     19.53     17.38       2.15     0.7520     0.7960   0.0440        --
+[INFO] move_lateral        584     18.87     16.83       2.03     0.7790     0.8270   0.0490        --
+[INFO] move_orbit         1588     17.86     16.11       1.76     0.8500     0.9320   0.0820        --
+[INFO] --------------------------------------------------------------------------------------
+[INFO] The generated actor crop vs the REAL target crop, with the coarse render as
+[INFO]   the baseline. VGGd = uncalibrated VGG feature distance (the columns used to
+[INFO]   say LPIPS; they never were). P-LIFTcal = the same lift with calibrated LPIPS,
+[INFO]   '--' unless `lpips` is installed. No embedding, no discrimination headroom -- just
+[INFO]   'did we render this actor where and how it should be'. LIFT columns are
+[INFO]   model minus coarse (sign flipped for LPIPS), so positive always means the
+[INFO]   model wins. heavily_occluded / mostly_visible split on TARGET-view
+[INFO]   visibility; src_occluded / src_visible on what the SOURCE photo showed
+[INFO]   (the crowded-scene claim; exact for 0% of actors, the rest estimated).
+[INFO] ======================================================================================
+[INFO] 
+[INFO] ======================================================================================
+[INFO] CROSS-VIEW ACTOR IDENTITY  (n=2962)   <-- DIAGNOSTIC ONLY, see below
+[INFO] ======================================================================================
+[INFO] stratum               n   model  target  coarse   other  margin  CEILING   norm   box
+[INFO] ------------------------------------------------------------------------------
+[INFO] all                2962  0.9230  0.9240  0.9240  0.7860  0.1370   0.1380 0.9928    93
+[INFO] person             1341  0.9760  0.9800  0.9770  0.8220  0.1540   0.1580 0.9747    53
+[INFO] vehicle            1621  0.8790  0.8790  0.8800  0.7570  0.1220   0.1220 1.0000   127
+[INFO] heavily_occluded   1482  0.9300  0.9330  0.9300  0.7850  0.1450   0.1480 0.9797    63
+[INFO] mostly_visible     1480  0.9160  0.9160  0.9170  0.7860  0.1300   0.1300 1.0000   124
+[INFO] ------------------------------------------------------------------------------
+[INFO] CEILING = target - other: how well the embedder separates a REAL novel view
+[INFO]        of an actor from a DIFFERENT actor. Below 0.05 it has no
+[INFO]        discriminative power on this data and NOTHING in this table is
+[INFO]        quotable -- margin and norm both become ratios of noise. A NEGATIVE
+[INFO]        ceiling means the real target crop was less similar to the source
+[INFO]        than a different actor's crop: a statement about the embedder, not
+[INFO]        about the model. Raise --min_identity_box, or use a real re-ID
+[INFO]        backbone, before reading anything else here.
+[INFO] norm = margin / ceiling: 1.0 means the generated actor is as identifiable
+[INFO]        as a REAL novel view of it. Only printed when the ceiling is usable.
+[INFO] 
+[INFO] THIS TABLE IS NOT QUOTABLE and is kept only as a record of why.
+[INFO]   It asks 'is this the same actor as in the source?', which needs an
+[INFO]   embedding that separates one pedestrian from another. A VGG texture
+[INFO]   embedding cannot, on crops this small: stretching gave a NEGATIVE ceiling
+[INFO]   on people (63529983), and letterboxing made the black padding dominate --
+[INFO]   model, target and coarse then score identically within each class and the
+[INFO]   vehicle ceiling falls to 0.002 (63532968). Two failure modes, same cause.
+[INFO]   The question only needs re-ID when there is no ground truth, and CARLA
+[INFO]   gives us the target frame -- so the table above measures it directly
+[INFO]   instead. Replace this with a real re-ID backbone or drop it.
+[INFO] ======================================================================================
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/identity_eval.json
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: controlnet
+[INFO] Loading frozen SD components from 'stable-diffusion-v1-5/stable-diffusion-v1-5' ...
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] EMA weights: applied (985/985 keys)
+[INFO] Loaded /tmp/eval_ckpt.66029703.controlnet.pt (epoch 100) | guidance_scale=3.0 | known_blend=0.0
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Crowdiest val sample in the first 120: index 94 with 50 actors (36 people)
+[INFO] No --image given; using CARLA val sample 94 (GT depth/seg -- NOT the real-photo claim, see scene_from_carla_index)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Parsed CARLA val sample 94 (once, reused for all 7 views)
+[INFO] Scene graph: 3 people, 4 vehicles
+[INFO]   view 00: yaw=-60 pitch=+0 | 0 labelled actors (0 ignore) | 85.2% invented
+[INFO]   view 01: yaw=-40 pitch=+0 | 4 labelled actors (0 ignore) | 68.3% invented
+[INFO]   view 02: yaw=-20 pitch=+0 | 6 labelled actors (0 ignore) | 50.7% invented
+[INFO]   view 03: yaw=+0 pitch=+0 | 7 labelled actors (1 ignore) | 26.7% invented
+[INFO]   view 04: yaw=+20 pitch=+0 | 7 labelled actors (1 ignore) | 52.2% invented
+[INFO]   view 05: yaw=+40 pitch=+0 | 3 labelled actors (0 ignore) | 67.5% invented
+[INFO]   view 06: yaw=+60 pitch=+0 | 1 labelled actors (0 ignore) | 86.5% invented
+[INFO] Wrote 7 labelled views + annotations.json to /scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/exported_views
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: controlnet
+[INFO] Loading frozen SD components from 'stable-diffusion-v1-5/stable-diffusion-v1-5' ...
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] EMA weights: applied (985/985 keys)
+[INFO] Loaded /tmp/eval_ckpt.66029703.controlnet.pt (epoch 100) | guidance_scale=3.0 | known_blend=0.0
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Crowdiest val sample in the first 120: index 94 with 50 actors (36 people)
+[INFO] No --image given; using CARLA val sample 94 (GT depth/seg -- NOT the real-photo claim, see scene_from_carla_index)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Source: CARLA val sample 94
+[INFO] Mode: orbit about (-1.2, 14.8) m in the source frame (median actor position)
+[INFO]   yaw  -60.0 deg |  58.9% invented | 11 actors visible
+[INFO]   yaw  -40.0 deg |  50.7% invented | 36 actors visible
+[INFO]   yaw  -20.0 deg |  41.4% invented | 38 actors visible
+[INFO]   yaw   +0.0 deg |  26.7% invented | 42 actors visible
+[INFO]   yaw  +20.0 deg |  39.8% invented | 34 actors visible
+[INFO]   yaw  +40.0 deg |  46.1% invented | 17 actors visible
+[INFO]   yaw  +60.0 deg |  52.9% invented | 8 actors visible
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit.png  (7 views, -60 to +60 deg)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: controlnet
+[INFO] Loading frozen SD components from 'stable-diffusion-v1-5/stable-diffusion-v1-5' ...
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] EMA weights: applied (985/985 keys)
+[INFO] Loaded /tmp/eval_ckpt.66029703.controlnet.pt (epoch 100) | guidance_scale=3.0 | known_blend=0.0
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Crowdiest val sample in the first 120: index 94 with 50 actors (36 people)
+[INFO] No --image given; using CARLA val sample 94 (GT depth/seg -- NOT the real-photo claim, see scene_from_carla_index)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Source: CARLA val sample 94
+[INFO] Mode: orbit about (-1.2, 14.8) m in the source frame (median actor position)
+[INFO] Mode: STEPPED, <= 20 deg per step, both directions branching off the 0-deg frame
+[INFO]   yaw  -60.0 deg |  58.9% invented | 11 actors visible
+[INFO]   yaw  -40.0 deg |  50.7% invented | 36 actors visible
+[INFO]   yaw  -20.0 deg |  41.4% invented | 38 actors visible
+[INFO]   yaw   +0.0 deg |  26.7% invented | 42 actors visible
+[INFO]   yaw  +20.0 deg |  39.8% invented | 34 actors visible
+[INFO]   yaw  +40.0 deg |  46.1% invented | 17 actors visible
+[INFO]   yaw  +60.0 deg |  52.9% invented | 8 actors visible
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_stepped.png  (7 views, -60 to +60 deg)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: controlnet
+[INFO] Loading frozen SD components from 'stable-diffusion-v1-5/stable-diffusion-v1-5' ...
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] EMA weights: applied (985/985 keys)
+[INFO] Loaded /tmp/eval_ckpt.66029703.controlnet.pt (epoch 100) | guidance_scale=3.0 | known_blend=0.0
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Crowdiest val sample in the first 120: index 94 with 50 actors (36 people)
+[INFO] No --image given; using CARLA val sample 94 (GT depth/seg -- NOT the real-photo claim, see scene_from_carla_index)
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Source: CARLA val sample 94
+[INFO] Scene graph actors: [263, 1543, 64774, 17414, 20230, 25606, 30470]
+[INFO] Edit 'remove:20230' (same seed, before vs after): changed 3.3% of pixels
+[INFO]   region                                edit   reseed   (reseed = no edit, other seed)
+[INFO]   actor footprint                      44.3%    16.7%
+[INFO]   outside, seen in both renders         1.8%    17.5%   <- leakage: should be ~0
+[INFO]   outside, invented (hole)              3.1%    36.4%
+[INFO]   LOCALISATION inside/outside: 17.79x -- the number to compare across backends (64738175: compositional 9.0x, no-token 18.4x, ControlNet 17.8x)
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/edit_remove.png  (source | before | after | edit-diff | noise-diff)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] 
+[INFO] ============================================================================================
+[INFO] CROSS-BACKEND ABLATION  (same metrics, same samples, same code)
+[INFO] ============================================================================================
+[INFO] 
+COMPOSITIONAL  | checkpoint epoch 100 | n=792 | guidance=3.0 | ema=applied (682 tensors, decay=0.999)
+[INFO]   stratum         PSNR all   disocc   D-LIFT    P-LIFT    KEPT
+[INFO]   all                17.40    15.00     0.77    0.1390    1.08
+[INFO]   small_delta        19.34    16.22     2.21    0.2210    0.93
+[INFO]   mid_delta          17.72    15.24     0.80    0.1440    1.35
+[INFO]   large_delta        15.13    13.52    -0.70    0.0510    0.96
+[INFO]   identity: n=2962 ceiling=0.141 norm=0.9645 | person n=1341 ceiling=0.161
+[INFO] 
+COMPOSITIONAL_ABL_NO_ACTOR_TOKENS  | checkpoint epoch 100 | n=792 | guidance=3.0 | ema=applied (682 tensors, decay=0.999)
+[INFO]   stratum         PSNR all   disocc   D-LIFT    P-LIFT    KEPT
+[INFO]   all                17.30    14.87     0.65    0.1350    1.01
+[INFO]   small_delta        19.23    16.07     2.06    0.2190    0.91
+[INFO]   mid_delta          17.58    15.06     0.62    0.1300    1.27
+[INFO]   large_delta        15.05    13.46    -0.76    0.0560    0.86
+[INFO]   identity: n=2962 ceiling=0.141 norm=0.9645 | person n=1341 ceiling=0.161
+[INFO] 
+COMPOSITIONAL_ABL_NO_ACTOR_TOKENS_PARITY  | checkpoint epoch 100 | n=792 | guidance=3.0 | ema=applied (1066 tensors, decay=0.9995)
+[INFO]   stratum         PSNR all   disocc   D-LIFT    P-LIFT    KEPT
+[INFO]   all                17.98    15.62     1.40    0.2040    1.62
+[INFO]   small_delta        20.12    17.05     3.03    0.2910    1.62
+[INFO]   mid_delta          18.40    16.02     1.58    0.2130    1.87
+[INFO]   large_delta        15.38    13.78    -0.44    0.1070    1.36
+[INFO]   identity: n=2962 ceiling=0.139 norm=0.9928 | person n=1341 ceiling=0.159
+[INFO] 
+COMPOSITIONAL_CAP  | checkpoint epoch 100 | n=792 | guidance=3.0 | ema=applied (1066 tensors, decay=0.999)
+[INFO]   stratum         PSNR all   disocc   D-LIFT    P-LIFT    KEPT
+[INFO]   all                17.52    15.09     0.87    0.1520    1.34
+[INFO]   small_delta        19.58    16.37     2.36    0.2450    1.27
+[INFO]   mid_delta          17.85    15.39     0.95    0.1580    1.63
+[INFO]   large_delta        15.12    13.51    -0.71    0.0530    1.13
+[INFO]   identity: n=2962 ceiling=0.141 norm=0.9645 | person n=1341 ceiling=0.16
+[INFO] 
+COMPOSITIONAL_PARITY  | checkpoint epoch 100 | n=792 | guidance=3.0 | ema=applied (1066 tensors, decay=0.9995)
+[INFO]   stratum         PSNR all   disocc   D-LIFT    P-LIFT    KEPT
+[INFO]   all                18.12    15.80     1.57    0.2070    1.68
+[INFO]   small_delta        20.21    17.19     3.18    0.2920    1.62
+[INFO]   mid_delta          18.52    16.16     1.72    0.2190    1.97
+[INFO]   large_delta        15.62    14.03    -0.19    0.1100    1.43
+[INFO]   identity: n=2962 ceiling=0.138 norm=0.9855 | person n=1341 ceiling=0.159
+[INFO] 
+CONTROLNET  | checkpoint epoch 100 | n=792 | guidance=3.0 | ema=applied (985/985 keys)
+[INFO]   stratum         PSNR all   disocc   D-LIFT    P-LIFT    KEPT
+[INFO]   all                17.99    15.65     1.43    0.2070    1.60
+[INFO]   small_delta        20.10    17.01     3.00    0.2910    1.62
+[INFO]   mid_delta          18.44    16.11     1.67    0.2220    1.90
+[INFO]   large_delta        15.42    13.82    -0.40    0.1080    1.27
+[INFO]   identity: n=2962 ceiling=0.138 norm=0.9928 | person n=1341 ceiling=0.158
+[INFO] 
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] HOW TO READ THIS
+[INFO]   P-LIFT is the tiebreaker on disoccluded surface. PSNR is minimised by the
+[INFO]     conditional mean, so D-LIFT < 0 there is expected and does not by itself
+[INFO]     condemn the model; P-LIFT > 0 alongside it is the distortion/perception
+[INFO]     tradeoff. BOTH negative in BOTH backends means the generative stage is
+[INFO]     not earning its place and the framing needs to change.
+[INFO]   KEPT is the cleanest signal so far: fidelity retained where geometry
+[INFO]     exists. If compositional beats ControlNet here, the scene-graph
+[INFO]     conditioning is doing real work and that is the ablation's verdict.
+[INFO]   identity ceiling < 0.05 means that row is not quotable at all.
+[INFO] ============================================================================================
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/ablation.json
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: compositional
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Rebuilding UNet LoRA at rank 128 (from checkpoint) | parity switches: cfg_null_image=True
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] Padded actor slots masked out of cross-attention on 46 layers (mask_pad_tokens)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] Loaded /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity/checkpoint_epoch0100.pt (epoch 100) | backend=compositional | guidance_scale=3.0 | known_blend=0.0 | max_actors=10 | lora_rank=128 | ema=applied (1066 tensors, decay=0.9995)
+[INFO] calibrated LPIPS off (ModuleNotFoundError: No module named 'lpips'); `pip install lpips` to add it
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO]   10/64 samples x 10 settings ...
+[INFO]   20/64 samples x 10 settings ...
+[INFO]   30/64 samples x 10 settings ...
+[INFO]   40/64 samples x 10 settings ...
+[INFO]   50/64 samples x 10 settings ...
+[INFO]   60/64 samples x 10 settings ...
+[INFO] 
+[INFO] ====================================================================================
+[INFO] INFERENCE-KNOB SWEEP  (compositional, epoch 100, n=64 samples, ema=applied (1066 tensors, decay=0.9995))
+[INFO] ====================================================================================
+[INFO]  guidance  known_blend    P-LIFT      +/-  PSNR all  actor P-LIFT    
+[INFO] ------------------------------------------------------------------------------------
+[INFO]       3.0         0.00    0.2716   0.0173     19.95        0.0730  <-- best
+[INFO]       2.0         0.00    0.2690   0.0187     19.89        0.0807
+[INFO]       5.0         0.00    0.2484   0.0153     18.98       -0.0165
+[INFO]       3.0         1.00    0.2448   0.0159     19.13       -0.0961
+[INFO]       5.0         1.00    0.2405   0.0148     19.19       -0.0964
+[INFO]       2.0         1.00    0.2353   0.0170     19.05       -0.0983
+[INFO]       7.0         1.00    0.2192   0.0144     19.10       -0.0979
+[INFO]       1.0         0.00    0.1801   0.0212     18.78        0.0362
+[INFO]       7.0         0.00    0.1762   0.0149     17.35       -0.1357
+[INFO]       1.0         1.00    0.1662   0.0188     18.40       -0.1031
+[INFO] ------------------------------------------------------------------------------------
+[INFO] The current default IS the best cell here -- worth knowing, and worth saying in the paper that it was searched.
+[INFO] These are FREE. Anything found here costs one eval, not a retrain.
+[INFO] ====================================================================================
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/sweep.json
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: compositional
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Rebuilding UNet LoRA at rank 128 (from checkpoint) | parity switches: cfg_null_image=True
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] Padded actor slots masked out of cross-attention on 46 layers (mask_pad_tokens)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] Loaded /scratch/vshonnav/deepcamera/checkpoints_comp_v4_abl_no_actor_tokens_parity/checkpoint_epoch0100.pt (epoch 100) | backend=compositional | guidance_scale=3.0 | known_blend=0.0 | max_actors=10 | lora_rank=128 | ema=applied (1066 tensors, decay=0.9995)
+[INFO] calibrated LPIPS off (ModuleNotFoundError: No module named 'lpips'); `pip install lpips` to add it
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO]   10/64 samples x 10 settings ...
+[INFO]   20/64 samples x 10 settings ...
+[INFO]   30/64 samples x 10 settings ...
+[INFO]   40/64 samples x 10 settings ...
+[INFO]   50/64 samples x 10 settings ...
+[INFO]   60/64 samples x 10 settings ...
+[INFO] 
+[INFO] ====================================================================================
+[INFO] INFERENCE-KNOB SWEEP  (compositional, epoch 100, n=64 samples, ema=applied (1066 tensors, decay=0.9995))
+[INFO] ====================================================================================
+[INFO]  guidance  known_blend    P-LIFT      +/-  PSNR all  actor P-LIFT    
+[INFO] ------------------------------------------------------------------------------------
+[INFO]       3.0         0.00    0.2755   0.0164     19.88        0.0732  <-- best
+[INFO]       2.0         0.00    0.2708   0.0176     19.85        0.0834
+[INFO]       5.0         0.00    0.2496   0.0152     18.94       -0.0126
+[INFO]       3.0         1.00    0.2440   0.0147     19.11       -0.0968
+[INFO]       5.0         1.00    0.2346   0.0144     19.10       -0.0961
+[INFO]       2.0         1.00    0.2318   0.0160     18.97       -0.0981
+[INFO]       7.0         1.00    0.2153   0.0142     19.06       -0.0974
+[INFO]       7.0         0.00    0.1804   0.0150     17.19       -0.1267
+[INFO]       1.0         0.00    0.1782   0.0210     18.72        0.0399
+[INFO]       1.0         1.00    0.1661   0.0184     18.46       -0.1020
+[INFO] ------------------------------------------------------------------------------------
+[INFO] The current default IS the best cell here -- worth knowing, and worth saying in the paper that it was searched.
+[INFO] These are FREE. Anything found here costs one eval, not a retrain.
+[INFO] ====================================================================================
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/sweep.json
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: controlnet
+[INFO] Loading frozen SD components from 'stable-diffusion-v1-5/stable-diffusion-v1-5' ...
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] EMA weights: applied (985/985 keys)
+[INFO] Loaded /scratch/vshonnav/deepcamera/checkpoints_cn_v4/checkpoint_epoch0100.pt (epoch 100) | guidance_scale=3.0 | known_blend=0.0
+[INFO] calibrated LPIPS off (ModuleNotFoundError: No module named 'lpips'); `pip install lpips` to add it
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO]   10/64 samples x 10 settings ...
+[INFO]   20/64 samples x 10 settings ...
+[INFO]   30/64 samples x 10 settings ...
+[INFO]   40/64 samples x 10 settings ...
+[INFO]   50/64 samples x 10 settings ...
+[INFO]   60/64 samples x 10 settings ...
+[INFO] 
+[INFO] ====================================================================================
+[INFO] INFERENCE-KNOB SWEEP  (controlnet, epoch 100, n=64 samples, ema=applied (985/985 keys))
+[INFO] ====================================================================================
+[INFO]  guidance  known_blend    P-LIFT      +/-  PSNR all  actor P-LIFT    
+[INFO] ------------------------------------------------------------------------------------
+[INFO]       3.0         0.00    0.2784   0.0175     20.00        0.0661  <-- best
+[INFO]       2.0         0.00    0.2652   0.0185     19.89        0.0748
+[INFO]       5.0         0.00    0.2584   0.0149     19.10       -0.0183
+[INFO]       3.0         1.00    0.2473   0.0162     19.23       -0.0957
+[INFO]       5.0         1.00    0.2402   0.0150     19.25       -0.0953
+[INFO]       2.0         1.00    0.2317   0.0169     19.06       -0.0971
+[INFO]       7.0         1.00    0.2234   0.0142     19.17       -0.0963
+[INFO]       7.0         0.00    0.1891   0.0144     17.41       -0.1317
+[INFO]       1.0         0.00    0.1768   0.0212     18.67        0.0293
+[INFO]       1.0         1.00    0.1641   0.0188     18.43       -0.1023
+[INFO] ------------------------------------------------------------------------------------
+[INFO] The current default IS the best cell here -- worth knowing, and worth saying in the paper that it was searched.
+[INFO] These are FREE. Anything found here costs one eval, not a retrain.
+[INFO] ====================================================================================
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/sweep.json
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Checkpoint backend: compositional
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Rebuilding UNet LoRA at rank 128 (from checkpoint) | parity switches: cfg_null_image=True
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] Padded actor slots masked out of cross-attention on 46 layers (mask_pad_tokens)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] Loaded /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity/checkpoint_epoch0100.pt (epoch 100) | backend=compositional | guidance_scale=3.0 | known_blend=0.0 | max_actors=10 | lora_rank=128 | ema=applied (1066 tensors, decay=0.9995)
+[INFO] Checkpoint backend: compositional
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Rebuilding UNet LoRA at rank 128 (from checkpoint) | parity switches: cfg_null_image=True
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] Padded actor slots masked out of cross-attention on 46 layers (mask_pad_tokens)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] EMA weights: applied (1066 tensors, decay=0.9995)
+[INFO] Loaded /scratch/vshonnav/deepcamera/checkpoints_comp_v4_abl_no_actor_tokens_parity/checkpoint_epoch0100.pt (epoch 100) | backend=compositional | guidance_scale=3.0 | known_blend=0.0 | max_actors=10 | lora_rank=128 | ema=applied (1066 tensors, decay=0.9995)
+[INFO] Checkpoint backend: controlnet
+[INFO] Loading frozen SD components from 'stable-diffusion-v1-5/stable-diffusion-v1-5' ...
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] EMA weights: applied (985/985 keys)
+[INFO] Loaded /scratch/vshonnav/deepcamera/checkpoints_cn_v4/checkpoint_epoch0100.pt (epoch 100) | guidance_scale=3.0 | known_blend=0.0
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/gallery_people_worst_compositional_parity.png: 30 person actors (worst by compositional_parity's perceptual lift), columns: real | coarse | compositional_parity | compositional_abl_no_actor_tokens_parity | controlnet
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] 
+[INFO] ========================================================================================
+[INFO] PAIRED HEAD-TO-HEAD: compositional_parity (ep 100) MINUS controlnet (ep 100)
+[INFO] 792 matched samples (792 / 792 scored; unmatched dropped)
+[INFO] weights: A ema=applied (1066 tensors, decay=0.9995) | B ema=applied (985/985 keys)
+[INFO] produced by: A job=66029703 (2026-10-18T16:53:31) | B job=66029703 (2026-10-18T18:35:22)
+[INFO] ========================================================================================
+[INFO] metric        mean diff               95% CI win rate       d    median   verdict
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_all        +0.1302   [+0.0528, +0.2088]    53.4%   +0.12   +0.0685    A wins
+[INFO] psnr_disocc     +0.1478   [+0.0500, +0.2490]    54.3%   +0.11   +0.1212    A wins
+[INFO] D-LIFT          +0.1478   [+0.0500, +0.2490]    54.3%   +0.11   +0.1212    A wins
+[INFO] P-LIFT          +0.0002   [-0.0037, +0.0042]    49.5%   +0.00   -0.0005       tie  <-- MEDIAN FLIPS SIGN, wins<50% despite +mean
+[INFO] KEPT            +0.0774   [+0.0219, +0.1358]    50.5%   +0.09   +0.0073    A wins
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] 
+[INFO] metric        MDE at this n   observed   n to halve the CI
+[INFO] psnr_all             0.0761    +0.1302                1083
+[INFO] psnr_disocc          0.0970    +0.1478                1364
+[INFO] D-LIFT               0.0970    +0.1478                1364
+[INFO] P-LIFT               0.0038    +0.0002             1402552
+[INFO] KEPT                 0.0577    +0.0774                1763
+[INFO] MDE = smallest paired difference resolvable at 95% with this n.
+[INFO]   A 'tie' on a metric whose MDE exceeds any plausible effect is
+[INFO]   an underpowered test, not a null result. Conversely, where the
+[INFO]   observed effect is several times the MDE, n can be cut for
+[INFO]   iteration and spent on more settings instead.
+[INFO] 
+[INFO] Paired: the same sample scored by both, so per-sample noise cancels.
+[INFO] 
+[INFO] READ d BEFORE 'verdict'. With 500 matched pairs a 95% CI excludes zero at
+[INFO]   effect sizes far too small to matter, so 'A wins' means detectable, NOT
+[INFO]   important. d is the standardised effect (0.2 small / 0.5 medium / 0.8
+[INFO]   large). A significant metric with d ~ 0.15 and a win rate near 50% is a
+[INFO]   real but marginal difference carried by a minority of samples -- say so
+[INFO]   in the paper rather than quoting the mean alone.
+[INFO] WIN RATE and d should roughly agree (win rate ~ Phi(d)). Where they do not,
+[INFO]   the per-sample differences are skewed and MEDIAN is the honest summary.
+[INFO] ========================================================================================
+[INFO] 
+[INFO] ========================================================================================
+[INFO] LIFT vs CAMERA DELTA  (OLS slope per 10 deg, bootstrap 95% CI)
+[INFO] ========================================================================================
+[INFO] metric        backend            slope/10deg                  95% CI
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_all      compositional_parity       -1.2130      [-1.3198, -1.1006]   SIGNIFICANT
+[INFO] psnr_all      controlnet             -1.2449      [-1.3558, -1.1302]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_disocc   compositional_parity       -0.8456      [-0.9728, -0.7170]   SIGNIFICANT
+[INFO] psnr_disocc   controlnet             -0.8678      [-0.9989, -0.7382]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] D-LIFT        compositional_parity       -0.8722      [-0.9971, -0.7465]   SIGNIFICANT
+[INFO] D-LIFT        controlnet             -0.8944      [-1.0294, -0.7642]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] P-LIFT        compositional_parity       -0.0475      [-0.0522, -0.0426]   SIGNIFICANT
+[INFO] P-LIFT        controlnet             -0.0483      [-0.0531, -0.0434]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] KEPT          compositional_parity       -0.0819      [-0.1621, -0.0058]   SIGNIFICANT
+[INFO] KEPT          controlnet             -0.1192      [-0.2019, -0.0404]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] ONLY quote a slope marked SIGNIFICANT. Tercile means are not a trend:
+[INFO]   job 63636572's P-LIFT terciles read 0.082 / 0.089 / 0.092 and looked like
+[INFO]   a clean rise, but the fitted slope is +0.0072/10deg with a CI that
+[INFO]   includes zero. Three ordered numbers will look like a trend roughly one
+[INFO]   time in six by chance alone. This test exists to stop that.
+[INFO] A SIGNIFICANT positive slope means the advantage genuinely GROWS with
+[INFO]   camera delta -- the differentiation claim, since reconstruction methods
+[INFO]   degrade off-trajectory. Quote the slope and its CI, never the terciles.
+[INFO] ========================================================================================
+[INFO] 
+[INFO] ========================================================================================
+[INFO] PER-ACTOR PAIRED HEAD-TO-HEAD  (2962 actors matched by (sample, instance_id); 2962 / 2962 available)
+[INFO] ========================================================================================
+[INFO] metric      stratum              n mean diff              95% CI   win     d   median verdict
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_lift   all               2962   +0.0519  [+0.0152, +0.0891]   52% +0.05  +0.0288  A wins
+[INFO] psnr_lift   person            1341   +0.0219  [-0.0181, +0.0637]   51% +0.03  +0.0178     tie
+[INFO] psnr_lift   vehicle           1621   +0.0768  [+0.0181, +0.1367]   53% +0.06  +0.0366  A wins
+[INFO] psnr_lift   heavily_occluded  1482   +0.0274  [-0.0170, +0.0701]   52% +0.03  +0.0257     tie
+[INFO] psnr_lift   mostly_visible    1480   +0.0765  [+0.0177, +0.1381]   52% +0.07  +0.0312  A wins
+[INFO] psnr_lift   src_occluded      1481   +0.0620  [+0.0085, +0.1193]   53% +0.06  +0.0381  A wins
+[INFO] psnr_lift   src_visible       1481   +0.0419  [-0.0075, +0.0897]   51% +0.04  +0.0170     tie
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] percep_lift all               2962   +0.0028  [+0.0009, +0.0047]   51% +0.05  +0.0010  A wins
+[INFO] percep_lift person            1341   +0.0023  [-0.0003, +0.0048]   52% +0.05  +0.0014     tie
+[INFO] percep_lift vehicle           1621   +0.0033  [+0.0005, +0.0060]   51% +0.06  +0.0010  A wins
+[INFO] percep_lift heavily_occluded  1482   +0.0015  [-0.0011, +0.0040]   51% +0.03  +0.0009     tie
+[INFO] percep_lift mostly_visible    1480   +0.0042  [+0.0014, +0.0071]   52% +0.08  +0.0015  A wins
+[INFO] percep_lift src_occluded      1481   +0.0033  [+0.0004, +0.0064]   50% +0.06  +0.0004  A wins
+[INFO] percep_lift src_visible       1481   +0.0023  [-0.0000, +0.0046]   52% +0.05  +0.0017     tie
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] Matched per ACTOR, not per image, so an image with eight actors
+[INFO]   contributes eight paired observations -- the right unit for a
+[INFO]   crowded-scene claim, and more power than 500 frames.
+[INFO] 
+[INFO] A SKEWED flag means the mean is not the typical actor: the win rate
+[INFO]   disagrees with what the effect size predicts, so a minority with
+[INFO]   large gains is carrying it. Quote the MEDIAN for those rows, or
+[INFO]   say plainly that the method helps some actors a lot and most a
+[INFO]   little less. 'heavily_occluded' is the row to check first --
+[INFO]   it is the crowded-scene claim and it is the one most likely to
+[INFO]   be skewed, because occlusion severity itself is long-tailed.
+[INFO] 
+[INFO] MULTIPLE COMPARISONS: this command now runs ~21 tests. The
+[INFO]   strata overlap (all = person + vehicle = heavy + mostly), so they are
+[INFO]   not independent, but at alpha=0.05 roughly one isolated 'wins' is
+[INFO]   expected by chance. Trust a metric that is significant ACROSS
+[INFO]   strata, not a single cell.
+[INFO] ========================================================================================
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_vs_controlnet.json
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] 
+[INFO] ========================================================================================
+[INFO] PAIRED HEAD-TO-HEAD: compositional_parity (ep 100) MINUS compositional_abl_no_actor_tokens_parity (ep 100)
+[INFO] 792 matched samples (792 / 792 scored; unmatched dropped)
+[INFO] weights: A ema=applied (1066 tensors, decay=0.9995) | B ema=applied (1066 tensors, decay=0.9995)
+[INFO] produced by: A job=66029703 (2026-10-18T16:53:31) | B job=66029703 (2026-10-18T17:44:57)
+[INFO] ========================================================================================
+[INFO] metric        mean diff               95% CI win rate       d    median   verdict
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_all        +0.1483   [+0.0666, +0.2310]    56.2%   +0.13   +0.1069    A wins
+[INFO] psnr_disocc     +0.1804   [+0.0724, +0.2906]    55.9%   +0.11   +0.1543    A wins
+[INFO] D-LIFT          +0.1804   [+0.0724, +0.2906]    55.9%   +0.11   +0.1543    A wins
+[INFO] P-LIFT          +0.0034   [-0.0005, +0.0070]    53.9%   +0.06   +0.0026       tie
+[INFO] KEPT            +0.0565   [+0.0094, +0.1049]    56.8%   +0.08   +0.0434    A wins
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] 
+[INFO] metric        MDE at this n   observed   n to halve the CI
+[INFO] psnr_all             0.0823    +0.1483                 976
+[INFO] psnr_disocc          0.1103    +0.1804                1184
+[INFO] D-LIFT               0.1103    +0.1804                1184
+[INFO] P-LIFT               0.0038    +0.0034                3952
+[INFO] KEPT                 0.0484    +0.0565                2326
+[INFO] MDE = smallest paired difference resolvable at 95% with this n.
+[INFO]   A 'tie' on a metric whose MDE exceeds any plausible effect is
+[INFO]   an underpowered test, not a null result. Conversely, where the
+[INFO]   observed effect is several times the MDE, n can be cut for
+[INFO]   iteration and spent on more settings instead.
+[INFO] 
+[INFO] Paired: the same sample scored by both, so per-sample noise cancels.
+[INFO] 
+[INFO] READ d BEFORE 'verdict'. With 500 matched pairs a 95% CI excludes zero at
+[INFO]   effect sizes far too small to matter, so 'A wins' means detectable, NOT
+[INFO]   important. d is the standardised effect (0.2 small / 0.5 medium / 0.8
+[INFO]   large). A significant metric with d ~ 0.15 and a win rate near 50% is a
+[INFO]   real but marginal difference carried by a minority of samples -- say so
+[INFO]   in the paper rather than quoting the mean alone.
+[INFO] WIN RATE and d should roughly agree (win rate ~ Phi(d)). Where they do not,
+[INFO]   the per-sample differences are skewed and MEDIAN is the honest summary.
+[INFO] ========================================================================================
+[INFO] 
+[INFO] ========================================================================================
+[INFO] LIFT vs CAMERA DELTA  (OLS slope per 10 deg, bootstrap 95% CI)
+[INFO] ========================================================================================
+[INFO] metric        backend            slope/10deg                  95% CI
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_all      compositional_parity       -1.2130      [-1.3198, -1.1006]   SIGNIFICANT
+[INFO] psnr_all      compositional_abl_no_actor_tokens_parity       -1.2492      [-1.3639, -1.1365]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_disocc   compositional_parity       -0.8456      [-0.9728, -0.7170]   SIGNIFICANT
+[INFO] psnr_disocc   compositional_abl_no_actor_tokens_parity       -0.8717      [-1.0021, -0.7419]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] D-LIFT        compositional_parity       -0.8722      [-0.9971, -0.7465]   SIGNIFICANT
+[INFO] D-LIFT        compositional_abl_no_actor_tokens_parity       -0.8983      [-1.0246, -0.7780]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] P-LIFT        compositional_parity       -0.0475      [-0.0522, -0.0426]   SIGNIFICANT
+[INFO] P-LIFT        compositional_abl_no_actor_tokens_parity       -0.0477      [-0.0527, -0.0429]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] KEPT          compositional_parity       -0.0819      [-0.1621, -0.0058]   SIGNIFICANT
+[INFO] KEPT          compositional_abl_no_actor_tokens_parity       -0.0950      [-0.1705, -0.0179]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] ONLY quote a slope marked SIGNIFICANT. Tercile means are not a trend:
+[INFO]   job 63636572's P-LIFT terciles read 0.082 / 0.089 / 0.092 and looked like
+[INFO]   a clean rise, but the fitted slope is +0.0072/10deg with a CI that
+[INFO]   includes zero. Three ordered numbers will look like a trend roughly one
+[INFO]   time in six by chance alone. This test exists to stop that.
+[INFO] A SIGNIFICANT positive slope means the advantage genuinely GROWS with
+[INFO]   camera delta -- the differentiation claim, since reconstruction methods
+[INFO]   degrade off-trajectory. Quote the slope and its CI, never the terciles.
+[INFO] ========================================================================================
+[INFO] 
+[INFO] ========================================================================================
+[INFO] PER-ACTOR PAIRED HEAD-TO-HEAD  (2962 actors matched by (sample, instance_id); 2962 / 2962 available)
+[INFO] ========================================================================================
+[INFO] metric      stratum              n mean diff              95% CI   win     d   median verdict
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_lift   all               2962   +0.0681  [+0.0331, +0.1032]   55% +0.07  +0.0718  A wins
+[INFO] psnr_lift   person            1341   +0.0804  [+0.0405, +0.1203]   56% +0.11  +0.0920  A wins
+[INFO] psnr_lift   vehicle           1621   +0.0579  [+0.0016, +0.1136]   54% +0.05  +0.0517  A wins
+[INFO] psnr_lift   heavily_occluded  1482   +0.0394  [-0.0046, +0.0825]   54% +0.04  +0.0589     tie
+[INFO] psnr_lift   mostly_visible    1480   +0.0968  [+0.0430, +0.1497]   56% +0.09  +0.0887  A wins
+[INFO] psnr_lift   src_occluded      1481   +0.0641  [+0.0129, +0.1150]   55% +0.06  +0.0761  A wins
+[INFO] psnr_lift   src_visible       1481   +0.0721  [+0.0258, +0.1196]   55% +0.08  +0.0682  A wins
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] percep_lift all               2962   +0.0023  [+0.0004, +0.0041]   51% +0.04  +0.0010  A wins
+[INFO] percep_lift person            1341   +0.0053  [+0.0028, +0.0079]   55% +0.11  +0.0043  A wins
+[INFO] percep_lift vehicle           1621   -0.0003  [-0.0029, +0.0024]   48% -0.01  -0.0014     tie
+[INFO] percep_lift heavily_occluded  1482   +0.0012  [-0.0015, +0.0038]   51% +0.02  +0.0004     tie
+[INFO] percep_lift mostly_visible    1480   +0.0034  [+0.0008, +0.0060]   52% +0.07  +0.0019  A wins
+[INFO] percep_lift src_occluded      1481   +0.0005  [-0.0023, +0.0034]   50% +0.01  +0.0000     tie
+[INFO] percep_lift src_visible       1481   +0.0040  [+0.0015, +0.0065]   53% +0.08  +0.0023  A wins
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] Matched per ACTOR, not per image, so an image with eight actors
+[INFO]   contributes eight paired observations -- the right unit for a
+[INFO]   crowded-scene claim, and more power than 500 frames.
+[INFO] 
+[INFO] A SKEWED flag means the mean is not the typical actor: the win rate
+[INFO]   disagrees with what the effect size predicts, so a minority with
+[INFO]   large gains is carrying it. Quote the MEDIAN for those rows, or
+[INFO]   say plainly that the method helps some actors a lot and most a
+[INFO]   little less. 'heavily_occluded' is the row to check first --
+[INFO]   it is the crowded-scene claim and it is the one most likely to
+[INFO]   be skewed, because occlusion severity itself is long-tailed.
+[INFO] 
+[INFO] MULTIPLE COMPARISONS: this command now runs ~21 tests. The
+[INFO]   strata overlap (all = person + vehicle = heavy + mostly), so they are
+[INFO]   not independent, but at alpha=0.05 roughly one isolated 'wins' is
+[INFO]   expected by chance. Trust a metric that is significant ACROSS
+[INFO]   strata, not a single cell.
+[INFO] ========================================================================================
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_vs_compositional_abl_no_actor_tokens_parity.json
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] 
+[INFO] ========================================================================================
+[INFO] PAIRED HEAD-TO-HEAD: compositional_abl_no_actor_tokens_parity (ep 100) MINUS controlnet (ep 100)
+[INFO] 792 matched samples (792 / 792 scored; unmatched dropped)
+[INFO] weights: A ema=applied (1066 tensors, decay=0.9995) | B ema=applied (985/985 keys)
+[INFO] produced by: A job=66029703 (2026-10-18T17:44:57) | B job=66029703 (2026-10-18T18:35:22)
+[INFO] ========================================================================================
+[INFO] metric        mean diff               95% CI win rate       d    median   verdict
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_all        -0.0180   [-0.0985, +0.0634]    46.8%   -0.02   -0.0440       tie
+[INFO] psnr_disocc     -0.0326   [-0.1404, +0.0783]    48.2%   -0.02   -0.0396       tie
+[INFO] D-LIFT          -0.0326   [-0.1404, +0.0783]    48.2%   -0.02   -0.0396       tie
+[INFO] P-LIFT          -0.0032   [-0.0069, +0.0006]    46.2%   -0.06   -0.0030       tie
+[INFO] KEPT            +0.0209   [-0.0287, +0.0731]    46.7%   +0.03   -0.0273       tie  <-- MEDIAN FLIPS SIGN, wins<50% despite +mean
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] 
+[INFO] metric        MDE at this n   observed   n to halve the CI
+[INFO] psnr_all             0.0788    -0.0180               60459
+[INFO] psnr_disocc          0.1075    -0.0326               34526
+[INFO] D-LIFT               0.1075    -0.0326               34526
+[INFO] P-LIFT               0.0037    -0.0032                4333
+[INFO] KEPT                 0.0513    +0.0209               19084
+[INFO] MDE = smallest paired difference resolvable at 95% with this n.
+[INFO]   A 'tie' on a metric whose MDE exceeds any plausible effect is
+[INFO]   an underpowered test, not a null result. Conversely, where the
+[INFO]   observed effect is several times the MDE, n can be cut for
+[INFO]   iteration and spent on more settings instead.
+[INFO] 
+[INFO] Paired: the same sample scored by both, so per-sample noise cancels.
+[INFO] 
+[INFO] READ d BEFORE 'verdict'. With 500 matched pairs a 95% CI excludes zero at
+[INFO]   effect sizes far too small to matter, so 'A wins' means detectable, NOT
+[INFO]   important. d is the standardised effect (0.2 small / 0.5 medium / 0.8
+[INFO]   large). A significant metric with d ~ 0.15 and a win rate near 50% is a
+[INFO]   real but marginal difference carried by a minority of samples -- say so
+[INFO]   in the paper rather than quoting the mean alone.
+[INFO] WIN RATE and d should roughly agree (win rate ~ Phi(d)). Where they do not,
+[INFO]   the per-sample differences are skewed and MEDIAN is the honest summary.
+[INFO] ========================================================================================
+[INFO] 
+[INFO] ========================================================================================
+[INFO] LIFT vs CAMERA DELTA  (OLS slope per 10 deg, bootstrap 95% CI)
+[INFO] ========================================================================================
+[INFO] metric        backend            slope/10deg                  95% CI
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_all      compositional_abl_no_actor_tokens_parity       -1.2492      [-1.3639, -1.1365]   SIGNIFICANT
+[INFO] psnr_all      controlnet             -1.2449      [-1.3558, -1.1302]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_disocc   compositional_abl_no_actor_tokens_parity       -0.8717      [-1.0021, -0.7419]   SIGNIFICANT
+[INFO] psnr_disocc   controlnet             -0.8678      [-0.9989, -0.7382]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] D-LIFT        compositional_abl_no_actor_tokens_parity       -0.8983      [-1.0246, -0.7780]   SIGNIFICANT
+[INFO] D-LIFT        controlnet             -0.8944      [-1.0294, -0.7642]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] P-LIFT        compositional_abl_no_actor_tokens_parity       -0.0477      [-0.0527, -0.0429]   SIGNIFICANT
+[INFO] P-LIFT        controlnet             -0.0483      [-0.0531, -0.0434]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] KEPT          compositional_abl_no_actor_tokens_parity       -0.0950      [-0.1705, -0.0179]   SIGNIFICANT
+[INFO] KEPT          controlnet             -0.1192      [-0.2019, -0.0404]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] ONLY quote a slope marked SIGNIFICANT. Tercile means are not a trend:
+[INFO]   job 63636572's P-LIFT terciles read 0.082 / 0.089 / 0.092 and looked like
+[INFO]   a clean rise, but the fitted slope is +0.0072/10deg with a CI that
+[INFO]   includes zero. Three ordered numbers will look like a trend roughly one
+[INFO]   time in six by chance alone. This test exists to stop that.
+[INFO] A SIGNIFICANT positive slope means the advantage genuinely GROWS with
+[INFO]   camera delta -- the differentiation claim, since reconstruction methods
+[INFO]   degrade off-trajectory. Quote the slope and its CI, never the terciles.
+[INFO] ========================================================================================
+[INFO] 
+[INFO] ========================================================================================
+[INFO] PER-ACTOR PAIRED HEAD-TO-HEAD  (2962 actors matched by (sample, instance_id); 2962 / 2962 available)
+[INFO] ========================================================================================
+[INFO] metric      stratum              n mean diff              95% CI   win     d   median verdict
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_lift   all               2962   -0.0161  [-0.0516, +0.0196]   49% -0.02  -0.0257     tie
+[INFO] psnr_lift   person            1341   -0.0585  [-0.1005, -0.0161]   46% -0.07  -0.0667  B wins
+[INFO] psnr_lift   vehicle           1621   +0.0189  [-0.0370, +0.0736]   51% +0.02  +0.0181     tie
+[INFO] psnr_lift   heavily_occluded  1482   -0.0121  [-0.0527, +0.0287]   50% -0.01  +0.0037     tie  <-- MEDIAN FLIPS SIGN, wins>50% despite -mean
+[INFO] psnr_lift   mostly_visible    1480   -0.0202  [-0.0765, +0.0394]   47% -0.02  -0.0605     tie
+[INFO] psnr_lift   src_occluded      1481   -0.0021  [-0.0523, +0.0490]   50% -0.00  -0.0101     tie
+[INFO] psnr_lift   src_visible       1481   -0.0302  [-0.0818, +0.0194]   48% -0.03  -0.0422     tie
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] percep_lift all               2962   +0.0006  [-0.0013, +0.0025]   51% +0.01  +0.0006     tie
+[INFO] percep_lift person            1341   -0.0031  [-0.0054, -0.0007]   48% -0.07  -0.0020  B wins
+[INFO] percep_lift vehicle           1621   +0.0036  [+0.0008, +0.0063]   53% +0.06  +0.0024  A wins
+[INFO] percep_lift heavily_occluded  1482   +0.0003  [-0.0022, +0.0028]   51% +0.01  +0.0010     tie
+[INFO] percep_lift mostly_visible    1480   +0.0008  [-0.0019, +0.0037]   50% +0.01  +0.0001     tie
+[INFO] percep_lift src_occluded      1481   +0.0028  [+0.0001, +0.0056]   53% +0.05  +0.0022  A wins
+[INFO] percep_lift src_visible       1481   -0.0017  [-0.0042, +0.0007]   49% -0.03  -0.0010     tie
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] Matched per ACTOR, not per image, so an image with eight actors
+[INFO]   contributes eight paired observations -- the right unit for a
+[INFO]   crowded-scene claim, and more power than 500 frames.
+[INFO] 
+[INFO] A SKEWED flag means the mean is not the typical actor: the win rate
+[INFO]   disagrees with what the effect size predicts, so a minority with
+[INFO]   large gains is carrying it. Quote the MEDIAN for those rows, or
+[INFO]   say plainly that the method helps some actors a lot and most a
+[INFO]   little less. 'heavily_occluded' is the row to check first --
+[INFO]   it is the crowded-scene claim and it is the one most likely to
+[INFO]   be skewed, because occlusion severity itself is long-tailed.
+[INFO] 
+[INFO] MULTIPLE COMPARISONS: this command now runs ~21 tests. The
+[INFO]   strata overlap (all = person + vehicle = heavy + mostly), so they are
+[INFO]   not independent, but at alpha=0.05 roughly one isolated 'wins' is
+[INFO]   expected by chance. Trust a metric that is significant ACROSS
+[INFO]   strata, not a single cell.
+[INFO] ========================================================================================
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_abl_no_actor_tokens_parity_vs_controlnet.json

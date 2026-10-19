@@ -1,0 +1,184 @@
+cuda: True NVIDIA A100-SXM4-80GB
+Split: val
+Backends this run: compositional_parity compositional_abl_no_actor_tokens_parity controlnet | reference method: compositional_parity
+Known-region blend: 0 | results root: /scratch/vshonnav/deepcamera/paper_results_v4/val
+== required source files present in $PROJECT_DIR ==
+provenance layer OK | MIN_ACTOR_PX 96 | IGNORE_VISIBILITY 0.35 | backends: controlnet + compositional
+Paired comparisons planned (a - b -> file):
+  compositional_parity controlnet head_to_head_compositional_parity_vs_controlnet.json
+  compositional_parity compositional_abl_no_actor_tokens_parity head_to_head_compositional_parity_vs_compositional_abl_no_actor_tokens_parity.json
+  compositional_abl_no_actor_tokens_parity controlnet head_to_head_compositional_abl_no_actor_tokens_parity_vs_controlnet.json
+==============================================
+quarantine: moved 0, already there 291, not found 0 (carla_data_v4_quarantine.tsv -> /scratch/vshonnav/deepcamera/carla_data_v4/_quarantine)
+== selftest skipped (SELFTEST=1 to enable) ==
+
+############################################################
+# BACKEND: compositional_parity
+# checkpoints: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity
+# results:     /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity
+# started:     Sun Oct 18 16:05:45 MST 2026
+############################################################
+Checkpoint selection: latest -> /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity/checkpoint_epoch0100.pt
+Snapshotted /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity/checkpoint_epoch0100.pt -> /tmp/eval_ckpt.66029703.compositional_parity.pt (14G)
+run_info: {'epoch': 100, 'backend': 'compositional', 'selection': 'latest'} | recipe: {'has_sampled_eval': True, 'lr_schedule': 'cn', 'ema_decay': 0.9995, 'flip_aug_p': 0.5, 'w_pixel': 0.0, 'w_percep': 0.0, 'w_compose': 0.0, 'ema_decay_slc': 0.9995, 'sample_guidance': 3.0}
+== eval_all (whole val split; provenance + per-actor in one pass) ==
+Figures from the crowdiest CARLA val sample (no real photo at /scratch/vshonnav/deepcamera/real_street/demo.jpg).
+  -> demonstrates the method, NOT the single-real-photo claim.
+== export_views (one input -> 7 labelled views) ==
+== orbit (the 60-degree sweep figure) ==
+== orbit, stepped (--max_step_deg 20) ==
+== edit_scene (counterfactual: remove actor 20230 at yaw 20.0) ==
+# BACKEND compositional_parity finished: Sun Oct 18 16:57:05 MST 2026
+OK: compositional_parity
+
+############################################################
+# BACKEND: compositional_abl_no_actor_tokens_parity
+# checkpoints: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_abl_no_actor_tokens_parity
+# results:     /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity
+# started:     Sun Oct 18 16:57:05 MST 2026
+############################################################
+Checkpoint selection: latest -> /scratch/vshonnav/deepcamera/checkpoints_comp_v4_abl_no_actor_tokens_parity/checkpoint_epoch0100.pt
+Snapshotted /scratch/vshonnav/deepcamera/checkpoints_comp_v4_abl_no_actor_tokens_parity/checkpoint_epoch0100.pt -> /tmp/eval_ckpt.66029703.compositional_abl_no_actor_tokens_parity.pt (14G)
+run_info: {'epoch': 100, 'backend': 'compositional', 'selection': 'latest'} | recipe: {'has_sampled_eval': True, 'lr_schedule': 'cn', 'ema_decay': 0.9995, 'flip_aug_p': 0.5, 'w_pixel': 0.0, 'w_percep': 0.0, 'w_compose': 0.0, 'ema_decay_slc': 0.9995, 'sample_guidance': 3.0}
+== eval_all (whole val split; provenance + per-actor in one pass) ==
+Figures from the crowdiest CARLA val sample (no real photo at /scratch/vshonnav/deepcamera/real_street/demo.jpg).
+  -> demonstrates the method, NOT the single-real-photo claim.
+== export_views (one input -> 7 labelled views) ==
+== orbit (the 60-degree sweep figure) ==
+== orbit, stepped (--max_step_deg 20) ==
+== edit_scene (counterfactual: remove actor 20230 at yaw 20.0) ==
+# BACKEND compositional_abl_no_actor_tokens_parity finished: Sun Oct 18 17:48:39 MST 2026
+OK: compositional_abl_no_actor_tokens_parity
+
+############################################################
+# BACKEND: controlnet
+# checkpoints: /scratch/vshonnav/deepcamera/checkpoints_cn_v4
+# results:     /scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet
+# started:     Sun Oct 18 17:48:39 MST 2026
+############################################################
+Checkpoint selection: latest -> /scratch/vshonnav/deepcamera/checkpoints_cn_v4/checkpoint_epoch0100.pt
+Snapshotted /scratch/vshonnav/deepcamera/checkpoints_cn_v4/checkpoint_epoch0100.pt -> /tmp/eval_ckpt.66029703.controlnet.pt (14G)
+run_info: {'epoch': 100, 'backend': 'controlnet', 'selection': 'latest'} | recipe: {'has_sampled_eval': False, 'lr_schedule': None, 'ema_decay': None, 'flip_aug_p': None, 'w_pixel': None, 'w_percep': None, 'w_compose': None, 'ema_decay_slc': None, 'sample_guidance': None}
+== eval_all (whole val split; provenance + per-actor in one pass) ==
+Figures from the crowdiest CARLA val sample (no real photo at /scratch/vshonnav/deepcamera/real_street/demo.jpg).
+  -> demonstrates the method, NOT the single-real-photo claim.
+== export_views (one input -> 7 labelled views) ==
+== orbit (the 60-degree sweep figure) ==
+== orbit, stepped (--max_step_deg 20) ==
+== edit_scene (counterfactual: remove actor 20230 at yaw 20.0) ==
+# BACKEND controlnet finished: Sun Oct 18 18:38:34 MST 2026
+OK: controlnet
+
+== cross-backend summary ==
+
+== inference-knob sweep (compositional_parity) ==
+
+== inference-knob sweep (compositional_abl_no_actor_tokens_parity) ==
+
+== inference-knob sweep (controlnet) ==
+
+== actor gallery: 30 worst people by compositional_parity's lift (compositional_parity compositional_abl_no_actor_tokens_parity controlnet) ==
+
+== paired head-to-head (compositional_parity - controlnet) -> head_to_head_compositional_parity_vs_controlnet.json ==
+
+== paired head-to-head (compositional_parity - compositional_abl_no_actor_tokens_parity) -> head_to_head_compositional_parity_vs_compositional_abl_no_actor_tokens_parity.json ==
+
+== paired head-to-head (compositional_abl_no_actor_tokens_parity - controlnet) -> head_to_head_compositional_abl_no_actor_tokens_parity_vs_controlnet.json ==
+Archived this run's JSONs to /scratch/vshonnav/deepcamera/paper_results_v4/val/_runs/66029703
+
+All results under /scratch/vshonnav/deepcamera/paper_results_v4/val
+/scratch/vshonnav/deepcamera/paper_results_v4/val/ablation.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/edit_remove.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_00.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_01.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_02.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_03.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_04.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_05.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_06.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_stepped.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/edit_remove.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_00.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_01.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_02.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_03.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_04.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_05.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_06.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_stepped.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/sweep.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/sweep.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/edit_remove.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_00.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_01.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_02.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_03.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_04.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_05.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_06.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_stepped.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/sweep.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/edit_remove.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_00.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_01.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_02.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_03.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_04.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_05.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_06.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_stepped.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/edit_remove.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_00.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_01.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_02.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_03.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_04.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_05.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_06.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_stepped.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/sweep.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/sweep.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/edit_remove.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_00.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_01.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_02.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_03.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_04.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_05.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_06.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_stepped.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/sweep.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/gallery_people_worst_compositional_parity.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/gallery_people_worst.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_abl_no_actor_tokens.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_abl_no_actor_tokens_parity_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_cap.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_cap_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_vs_compositional_abl_no_actor_tokens_parity.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head.json
+Full run complete: Sun Oct 18 20:07:11 MST 2026
