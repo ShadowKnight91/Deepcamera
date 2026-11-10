@@ -190,6 +190,9 @@ from peft.utils import get_peft_model_state_dict, set_peft_model_state_dict
 
 from pipeline2_carla_v2 import (
     Config,
+    apply_saved_frontend,
+    enable_amodal_completer,
+    check_resume_frontend,
     CARLADataset,
     Pipeline2,
     CoarseBatchBuilder,
@@ -683,14 +686,15 @@ class VAELatentCache:
     differently on purpose: tgt_rgb never depends on CoarseRenderer, only
     on the VAE, so it's invalidated only by pretrained_model changing.
     coarse DOES depend on CoarseRenderer's output, so it's also
-    invalidated by Config.coarse_cache_version changing -- otherwise a
+    invalidated by Config.coarse_cache_key() changing (the renderer version,
+    plus the amodal completer's hash when there is one) -- otherwise a
     renderer change would silently serve stale coarse latents, and tying
     tgt's cache to the same version would needlessly throw away still-
     correct entries on every renderer change instead of only on a VAE
     change.
     """
 
-    def __init__(self, base_dir, coarse_cache_version: int,
+    def __init__(self, base_dir, coarse_cache_version,
                  pretrained_model: str, use_cache: bool = True):
         self.use_cache = use_cache
         model_tag = pretrained_model.replace("/", "_")
@@ -1196,7 +1200,7 @@ class ControlNetTrainer:
         # versioned separately.
         self.vae_latent_cache = VAELatentCache(
             base_dir=self.coarse_builder.cache_dir,
-            coarse_cache_version=cfg.coarse_cache_version,
+            coarse_cache_version=cfg.coarse_cache_key(),
             pretrained_model=pretrained_model,
             use_cache=use_coarse_cache,
         )
@@ -2307,6 +2311,10 @@ class ControlNetTrainer:
         else warns and rebuilds.
         """
         ckpt = torch.load(path, map_location=self.device)
+        # Not a merely-OLD checkpoint (those have no completer and resume
+        # fine without one): a different front-end changes every coarse
+        # render, so the run would continue on other inputs than it began.
+        check_resume_frontend(self.cfg, ckpt.get("config"), path)
         self._unwrap_for_checkpoint(self.controlnet).load_state_dict(ckpt["controlnet"])
         # strict=False: a checkpoint saved before DeltaEncoder.null_embed
         # existed is missing that one key -- same safe-add convention as
@@ -2575,6 +2583,7 @@ def infer_single_image(checkpoint_path: str, image_path: str, output_path: str,
     """
     cfg = cfg or Config()
     ckpt = torch.load(checkpoint_path, map_location="cpu")
+    apply_saved_frontend(cfg, ckpt.get("config"), source=checkpoint_path)
     model_id = pretrained_model or ckpt.get("pretrained_model", DEFAULT_PRETRAINED_MODEL)
     trained_cond_dropout = ckpt.get("config", {}).get("cond_dropout_prob", 0.0)
     guidance_scale = (guidance_scale_override if guidance_scale_override is not None
@@ -2863,6 +2872,7 @@ def probe_delta_sensitivity(checkpoint_path: str, data_dir: str, output_path: st
     """
     cfg = cfg or Config()
     ckpt = torch.load(checkpoint_path, map_location="cpu")
+    apply_saved_frontend(cfg, ckpt.get("config"), source=checkpoint_path)
     model_id = ckpt.get("pretrained_model", DEFAULT_PRETRAINED_MODEL)
     # Auto only here (no CLI override -- this diagnostic is about delta,
     # not guidance): decided from the CHECKPOINT's own trained config, not
@@ -3016,6 +3026,7 @@ def cfg_guidance_sweep(checkpoint_path: str, data_dir: str, output_path: str,
     """
     cfg = cfg or Config()
     ckpt = torch.load(checkpoint_path, map_location="cpu")
+    apply_saved_frontend(cfg, ckpt.get("config"), source=checkpoint_path)
     model_id = ckpt.get("pretrained_model", DEFAULT_PRETRAINED_MODEL)
     trained_cond_dropout = ckpt.get("config", {}).get("cond_dropout_prob", 0.0)
     if trained_cond_dropout <= 0:
@@ -3292,6 +3303,12 @@ def parse_args():
                                "with GPU compute on a worker thread -- pass this to measure "
                                "how much the prefetch is actually buying (the per-epoch "
                                "timing log reports time blocked on batch building either way)")
+    train_p.add_argument("--amodal_completer", default=None,
+                          help="AMODAL FRONT-END (2026-10-25): the person completer the "
+                               "compositional alift run used (amodal_completer.py), so the "
+                               "baseline is refined from the SAME completed coarse render. "
+                               "Keys the coarse cache by its hash and is saved in the "
+                               "checkpoint, so evaluation renders the same way. Off when absent.")
 
     infer_p = subparsers.add_parser("infer", help="Run inference on a single image")
     infer_p.add_argument("--checkpoint", required=True,
@@ -3407,6 +3424,8 @@ def main():
             cfg.eval_n_samples = args.eval_n_samples
         if args.known_blend is not None:
             cfg.known_blend = args.known_blend
+        # Before the trainer: its coarse and latent caches are keyed by it.
+        enable_amodal_completer(cfg, args.amodal_completer)
 
         trainer = ControlNetTrainer(
             cfg, args.data_dir, args.output_dir,

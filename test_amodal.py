@@ -425,6 +425,23 @@ def test_context_crop():
           and pc.SceneComposer(32, pc.SLConfig()).asset_encoder.cnn[0][0].in_channels == 3)
 
 
+def test_probe_width():
+    """probe_amodal rebuilds the composer at the checkpoint's width. Job
+    66418747 rebuilt a grounded (2x2 token grid) composer 4x too narrow."""
+    print("\nprobe_amodal: composer width from a checkpoint, both token layouts")
+    for name, slc in (("plain tokens", pc.SLConfig(n_tok_actor=3, max_actors=3)),
+                      ("2x2 token grid", pc.SLConfig(n_tok_actor=4, actor_tok_grid=2,
+                                                     max_actors=3))):
+        sd = pc.SceneComposer(64, slc).state_dict()
+        check(f"{name}: width 64 recovered", pc.composer_width(sd, slc) == 64)
+        rebuilt = pc.SceneComposer(pc.composer_width(sd, slc), slc)
+        check(f"{name}: the rebuilt composer loads the checkpoint strictly",
+              not rebuilt.load_state_dict(sd, strict=True).missing_keys)
+        no_type = {k: v for k, v in sd.items() if k != "type_embed.weight"}
+        check(f"{name}: and without type_embed (the head-based fallback)",
+              pc.composer_width(no_type, slc) == 64)
+
+
 def test_probe_machinery():
     print("\nprobe_amodal machinery (EMA extraction, fit + score on synthetic codes)")
     slc = pc.SLConfig(n_tok_actor=2, max_actors=3)
@@ -485,6 +502,7 @@ if __name__ == "__main__":
     test_plain_control()
     test_classify_pixels()
     test_context_crop()
+    test_probe_width()
     test_probe_machinery()
     print(f"\n{'ALL PASS' if not FAILS else f'{len(FAILS)} FAILED: {FAILS}'}")
     sys.exit(0 if not FAILS else 1)

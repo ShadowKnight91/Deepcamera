@@ -1,0 +1,150 @@
+{
+  "external_dir": "/private/tmp/claude-501/-Users-vishnuhonnavalli-Documents-Deepcamera/d5ee97a7-a14c-4eac-ab1e-a0de3c2ee8c4/scratchpad/regcheck/ident",
+  "band_manifest": "/private/tmp/claude-501/-Users-vishnuhonnavalli-Documents-Deepcamera/d5ee97a7-a14c-4eac-ab1e-a0de3c2ee8c4/scratchpad/regcheck/t/band/inputs/manifest.json",
+  "amodal_completer_tag": "",
+  "slurm_job_id": null,
+  "written_at": "2026-10-28T21:42:55",
+  "summary": {
+    "n": 2,
+    "band": [
+      56,
+      200
+    ],
+    "max_shift": 6,
+    "psnr_known": {
+      "coarse_input_vs_target": 99.0,
+      "output_vs_target": 37.15217811066065,
+      "after_shift": 37.15217811066065,
+      "after_colour": 37.219804979388556,
+      "after_shift_and_colour": 37.219804979388556,
+      "output_vs_its_input": 37.15217811066065
+    },
+    "psnr_all": {
+      "output": 8.11179635334447,
+      "after_colour": 8.11183345405058
+    },
+    "shift": {
+      "frac_zero": 1.0,
+      "frac_within_1px": 1.0,
+      "frac_at_search_edge": 0.0,
+      "mean_abs_dx": 0.0,
+      "mean_abs_dy": 0.0
+    },
+    "frame": {
+      "frac_target_frame_best": 1.0,
+      "best_offset_counts": {
+        "0": 2
+      }
+    },
+    "colour": {
+      "mean_gain_rgb": [
+        1.0049,
+        1.0049,
+        1.0049
+      ],
+      "mean_offset_rgb": [
+        -0.03,
+        -0.03,
+        -0.03
+      ]
+    }
+  },
+  "rows": [
+    {
+      "sample": "selftest_a",
+      "move_type": "orbit",
+      "delta_pitch": 6.0,
+      "delta_yaw": 12.0,
+      "delta_mag": 13.42,
+      "shift_m": 1.87,
+      "known_frac": 0.4433,
+      "psnr_known": 37.15217811066065,
+      "coarse_psnr_known": 99.0,
+      "psnr_known_vs_input": 37.15217811066065,
+      "shift_dx": 0,
+      "shift_dy": 0,
+      "shift_ncc": 0.9974066978924191,
+      "ncc_unshifted": 0.9974066978924191,
+      "psnr_known_shifted": 37.15217811066065,
+      "colour_gain": [
+        1.0049,
+        1.0049,
+        1.0049
+      ],
+      "colour_offset": [
+        -0.03,
+        -0.03,
+        -0.03
+      ],
+      "psnr_known_colour": 37.219804979388556,
+      "shift_colour_gain": [
+        1.0049,
+        1.0049,
+        1.0049
+      ],
+      "shift_colour_offset": [
+        -0.03,
+        -0.03,
+        -0.03
+      ],
+      "psnr_known_shift_colour": 37.219804979388556,
+      "psnr_all": 8.11179635334447,
+      "psnr_all_colour": 8.11183345405058,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-3": 0.41739,
+        "-2": 0.61825,
+        "-1": 0.81382,
+        "0": 1.0
+      }
+    },
+    {
+      "sample": "selftest_b",
+      "move_type": "orbit",
+      "delta_pitch": 6.0,
+      "delta_yaw": 12.0,
+      "delta_mag": 13.42,
+      "shift_m": 1.87,
+      "known_frac": 0.4433,
+      "psnr_known": 37.15217811066065,
+      "coarse_psnr_known": 99.0,
+      "psnr_known_vs_input": 37.15217811066065,
+      "shift_dx": 0,
+      "shift_dy": 0,
+      "shift_ncc": 0.9974066978924191,
+      "ncc_unshifted": 0.9974066978924191,
+      "psnr_known_shifted": 37.15217811066065,
+      "colour_gain": [
+        1.0049,
+        1.0049,
+        1.0049
+      ],
+      "colour_offset": [
+        -0.03,
+        -0.03,
+        -0.03
+      ],
+      "psnr_known_colour": 37.219804979388556,
+      "shift_colour_gain": [
+        1.0049,
+        1.0049,
+        1.0049
+      ],
+      "shift_colour_offset": [
+        -0.03,
+        -0.03,
+        -0.03
+      ],
+      "psnr_known_shift_colour": 37.219804979388556,
+      "psnr_all": 8.11179635334447,
+      "psnr_all_colour": 8.11183345405058,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-3": 0.41739,
+        "-2": 0.61825,
+        "-1": 0.81382,
+        "0": 1.0
+      }
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+== environment check ==
+torch 2.13.0+cu130 | torchvision 0.28.0+cu130 | numpy 2.2.6 | cv2 5.0.0 | scipy 1.15.3 | sklearn 1.7.2 | trimesh 5.0.0 | diffusers 0.40.0 | accelerate 1.14.0 | peft 0.20.0
+cuda: True NVIDIA A100-SXM4-80GB
+Split: val
+Backends this run: compositional_parity_grounded_alift compositional_parity_grounded controlnet_alift controlnet | reference method: compositional_parity_grounded_alift
+Known-region blend: 0 | eval seed: 0 | results root: /scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo
+== required source files present in $PROJECT_DIR ==
+estimators available: depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf + facebook/mask2former-swin-small-cityscapes-panoptic
+provenance layer OK | MIN_ACTOR_PX 96 | IGNORE_VISIBILITY 0.35 | backends: controlnet + compositional
+Paired comparisons planned (a - b -> file):
+  compositional_parity_grounded_alift controlnet head_to_head_compositional_parity_grounded_alift_vs_controlnet.json
+  compositional_parity_grounded_alift compositional_parity_grounded head_to_head_compositional_parity_grounded_alift_vs_compositional_parity_grounded.json
+  compositional_parity_grounded controlnet head_to_head_compositional_parity_grounded_vs_controlnet.json
+  compositional_parity_grounded_alift controlnet_alift head_to_head_compositional_parity_grounded_alift_vs_controlnet_alift.json
+  controlnet_alift controlnet head_to_head_controlnet_alift_vs_controlnet.json
+==============================================
+quarantine: moved 0, already there 291, not found 0 (carla_data_v4_quarantine.tsv -> /scratch/vshonnav/deepcamera/carla_data_v4/_quarantine)
+== selftest skipped (SELFTEST=1 to enable) ==
+
+############################################################
+# BACKEND: compositional_parity_grounded_alift
+# checkpoints: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift
+# results:     /scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/compositional_parity_grounded_alift
+# started:     Fri Oct 30 03:01:11 MST 2026
+############################################################
+Checkpoint selection: latest -> /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift/checkpoint_epoch0100.pt
+Snapshotted /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift/checkpoint_epoch0100.pt -> /tmp/eval_ckpt.66967277.compositional_parity_grounded_alift.pt (14G)
+run_info: {'epoch': 100, 'backend': 'compositional', 'selection': 'latest'} | recipe: {'has_sampled_eval': True, 'lr_schedule': 'cn', 'ema_decay': 0.9995, 'flip_aug_p': 0.5, 'w_pixel': 0.0, 'w_percep': 0.0, 'w_compose': 0.0, 'ema_decay_slc': 0.9995, 'sample_guidance': 3.0}
+== eval_all (whole val split; provenance + per-actor in one pass) ==
+== figures skipped (FIGURES=0): export_views / orbit / edit_scene ==
+# BACKEND compositional_parity_grounded_alift finished: Fri Oct 30 04:05:15 MST 2026
+OK: compositional_parity_grounded_alift
+
+############################################################
+# BACKEND: compositional_parity_grounded
+# checkpoints: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded
+# results:     /scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/compositional_parity_grounded
+# started:     Fri Oct 30 04:05:15 MST 2026
+############################################################
+Checkpoint selection: latest -> /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded/checkpoint_epoch0100.pt
+Snapshotted /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded/checkpoint_epoch0100.pt -> /tmp/eval_ckpt.66967277.compositional_parity_grounded.pt (14G)
+run_info: {'epoch': 100, 'backend': 'compositional', 'selection': 'latest'} | recipe: {'has_sampled_eval': True, 'lr_schedule': 'cn', 'ema_decay': 0.9995, 'flip_aug_p': 0.5, 'w_pixel': 0.0, 'w_percep': 0.0, 'w_compose': 0.0, 'ema_decay_slc': 0.9995, 'sample_guidance': 3.0}
+== eval_all (whole val split; provenance + per-actor in one pass) ==
+== figures skipped (FIGURES=0): export_views / orbit / edit_scene ==
+# BACKEND compositional_parity_grounded finished: Fri Oct 30 05:07:40 MST 2026
+OK: compositional_parity_grounded
+
+############################################################
+# BACKEND: controlnet_alift
+# checkpoints: /scratch/vshonnav/deepcamera/checkpoints_cn_v4_alift
+# results:     /scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/controlnet_alift
+# started:     Fri Oct 30 05:07:40 MST 2026
+############################################################
+Checkpoint selection: latest -> /scratch/vshonnav/deepcamera/checkpoints_cn_v4_alift/checkpoint_epoch0100.pt
+Snapshotted /scratch/vshonnav/deepcamera/checkpoints_cn_v4_alift/checkpoint_epoch0100.pt -> /tmp/eval_ckpt.66967277.controlnet_alift.pt (14G)
+run_info: {'epoch': 100, 'backend': 'controlnet', 'selection': 'latest'} | recipe: {'has_sampled_eval': False, 'lr_schedule': None, 'ema_decay': None, 'flip_aug_p': None, 'w_pixel': None, 'w_percep': None, 'w_compose': None, 'ema_decay_slc': None, 'sample_guidance': None}
+== eval_all (whole val split; provenance + per-actor in one pass) ==
+== figures skipped (FIGURES=0): export_views / orbit / edit_scene ==
+# BACKEND controlnet_alift finished: Fri Oct 30 06:08:34 MST 2026
+OK: controlnet_alift
+
+############################################################
+# BACKEND: controlnet
+# checkpoints: /scratch/vshonnav/deepcamera/checkpoints_cn_v4
+# results:     /scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/controlnet
+# started:     Fri Oct 30 06:08:34 MST 2026
+############################################################
+Checkpoint selection: latest -> /scratch/vshonnav/deepcamera/checkpoints_cn_v4/checkpoint_epoch0100.pt
+Snapshotted /scratch/vshonnav/deepcamera/checkpoints_cn_v4/checkpoint_epoch0100.pt -> /tmp/eval_ckpt.66967277.controlnet.pt (14G)
+run_info: {'epoch': 100, 'backend': 'controlnet', 'selection': 'latest'} | recipe: {'has_sampled_eval': False, 'lr_schedule': None, 'ema_decay': None, 'flip_aug_p': None, 'w_pixel': None, 'w_percep': None, 'w_compose': None, 'ema_decay_slc': None, 'sample_guidance': None}
+== eval_all (whole val split; provenance + per-actor in one pass) ==
+== figures skipped (FIGURES=0): export_views / orbit / edit_scene ==
+# BACKEND controlnet finished: Fri Oct 30 07:08:29 MST 2026
+OK: controlnet
+
+== cross-backend summary ==
+
+== inference-knob sweep skipped (SWEEP=0) ==
+
+== paired head-to-head (compositional_parity_grounded_alift - controlnet) -> head_to_head_compositional_parity_grounded_alift_vs_controlnet.json ==
+
+== paired head-to-head (compositional_parity_grounded_alift - compositional_parity_grounded) -> head_to_head_compositional_parity_grounded_alift_vs_compositional_parity_grounded.json ==
+
+== paired head-to-head (compositional_parity_grounded - controlnet) -> head_to_head_compositional_parity_grounded_vs_controlnet.json ==
+
+== paired head-to-head (compositional_parity_grounded_alift - controlnet_alift) -> head_to_head_compositional_parity_grounded_alift_vs_controlnet_alift.json ==
+
+== paired head-to-head (controlnet_alift - controlnet) -> head_to_head_controlnet_alift_vs_controlnet.json ==
+
+== compositional_parity_grounded_alift: estimated MINUS ground-truth geometry -> geo_compositional_parity_grounded_alift.json ==
+
+== compositional_parity_grounded: estimated MINUS ground-truth geometry -> geo_compositional_parity_grounded.json ==
+
+== controlnet_alift: estimated MINUS ground-truth geometry -> geo_controlnet_alift.json ==
+
+== controlnet: estimated MINUS ground-truth geometry -> geo_controlnet.json ==
+
+== inspect_geometry: where the estimated scenes go wrong ==
+Archived this run's JSONs to /scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/_runs/66967277
+
+All results under /scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/ablation.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/compositional_parity_grounded_alift/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/compositional_parity_grounded_alift/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/compositional_parity_grounded_alift/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/compositional_parity_grounded/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/compositional_parity_grounded/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/compositional_parity_grounded/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/controlnet_alift/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/controlnet_alift/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/controlnet_alift/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/controlnet/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/controlnet/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/controlnet/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/geo_compositional_parity_grounded_alift.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/geo_compositional_parity_grounded.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/geo_controlnet_alift.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/geo_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/head_to_head_compositional_parity_grounded_alift_vs_compositional_parity_grounded.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/head_to_head_compositional_parity_grounded_alift_vs_controlnet_alift.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/head_to_head_compositional_parity_grounded_alift_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/head_to_head_compositional_parity_grounded_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/head_to_head_controlnet_alift_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/inspect_geometry/inspect_geometry.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val_estgeo/inspect_geometry/inspect_geometry.png
+Full run complete: Fri Oct 30 07:17:37 MST 2026

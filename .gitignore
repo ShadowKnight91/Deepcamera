@@ -1,0 +1,26 @@
+# Python and notebook caches
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
+
+# Data, checkpoints and model weights stay on Sol / the Windows capture machine
+carla_data*/
+checkpoints*/
+depth_ft/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.npz
+*.npy
+
+# A real street photo with identifiable people: research use only, kept out of git
+# (also out of a future public code release). The v8 progress deck shows it on slide 8.
+real_photos/
+SceneLift_Progress_Report_v8.pptx
+
+# Office lock files
+~$*

@@ -1,0 +1,2505 @@
+{
+  "backend_a": "compositional_parity_grounded_alift",
+  "backend_b": "compositional_parity_grounded_alift",
+  "epoch_a": 100,
+  "epoch_b": 100,
+  "n_paired": 792,
+  "metrics": {
+    "psnr_all": {
+      "mean_diff": -3.449335716800943,
+      "ci95": [
+        -3.6012668273690043,
+        -3.2987292906579055
+      ],
+      "win_rate": 0.04292929292929293,
+      "cohens_d": -1.5549211343443,
+      "median_diff": -3.3342138659346965,
+      "relative_to_b": -0.19125403462721918,
+      "sd_of_diffs": 2.2183348342329308,
+      "n": 792,
+      "significant": true
+    },
+    "psnr_disocc": {
+      "mean_diff": -1.3118043061643678,
+      "ci95": [
+        -1.4528361190427768,
+        -1.1693286133158232
+      ],
+      "win_rate": 0.2159090909090909,
+      "cohens_d": -0.6261893714138472,
+      "median_diff": -1.0518443103782236,
+      "relative_to_b": -0.08368698112624251,
+      "sd_of_diffs": 2.094900306599741,
+      "n": 792,
+      "significant": true
+    },
+    "D-LIFT": {
+      "mean_diff": -1.3158679830939046,
+      "ci95": [
+        -1.450782035899136,
+        -1.1775815517444788
+      ],
+      "win_rate": 0.22348484848484848,
+      "cohens_d": -0.6478155140464318,
+      "median_diff": -1.1057619550902409,
+      "relative_to_b": -0.47573770425971396,
+      "sd_of_diffs": 2.0312387625215016,
+      "n": 792,
+      "significant": true
+    },
+    "P-LIFT": {
+      "mean_diff": -0.09245112243575682,
+      "ci95": [
+        -0.09795434025919021,
+        -0.08692074637994898
+      ],
+      "win_rate": 0.08333333333333333,
+      "cohens_d": -1.1712927445124128,
+      "median_diff": -0.08510011434555054,
+      "relative_to_b": -0.4250018219830209,
+      "sd_of_diffs": 0.07893084190002601,
+      "n": 792,
+      "significant": true
+    },
+    "KEPT": {
+      "mean_diff": -1.900386715744357,
+      "ci95": [
+        -2.032029372475258,
+        -1.7728471184050336
+      ],
+      "win_rate": 0.09848484848484848,
+      "cohens_d": -1.0041850324898185,
+      "median_diff": -1.4420717406936028,
+      "relative_to_b": -0.9678035614297332,
+      "sd_of_diffs": 1.8924666811976458,
+      "n": 792,
+      "significant": true
+    },
+    "P-LIFT_out": {
+      "mean_diff": -0.08441843045091488,
+      "ci95": [
+        -0.09040052068971648,
+        -0.07843113983910756
+      ],
+      "win_rate": 0.11742424242424243,
+      "cohens_d": -0.9853066276259842,
+      "median_diff": -0.07448516289393103,
+      "relative_to_b": -0.42248841286992866,
+      "sd_of_diffs": 0.08567731920601629,
+      "n": 792,
+      "significant": true
+    },
+    "P-LIFT_in": {
+      "mean_diff": -0.10253885372039508,
+      "ci95": [
+        -0.11327939380508228,
+        -0.092104911883772
+      ],
+      "win_rate": 0.24010217113665389,
+      "cohens_d": -0.6676228760506914,
+      "median_diff": -0.10234412550926197,
+      "relative_to_b": -0.28268836548887577,
+      "sd_of_diffs": 0.15358798716868638,
+      "n": 783,
+      "significant": true
+    },
+    "percep_disocc": {
+      "mean_diff": -0.121251868943273,
+      "ci95": [
+        -0.1282875499943654,
+        -0.11424180488462753
+      ],
+      "win_rate": 0.07954545454545454,
+      "cohens_d": -1.1811436077814776,
+      "median_diff": -0.1091747283935548,
+      "relative_to_b": -0.11396455453911959,
+      "sd_of_diffs": 0.10265633081740023,
+      "n": 792,
+      "significant": true
+    }
+  },
+  "delta_trend": {
+    "psnr_all": {
+      "compositional_parity_grounded_alift": {
+        "slope_per_10deg": -1.2340510587189173,
+        "ci95": [
+          -1.3437674079627404,
+          -1.1240548002923916
+        ],
+        "significant": true
+      }
+    },
+    "psnr_disocc": {
+      "compositional_parity_grounded_alift": {
+        "slope_per_10deg": -0.8540566188591365,
+        "ci95": [
+          -0.9808772544743234,
+          -0.730171380129923
+        ],
+        "significant": true
+      }
+    },
+    "D-LIFT": {
+      "compositional_parity_grounded_alift": {
+        "slope_per_10deg": -0.8805508604289104,
+        "ci95": [
+          -1.0074652689507821,
+          -0.761379893393962
+        ],
+        "significant": true
+      }
+    },
+    "P-LIFT": {
+      "compositional_parity_grounded_alift": {
+        "slope_per_10deg": -0.051103900377575215,
+        "ci95": [
+          -0.0560968632716563,
+          -0.04613904071168509
+        ],
+        "significant": true
+      }
+    },
+    "KEPT": {
+      "compositional_parity_grounded_alift": {
+        "slope_per_10deg": -0.08816750741907015,
+        "ci95": [
+          -0.1692009176641579,
+          -0.009795920361515468
+        ],
+        "significant": true
+      }
+    },
+    "P-LIFT_out": {
+      "compositional_parity_grounded_alift": {
+        "slope_per_10deg": -0.04438262595740095,
+        "ci95": [
+          -0.05011206893920588,
+          -0.0387614065970841
+        ],
+        "significant": true
+      }
+    },
+    "P-LIFT_in": {
+      "compositional_parity_grounded_alift": {
+        "slope_per_10deg": -0.012629372863173605,
+        "ci95": [
+          -0.020222040454305656,
+          -0.005139651418025953
+        ],
+        "significant": true
+      }
+    },
+    "percep_disocc": {
+      "compositional_parity_grounded_alift": {
+        "slope_per_10deg": -0.05903729697582337,
+        "ci95": [
+          -0.0651385193132812,
+          -0.05262775392249952
+        ],
+        "significant": true
+      }
+    }
+  },
+  "sampling": {
+    "a": {
+      "guidance_scale": 3.0,
+      "actor_guidance": null,
+      "known_blend": 0.0,
+      "seeds": [
+        0
+      ]
+    },
+    "b": {
+      "guidance_scale": 3.0,
+      "actor_guidance": null,
+      "known_blend": 0.0,
+      "seeds": [
+        0
+      ]
+    }
+  },
+  "frontends": {
+    "a": "f452519c34",
+    "b": "f452519c34"
+  },
+  "geometry": {
+    "a": {
+      "mode": "estimated",
+      "depth_model": "depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf",
+      "seg_model": "facebook/mask2former-swin-small-cityscapes-panoptic",
+      "fov_deg": 70.0,
+      "camera_height_m": null,
+      "version": 1
+    },
+    "b": null
+  },
+  "frontend_note": "DIFFERENT FRONT-ENDS: A lifts the photo from estimated geometry (depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf + facebook/mask2former-swin-small-cityscapes-panoptic), B from ground-truth geometry. The *-LIFT, KEPT and per-actor *_lift rows compare each model with its OWN coarse render, so their differences are not 'A minus B'. Read psnr_all and per-actor psnr_model / percep_model (psnr_disocc and percep_disocc cover different pixels on the two sides).",
+  "mde": {
+    "psnr_all": {
+      "mde95": 0.1544971880865213,
+      "mde80": 0.2207102686950304,
+      "n": 792
+    },
+    "psnr_disocc": {
+      "mde95": 0.14590052037981324,
+      "mde80": 0.2084293148283046,
+      "n": 792
+    },
+    "D-LIFT": {
+      "mde95": 0.14146677602456348,
+      "mde80": 0.20209539432080498,
+      "n": 792
+    },
+    "P-LIFT": {
+      "mde95": 0.005497183264974746,
+      "mde80": 0.007853118949963923,
+      "n": 792
+    },
+    "KEPT": {
+      "mde95": 0.13180191568941782,
+      "mde80": 0.18828845098488262,
+      "n": 792
+    },
+    "P-LIFT_out": {
+      "mde95": 0.005967045504515984,
+      "mde80": 0.008524350720737121,
+      "n": 792
+    },
+    "P-LIFT_in": {
+      "mde95": 0.010758022274611598,
+      "mde80": 0.01536860324944514,
+      "n": 783
+    },
+    "percep_disocc": {
+      "mde95": 0.007149558401111365,
+      "mde80": 0.010213654858730522,
+      "n": 792
+    }
+  },
+  "strata": {
+    "psnr_all": {
+      "small_delta": {
+        "n": 265,
+        "mean_diff": -4.188857843189002,
+        "interpretable": true,
+        "ci95": [
+          -4.4607443118790355,
+          -3.8994213134289137
+        ],
+        "cohens_d": -1.789614918717602,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "mid_delta": {
+        "n": 264,
+        "mean_diff": -3.72661983368492,
+        "interpretable": true,
+        "ci95": [
+          -3.961452450232391,
+          -3.4956943278888573
+        ],
+        "cohens_d": -1.947586939491983,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "large_delta": {
+        "n": 263,
+        "mean_diff": -2.425851418891417,
+        "interpretable": true,
+        "ci95": [
+          -2.6681701966423645,
+          -2.1869683590101006
+        ],
+        "cohens_d": -1.2161135306799442,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "move_inplace": {
+        "n": 246,
+        "mean_diff": -2.6361303355836734,
+        "interpretable": true,
+        "ci95": [
+          -2.9297098565908457,
+          -2.347544283453632
+        ],
+        "cohens_d": -1.1347661543947736,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "move_lateral": {
+        "n": 141,
+        "mean_diff": -3.862866340113267,
+        "interpretable": true,
+        "ci95": [
+          -4.265282474194874,
+          -3.48908489815089
+        ],
+        "cohens_d": -1.6512272465470503,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "move_orbit": {
+        "n": 405,
+        "mean_diff": -3.7993127683871424,
+        "interpretable": true,
+        "ci95": [
+          -3.9894563378777863,
+          -3.6113982672512974
+        ],
+        "cohens_d": -1.9286578727849835,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_00_20": {
+        "n": 359,
+        "mean_diff": -4.140220634940306,
+        "interpretable": true,
+        "ci95": [
+          -4.3683598194648505,
+          -3.8999268594299936
+        ],
+        "cohens_d": -1.8038555425533191,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_20_40": {
+        "n": 203,
+        "mean_diff": -3.600494064065551,
+        "interpretable": true,
+        "ci95": [
+          -3.837002123451745,
+          -3.370102318889671
+        ],
+        "cohens_d": -2.053610705630946,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_40_60": {
+        "n": 222,
+        "mean_diff": -2.222568892229482,
+        "interpretable": true,
+        "ci95": [
+          -2.487567792205627,
+          -1.9728407326982094
+        ],
+        "cohens_d": -1.1319707354499842,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_60_up": {
+        "n": 8,
+        "mean_diff": -2.6530113353156506,
+        "interpretable": false,
+        "ci95": [
+          null,
+          null
+        ],
+        "cohens_d": null,
+        "p_boot": null,
+        "p_holm": null,
+        "significant": false,
+        "verdict": "not interpretable"
+      }
+    },
+    "D-LIFT": {
+      "small_delta": {
+        "n": 265,
+        "mean_diff": -1.4078406838089481,
+        "interpretable": true,
+        "ci95": [
+          -1.6848362126647702,
+          -1.1195957081963428
+        ],
+        "cohens_d": -0.5907020929256038,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "mid_delta": {
+        "n": 264,
+        "mean_diff": -1.4138854442426727,
+        "interpretable": true,
+        "ci95": [
+          -1.6512709704837685,
+          -1.1708140877528856
+        ],
+        "cohens_d": -0.7113266310930644,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "large_delta": {
+        "n": 263,
+        "mean_diff": -1.1248057190910095,
+        "interpretable": true,
+        "ci95": [
+          -1.3260251643372638,
+          -0.9335905544587562
+        ],
+        "cohens_d": -0.6830088324826932,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "move_inplace": {
+        "n": 246,
+        "mean_diff": -0.8331932559667431,
+        "interpretable": true,
+        "ci95": [
+          -1.0674986013688932,
+          -0.5866983843054948
+        ],
+        "cohens_d": -0.44002678525513805,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "move_lateral": {
+        "n": 141,
+        "mean_diff": -1.218110529835593,
+        "interpretable": true,
+        "ci95": [
+          -1.6386689825032932,
+          -0.8018514436844457
+        ],
+        "cohens_d": -0.4726500344170184,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "move_orbit": {
+        "n": 405,
+        "mean_diff": -1.6430822640388518,
+        "interpretable": true,
+        "ci95": [
+          -1.820956336577323,
+          -1.4690971347039201
+        ],
+        "cohens_d": -0.8977431647751111,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_00_20": {
+        "n": 359,
+        "mean_diff": -1.3481428099291028,
+        "interpretable": true,
+        "ci95": [
+          -1.597570709779846,
+          -1.0940854012359211
+        ],
+        "cohens_d": -0.5524605030897419,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_20_40": {
+        "n": 203,
+        "mean_diff": -1.5678174655797747,
+        "interpretable": true,
+        "ci95": [
+          -1.7934263663840708,
+          -1.3545519671439405
+        ],
+        "cohens_d": -0.9799062870835452,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_40_60": {
+        "n": 222,
+        "mean_diff": -1.0385667206597307,
+        "interpretable": true,
+        "ci95": [
+          -1.2617470384358997,
+          -0.8364558583063029
+        ],
+        "cohens_d": -0.6467365964582757,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_60_up": {
+        "n": 8,
+        "mean_diff": -1.1694270433337437,
+        "interpretable": false,
+        "ci95": [
+          null,
+          null
+        ],
+        "cohens_d": null,
+        "p_boot": null,
+        "p_holm": null,
+        "significant": false,
+        "verdict": "not interpretable"
+      }
+    },
+    "P-LIFT": {
+      "small_delta": {
+        "n": 265,
+        "mean_diff": -0.10332610048587967,
+        "interpretable": true,
+        "ci95": [
+          -0.11289230999331806,
+          -0.09388419447829888
+        ],
+        "cohens_d": -1.3171213064717293,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "mid_delta": {
+        "n": 264,
+        "mean_diff": -0.10124654849671355,
+        "interpretable": true,
+        "ci95": [
+          -0.11071694679934571,
+          -0.09191332892938094
+        ],
+        "cohens_d": -1.332234645918244,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "large_delta": {
+        "n": 263,
+        "mean_diff": -0.07266457618718214,
+        "interpretable": true,
+        "ci95": [
+          -0.08214940929594149,
+          -0.06332379088504533
+        ],
+        "cohens_d": -0.9213745011729388,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "move_inplace": {
+        "n": 246,
+        "mean_diff": -0.07569008474023683,
+        "interpretable": true,
+        "ci95": [
+          -0.0850840236153706,
+          -0.06598018798320919
+        ],
+        "cohens_d": -0.9936026242139991,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "move_lateral": {
+        "n": 141,
+        "mean_diff": -0.09793207799711974,
+        "interpretable": true,
+        "ci95": [
+          -0.10950375004863067,
+          -0.08647685147487245
+        ],
+        "cohens_d": -1.3834956026508447,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "move_orbit": {
+        "n": 405,
+        "mean_diff": -0.10072371635907962,
+        "interpretable": true,
+        "ci95": [
+          -0.10855876577734458,
+          -0.09268049950952884
+        ],
+        "cohens_d": -1.2312404830969408,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_00_20": {
+        "n": 359,
+        "mean_diff": -0.10275706571346098,
+        "interpretable": true,
+        "ci95": [
+          -0.11101268652477196,
+          -0.09446278567267662
+        ],
+        "cohens_d": -1.287925177140165,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_20_40": {
+        "n": 203,
+        "mean_diff": -0.09971027802951231,
+        "interpretable": true,
+        "ci95": [
+          -0.1107643196735476,
+          -0.08947304683953083
+        ],
+        "cohens_d": -1.2930524111835662,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_40_60": {
+        "n": 222,
+        "mean_diff": -0.06957768964337872,
+        "interpretable": true,
+        "ci95": [
+          -0.0795648646157783,
+          -0.05970379038973971
+        ],
+        "cohens_d": -0.9276222761257205,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_60_up": {
+        "n": 8,
+        "mean_diff": -0.08050860464572906,
+        "interpretable": false,
+        "ci95": [
+          null,
+          null
+        ],
+        "cohens_d": null,
+        "p_boot": null,
+        "p_holm": null,
+        "significant": false,
+        "verdict": "not interpretable"
+      }
+    },
+    "P-LIFT_out": {
+      "small_delta": {
+        "n": 265,
+        "mean_diff": -0.09509118237772829,
+        "interpretable": true,
+        "ci95": [
+          -0.10574519346532579,
+          -0.08466871800662586
+        ],
+        "cohens_d": -1.083727850078407,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "mid_delta": {
+        "n": 264,
+        "mean_diff": -0.09145397493484043,
+        "interpretable": true,
+        "ci95": [
+          -0.10159484116416986,
+          -0.08142172142562237
+        ],
+        "cohens_d": -1.100146787196139,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "large_delta": {
+        "n": 263,
+        "mean_diff": -0.06660222130885443,
+        "interpretable": true,
+        "ci95": [
+          -0.07666322758895813,
+          -0.05665365632042684
+        ],
+        "cohens_d": -0.7969875537497733,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "move_inplace": {
+        "n": 246,
+        "mean_diff": -0.07491330871090977,
+        "interpretable": true,
+        "ci95": [
+          -0.08579789295913726,
+          -0.06414860939268818
+        ],
+        "cohens_d": -0.8750512758863253,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "move_lateral": {
+        "n": 141,
+        "mean_diff": -0.0819242469103342,
+        "interpretable": true,
+        "ci95": [
+          -0.09412621289280289,
+          -0.0697702146872843
+        ],
+        "cohens_d": -1.1024269671569582,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "move_orbit": {
+        "n": 405,
+        "mean_diff": -0.0910602571848979,
+        "interpretable": true,
+        "ci95": [
+          -0.09966550750251658,
+          -0.08235183279700728
+        ],
+        "cohens_d": -1.0236925807402228,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_00_20": {
+        "n": 359,
+        "mean_diff": -0.0951635760697039,
+        "interpretable": true,
+        "ci95": [
+          -0.10437222775642586,
+          -0.08609635358678043
+        ],
+        "cohens_d": -1.0898961794234368,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_20_40": {
+        "n": 203,
+        "mean_diff": -0.08785962916555856,
+        "interpretable": true,
+        "ci95": [
+          -0.10011426593086793,
+          -0.07618009099623642
+        ],
+        "cohens_d": -1.016188194727618,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_40_60": {
+        "n": 222,
+        "mean_diff": -0.06413573004282988,
+        "interpretable": true,
+        "ci95": [
+          -0.07461148840529065,
+          -0.05383036985948636
+        ],
+        "cohens_d": -0.808997979623108,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_60_up": {
+        "n": 8,
+        "mean_diff": -0.07775453974803294,
+        "interpretable": false,
+        "ci95": [
+          null,
+          null
+        ],
+        "cohens_d": null,
+        "p_boot": null,
+        "p_holm": null,
+        "significant": false,
+        "verdict": "not interpretable"
+      }
+    },
+    "KEPT": {
+      "small_delta": {
+        "n": 265,
+        "mean_diff": -1.817321489527811,
+        "interpretable": true,
+        "ci95": [
+          -2.048475327307676,
+          -1.595072313504879
+        ],
+        "cohens_d": -0.9689591619687067,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "mid_delta": {
+        "n": 264,
+        "mean_diff": -2.0843341037219436,
+        "interpretable": true,
+        "ci95": [
+          -2.323494972404573,
+          -1.85508019457379
+        ],
+        "cohens_d": -1.071387747407127,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "large_delta": {
+        "n": 263,
+        "mean_diff": -1.7994368089812451,
+        "interpretable": true,
+        "ci95": [
+          -2.0186501026505734,
+          -1.5797625668911577
+        ],
+        "cohens_d": -0.9733654063144122,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "move_inplace": {
+        "n": 246,
+        "mean_diff": -1.6855693881170646,
+        "interpretable": true,
+        "ci95": [
+          -1.9133682443143138,
+          -1.4672409821024366
+        ],
+        "cohens_d": -0.9249968848734436,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "move_lateral": {
+        "n": 141,
+        "mean_diff": -1.9179733972470603,
+        "interpretable": true,
+        "ci95": [
+          -2.24148098997166,
+          -1.6114371318644054
+        ],
+        "cohens_d": -0.9961235449768859,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "move_orbit": {
+        "n": 405,
+        "mean_diff": -2.0247455811874002,
+        "interpretable": true,
+        "ci95": [
+          -2.217568631016344,
+          -1.8379257725670424
+        ],
+        "cohens_d": -1.056905316648725,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_00_20": {
+        "n": 359,
+        "mean_diff": -1.9176611985346241,
+        "interpretable": true,
+        "ci95": [
+          -2.1140820749481466,
+          -1.7160376476643397
+        ],
+        "cohens_d": -1.0013204497018373,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_20_40": {
+        "n": 203,
+        "mean_diff": -2.065298145842548,
+        "interpretable": true,
+        "ci95": [
+          -2.3379193146210775,
+          -1.8016513285904374
+        ],
+        "cohens_d": -1.040100906267362,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_40_60": {
+        "n": 222,
+        "mean_diff": -1.733463328868403,
+        "interpretable": true,
+        "ci95": [
+          -1.960523206726735,
+          -1.5020345681645995
+        ],
+        "cohens_d": -0.999112228486361,
+        "p_boot": 0.0,
+        "p_holm": 0.0,
+        "significant": true,
+        "verdict": "B wins"
+      },
+      "turn_60_up": {
+        "n": 8,
+        "mean_diff": -1.5726907475972307,
+        "interpretable": false,
+        "ci95": [
+          null,
+          null
+        ],
+        "cohens_d": null,
+        "p_boot": null,
+        "p_holm": null,
+        "significant": false,
+        "verdict": "not interpretable"
+      }
+    }
+  },
+  "diff_slope": {
+    "psnr_all": {
+      "slope_per_10deg": 0.4880826535285629,
+      "ci95": [
+        0.39314749994423864,
+        0.5780435138341252
+      ],
+      "significant": true,
+      "n": 792
+    },
+    "psnr_disocc": {
+      "slope_per_10deg": 0.03046961491798101,
+      "ci95": [
+        -0.0551061964927528,
+        0.11797368698916844
+      ],
+      "significant": false,
+      "n": 792
+    },
+    "D-LIFT": {
+      "slope_per_10deg": 0.09254907548377483,
+      "ci95": [
+        0.008157149501194167,
+        0.17448170883166486
+      ],
+      "significant": true,
+      "n": 792
+    },
+    "P-LIFT": {
+      "slope_per_10deg": 0.008575609369421163,
+      "ci95": [
+        0.005432917380519408,
+        0.011773347347915646
+      ],
+      "significant": true,
+      "n": 792
+    },
+    "KEPT": {
+      "slope_per_10deg": 0.03258974462099456,
+      "ci95": [
+        -0.04004359317305228,
+        0.10925541489357118
+      ],
+      "significant": false,
+      "n": 792
+    },
+    "P-LIFT_out": {
+      "slope_per_10deg": 0.008060128268214926,
+      "ci95": [
+        0.004718039847179074,
+        0.011481840855789361
+      ],
+      "significant": true,
+      "n": 792
+    },
+    "P-LIFT_in": {
+      "slope_per_10deg": -0.010012056088318639,
+      "ci95": [
+        -0.01674174532425285,
+        -0.00331932857274818
+      ],
+      "significant": true,
+      "n": 783
+    },
+    "percep_disocc": {
+      "slope_per_10deg": 0.009101294528053246,
+      "ci95": [
+        0.004858590962377118,
+        0.013415162117093723
+      ],
+      "significant": true,
+      "n": 792
+    }
+  },
+  "per_actor": {
+    "psnr_lift": {
+      "all": {
+        "mean_diff": -2.23702076615984,
+        "ci95": [
+          -2.343771684763102,
+          -2.1345139542243627
+        ],
+        "win_rate": 0.1922043010752688,
+        "cohens_d": -0.7798884480561352,
+        "median_diff": -1.720167390340598,
+        "n": 2976,
+        "significant": true,
+        "skew_note": ""
+      },
+      "person": {
+        "mean_diff": -1.5461273029506524,
+        "ci95": [
+          -1.6549278951651025,
+          -1.4398314822853804
+        ],
+        "win_rate": 0.2088560885608856,
+        "cohens_d": -0.7666610858379109,
+        "median_diff": -1.3683391716713516,
+        "n": 1355,
+        "significant": true,
+        "skew_note": ""
+      },
+      "vehicle": {
+        "mean_diff": -2.8145412119639417,
+        "ci95": [
+          -2.974603451158404,
+          -2.65829625372773
+        ],
+        "win_rate": 0.1782850092535472,
+        "cohens_d": -0.8494999382606179,
+        "median_diff": -2.153140290707718,
+        "n": 1621,
+        "significant": true,
+        "skew_note": ""
+      },
+      "heavily_occluded": {
+        "mean_diff": -1.4107702236244122,
+        "ci95": [
+          -1.5283311180992394,
+          -1.2949966887385032
+        ],
+        "win_rate": 0.26881720430107525,
+        "cohens_d": -0.6066233003254603,
+        "median_diff": -1.0157897499569142,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      },
+      "mostly_visible": {
+        "mean_diff": -3.0632713086952674,
+        "ci95": [
+          -3.226009123619831,
+          -2.90464704319478
+        ],
+        "win_rate": 0.11559139784946236,
+        "cohens_d": -0.9842658251065797,
+        "median_diff": -2.4991999425368023,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      },
+      "src_occluded": {
+        "mean_diff": -2.429147705768052,
+        "ci95": [
+          -2.5928080346535456,
+          -2.2630204137977166
+        ],
+        "win_rate": 0.22311827956989247,
+        "cohens_d": -0.7446455539040661,
+        "median_diff": -1.7524172401847142,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      },
+      "src_visible": {
+        "mean_diff": -2.044893826551627,
+        "ci95": [
+          -2.1640109634874167,
+          -1.9226091058099422
+        ],
+        "win_rate": 0.16129032258064516,
+        "cohens_d": -0.8531293556404729,
+        "median_diff": -1.6743795273695206,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      }
+    },
+    "percep_lift": {
+      "all": {
+        "mean_diff": -0.07119546286047412,
+        "ci95": [
+          -0.07678913943470358,
+          -0.0654522023699914
+        ],
+        "win_rate": 0.32056451612903225,
+        "cohens_d": -0.46119316659776755,
+        "median_diff": -0.0698289771874746,
+        "n": 2976,
+        "significant": true,
+        "skew_note": ""
+      },
+      "person": {
+        "mean_diff": -0.03003280003352359,
+        "ci95": [
+          -0.037283105482456134,
+          -0.022471182765244426
+        ],
+        "win_rate": 0.4132841328413284,
+        "cohens_d": -0.2185198943911244,
+        "median_diff": -0.032762785752614376,
+        "n": 1355,
+        "significant": true,
+        "skew_note": ""
+      },
+      "vehicle": {
+        "mean_diff": -0.10560348761711692,
+        "ci95": [
+          -0.11340558444336132,
+          -0.09790677647419471
+        ],
+        "win_rate": 0.243059839605182,
+        "cohens_d": -0.6629541041155501,
+        "median_diff": -0.10244619846344005,
+        "n": 1621,
+        "significant": true,
+        "skew_note": ""
+      },
+      "heavily_occluded": {
+        "mean_diff": -0.03407935136895773,
+        "ci95": [
+          -0.04138850944565682,
+          -0.026506970526390186
+        ],
+        "win_rate": 0.4200268817204301,
+        "cohens_d": -0.2268666510524278,
+        "median_diff": -0.029280831416447994,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      },
+      "mostly_visible": {
+        "mean_diff": -0.1083115743519905,
+        "ci95": [
+          -0.11609704239614389,
+          -0.10097972920938898
+        ],
+        "win_rate": 0.2211021505376344,
+        "cohens_d": -0.7244105871880888,
+        "median_diff": -0.1067907611529032,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      },
+      "src_occluded": {
+        "mean_diff": -0.0889085245328725,
+        "ci95": [
+          -0.09723668935588532,
+          -0.0808157166965159
+        ],
+        "win_rate": 0.29435483870967744,
+        "cohens_d": -0.5411167061646313,
+        "median_diff": -0.08856175343195594,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      },
+      "src_visible": {
+        "mean_diff": -0.053482401188075755,
+        "ci95": [
+          -0.06061860326532354,
+          -0.04639145744802584
+        ],
+        "win_rate": 0.3467741935483871,
+        "cohens_d": -0.37767393632218643,
+        "median_diff": -0.05458031098047894,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      }
+    },
+    "psnr_model": {
+      "all": {
+        "mean_diff": -5.323663013699892,
+        "ci95": [
+          -5.43222098458284,
+          -5.220039413430315
+        ],
+        "win_rate": 0.028561827956989246,
+        "cohens_d": -1.8261738886802492,
+        "median_diff": -5.293277560795207,
+        "n": 2976,
+        "significant": true,
+        "skew_note": ""
+      },
+      "person": {
+        "mean_diff": -6.082902362305664,
+        "ci95": [
+          -6.2255109190903175,
+          -5.9386129473999585
+        ],
+        "win_rate": 0.00959409594095941,
+        "cohens_d": -2.2861573007126017,
+        "median_diff": -6.065593437605974,
+        "n": 1355,
+        "significant": true,
+        "skew_note": ""
+      },
+      "vehicle": {
+        "mean_diff": -4.689011985099755,
+        "ci95": [
+          -4.8326110037338195,
+          -4.547261643197062
+        ],
+        "win_rate": 0.04441702652683529,
+        "cohens_d": -1.5802812818488048,
+        "median_diff": -4.550330969285509,
+        "n": 1621,
+        "significant": true,
+        "skew_note": ""
+      },
+      "heavily_occluded": {
+        "mean_diff": -4.5193645735424,
+        "ci95": [
+          -4.650519307348146,
+          -4.385256985532146
+        ],
+        "win_rate": 0.03696236559139785,
+        "cohens_d": -1.723989253635901,
+        "median_diff": -4.4739761386444,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      },
+      "mostly_visible": {
+        "mean_diff": -6.127961453857384,
+        "ci95": [
+          -6.278484823517336,
+          -5.973771457610845
+        ],
+        "win_rate": 0.020161290322580645,
+        "cohens_d": -2.0615461035618963,
+        "median_diff": -6.159689066477251,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      },
+      "src_occluded": {
+        "mean_diff": -4.733775679377609,
+        "ci95": [
+          -4.875479739543033,
+          -4.590057671819604
+        ],
+        "win_rate": 0.03763440860215054,
+        "cohens_d": -1.6987899949081016,
+        "median_diff": -4.677551560839515,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      },
+      "src_visible": {
+        "mean_diff": -5.913550348022173,
+        "ci95": [
+          -6.059450751423006,
+          -5.766032512358096
+        ],
+        "win_rate": 0.019489247311827957,
+        "cohens_d": -2.023433218194143,
+        "median_diff": -5.922690516059023,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      }
+    },
+    "percep_model": {
+      "all": {
+        "mean_diff": -0.4648303899089522,
+        "ci95": [
+          -0.4721994803299606,
+          -0.45762473865671716
+        ],
+        "win_rate": 0.011760752688172043,
+        "cohens_d": -2.320602089061925,
+        "median_diff": -0.4778508543968201,
+        "n": 2976,
+        "significant": true,
+        "skew_note": ""
+      },
+      "person": {
+        "mean_diff": -0.5617055328789672,
+        "ci95": [
+          -0.571100992638375,
+          -0.5522162765816203
+        ],
+        "win_rate": 0.0036900369003690036,
+        "cohens_d": -3.2292958023788483,
+        "median_diff": -0.5818966031074523,
+        "n": 1355,
+        "significant": true,
+        "skew_note": ""
+      },
+      "vehicle": {
+        "mean_diff": -0.3838520933485756,
+        "ci95": [
+          -0.39283763218664186,
+          -0.37488181058117487
+        ],
+        "win_rate": 0.01850709438618137,
+        "cohens_d": -2.0822487990203657,
+        "median_diff": -0.38611171642939257,
+        "n": 1621,
+        "significant": true,
+        "skew_note": ""
+      },
+      "heavily_occluded": {
+        "mean_diff": -0.4164980919063625,
+        "ci95": [
+          -0.4265115275977373,
+          -0.4067724806786511
+        ],
+        "win_rate": 0.015456989247311828,
+        "cohens_d": -2.1013779546162614,
+        "median_diff": -0.42228376865386963,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      },
+      "mostly_visible": {
+        "mean_diff": -0.5131626879115418,
+        "ci95": [
+          -0.5228776611981073,
+          -0.5030562738738588
+        ],
+        "win_rate": 0.008064516129032258,
+        "cohens_d": -2.692939006566204,
+        "median_diff": -0.5277706384658813,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      },
+      "src_occluded": {
+        "mean_diff": -0.40903114815873487,
+        "ci95": [
+          -0.4179611108846642,
+          -0.39968067617330855
+        ],
+        "win_rate": 0.01747311827956989,
+        "cohens_d": -2.2561563741104456,
+        "median_diff": -0.4219329257806142,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      },
+      "src_visible": {
+        "mean_diff": -0.5206296316591695,
+        "ci95": [
+          -0.5308493699229199,
+          -0.5105944271587456
+        ],
+        "win_rate": 0.006048387096774193,
+        "cohens_d": -2.565813212014235,
+        "median_diff": -0.5520116090774536,
+        "n": 1488,
+        "significant": true,
+        "skew_note": ""
+      }
+    }
+  },
+  "actor_cluster": {
+    "psnr_lift": {
+      "all": {
+        "mean_diff": -2.23702076615984,
+        "n": 2976,
+        "n_frames": 766,
+        "interpretable": true,
+        "ci95_cluster": [
+          -2.3691314130392302,
+          -2.108176176643298
+        ],
+        "ci95_iid": [
+          -2.343771684763102,
+          -2.1345139542243627
+        ],
+        "design_effect": 1.5804738673307952,
+        "win_rate": 0.1922043010752688,
+        "cohens_d": -0.7798884480561352,
+        "median_diff": -1.720167390340598,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "person": {
+        "mean_diff": -1.5461273029506524,
+        "n": 1355,
+        "n_frames": 599,
+        "interpretable": true,
+        "ci95_cluster": [
+          -1.6695457747369649,
+          -1.4232544738407504
+        ],
+        "ci95_iid": [
+          -1.6549278951651025,
+          -1.4398314822853804
+        ],
+        "design_effect": 1.3696389715868051,
+        "win_rate": 0.2088560885608856,
+        "cohens_d": -0.7666610858379109,
+        "median_diff": -1.3683391716713516,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "vehicle": {
+        "mean_diff": -2.8145412119639417,
+        "n": 1621,
+        "n_frames": 587,
+        "interpretable": true,
+        "ci95_cluster": [
+          -3.0309955847338257,
+          -2.6035171354886555
+        ],
+        "ci95_iid": [
+          -2.974603451158404,
+          -2.65829625372773
+        ],
+        "design_effect": 1.700198517868238,
+        "win_rate": 0.1782850092535472,
+        "cohens_d": -0.8494999382606179,
+        "median_diff": -2.153140290707718,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "heavily_occluded": {
+        "mean_diff": -1.4107702236244122,
+        "n": 1488,
+        "n_frames": 570,
+        "interpretable": true,
+        "ci95_cluster": [
+          -1.5553186226569893,
+          -1.2710105655565713
+        ],
+        "ci95_iid": [
+          -1.5283311180992394,
+          -1.2949966887385032
+        ],
+        "design_effect": 1.5183527444511027,
+        "win_rate": 0.26881720430107525,
+        "cohens_d": -0.6066233003254603,
+        "median_diff": -1.0157897499569142,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "mostly_visible": {
+        "mean_diff": -3.0632713086952674,
+        "n": 1488,
+        "n_frames": 702,
+        "interpretable": true,
+        "ci95_cluster": [
+          -3.234384886332332,
+          -2.8927367686004803
+        ],
+        "ci95_iid": [
+          -3.226009123619831,
+          -2.90464704319478
+        ],
+        "design_effect": 1.1446804803377841,
+        "win_rate": 0.11559139784946236,
+        "cohens_d": -0.9842658251065797,
+        "median_diff": -2.4991999425368023,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "src_occluded": {
+        "mean_diff": -2.429147705768052,
+        "n": 1488,
+        "n_frames": 581,
+        "interpretable": true,
+        "ci95_cluster": [
+          -2.634368228535661,
+          -2.227270252146276
+        ],
+        "ci95_iid": [
+          -2.5928080346535456,
+          -2.2630204137977166
+        ],
+        "design_effect": 1.5777882721269043,
+        "win_rate": 0.22311827956989247,
+        "cohens_d": -0.7446455539040661,
+        "median_diff": -1.7524172401847142,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "src_visible": {
+        "mean_diff": -2.044893826551627,
+        "n": 1488,
+        "n_frames": 685,
+        "interpretable": true,
+        "ci95_cluster": [
+          -2.1822089571860217,
+          -1.9081024330039174
+        ],
+        "ci95_iid": [
+          -2.1640109634874167,
+          -1.9226091058099422
+        ],
+        "design_effect": 1.2402548618066953,
+        "win_rate": 0.16129032258064516,
+        "cohens_d": -0.8531293556404729,
+        "median_diff": -1.6743795273695206,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "move_inplace": {
+        "mean_diff": -2.0671012656445997,
+        "n": 790,
+        "n_frames": 223,
+        "interpretable": true,
+        "ci95_cluster": [
+          -2.352492287170146,
+          -1.7878327424242613
+        ],
+        "ci95_iid": [
+          -2.283032946882741,
+          -1.8614706229985005
+        ],
+        "design_effect": 1.848138255796545,
+        "win_rate": 0.22784810126582278,
+        "cohens_d": -0.6860360229414498,
+        "median_diff": -1.3999424118331882,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "move_lateral": {
+        "mean_diff": -2.213406933024182,
+        "n": 589,
+        "n_frames": 140,
+        "interpretable": true,
+        "ci95_cluster": [
+          -2.5074340761691873,
+          -1.9191217759133279
+        ],
+        "ci95_iid": [
+          -2.4392725558010153,
+          -1.9798144988878585
+        ],
+        "design_effect": 1.6252968174830786,
+        "win_rate": 0.19185059422750425,
+        "cohens_d": -0.7559734455126619,
+        "median_diff": -1.622545941520416,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "move_orbit": {
+        "mean_diff": -2.3297852953545437,
+        "n": 1597,
+        "n_frames": 403,
+        "interpretable": true,
+        "ci95_cluster": [
+          -2.4937261394130057,
+          -2.17280225573328
+        ],
+        "ci95_iid": [
+          -2.4689533655092037,
+          -2.1944562667712595
+        ],
+        "design_effect": 1.3991585965120374,
+        "win_rate": 0.17470256731371323,
+        "cohens_d": -0.8414027248601852,
+        "median_diff": -1.921946439158745,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "person&move_orbit": {
+        "mean_diff": -1.8105955199560337,
+        "n": 771,
+        "n_frames": 330,
+        "interpretable": true,
+        "ci95_cluster": [
+          -1.9720829287598285,
+          -1.649595716722898
+        ],
+        "ci95_iid": [
+          -1.963170566086642,
+          -1.661469339750806
+        ],
+        "design_effect": 1.224236690075855,
+        "win_rate": 0.185473411154345,
+        "cohens_d": -0.861822471969831,
+        "median_diff": -1.6714985060527585,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "person&src_visible": {
+        "mean_diff": -1.8081126963060752,
+        "n": 975,
+        "n_frames": 542,
+        "interpretable": true,
+        "ci95_cluster": [
+          -1.946327019728986,
+          -1.6618904593168045
+        ],
+        "ci95_iid": [
+          -1.935452950297606,
+          -1.6818091440130318
+        ],
+        "design_effect": 1.2715586438701112,
+        "win_rate": 0.15794871794871795,
+        "cohens_d": -0.9006583457470604,
+        "median_diff": -1.5979083494884172,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      }
+    },
+    "percep_lift": {
+      "all": {
+        "mean_diff": -0.07119546286047412,
+        "n": 2976,
+        "n_frames": 766,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.07887011392218218,
+          -0.06376996520915257
+        ],
+        "ci95_iid": [
+          -0.07678913943470358,
+          -0.0654522023699914
+        ],
+        "design_effect": 1.7981705991873915,
+        "win_rate": 0.32056451612903225,
+        "cohens_d": -0.46119316659776755,
+        "median_diff": -0.0698289771874746,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "person": {
+        "mean_diff": -0.03003280003352359,
+        "n": 1355,
+        "n_frames": 599,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.039082910668223246,
+          -0.020964298392517514
+        ],
+        "ci95_iid": [
+          -0.037283105482456134,
+          -0.022471182765244426
+        ],
+        "design_effect": 1.507942498432423,
+        "win_rate": 0.4132841328413284,
+        "cohens_d": -0.2185198943911244,
+        "median_diff": -0.032762785752614376,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "vehicle": {
+        "mean_diff": -0.10560348761711692,
+        "n": 1621,
+        "n_frames": 587,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.11600710955224672,
+          -0.09503435489076231
+        ],
+        "ci95_iid": [
+          -0.11340558444336132,
+          -0.09790677647419471
+        ],
+        "design_effect": 1.81220747884539,
+        "win_rate": 0.243059839605182,
+        "cohens_d": -0.6629541041155501,
+        "median_diff": -0.10244619846344005,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "heavily_occluded": {
+        "mean_diff": -0.03407935136895773,
+        "n": 1488,
+        "n_frames": 570,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.04411749038502295,
+          -0.02409232183085023
+        ],
+        "ci95_iid": [
+          -0.04138850944565682,
+          -0.026506970526390186
+        ],
+        "design_effect": 1.731121695773722,
+        "win_rate": 0.4200268817204301,
+        "cohens_d": -0.2268666510524278,
+        "median_diff": -0.029280831416447994,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "mostly_visible": {
+        "mean_diff": -0.1083115743519905,
+        "n": 1488,
+        "n_frames": 702,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.11674825461830887,
+          -0.10001577017880377
+        ],
+        "ci95_iid": [
+          -0.11609704239614389,
+          -0.10097972920938898
+        ],
+        "design_effect": 1.213784500773421,
+        "win_rate": 0.2211021505376344,
+        "cohens_d": -0.7244105871880888,
+        "median_diff": -0.1067907611529032,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "src_occluded": {
+        "mean_diff": -0.0889085245328725,
+        "n": 1488,
+        "n_frames": 581,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.09932137487217152,
+          -0.07804956754755643
+        ],
+        "ci95_iid": [
+          -0.09723668935588532,
+          -0.0808157166965159
+        ],
+        "design_effect": 1.7169229184033163,
+        "win_rate": 0.29435483870967744,
+        "cohens_d": -0.5411167061646313,
+        "median_diff": -0.08856175343195594,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "src_visible": {
+        "mean_diff": -0.053482401188075755,
+        "n": 1488,
+        "n_frames": 685,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.062081487056228506,
+          -0.045146889392799844
+        ],
+        "ci95_iid": [
+          -0.06061860326532354,
+          -0.04639145744802584
+        ],
+        "design_effect": 1.418059209862633,
+        "win_rate": 0.3467741935483871,
+        "cohens_d": -0.37767393632218643,
+        "median_diff": -0.05458031098047894,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "move_inplace": {
+        "mean_diff": -0.04830034888243374,
+        "n": 790,
+        "n_frames": 223,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.06373505066319896,
+          -0.03230794455430892
+        ],
+        "ci95_iid": [
+          -0.060405431972651545,
+          -0.0366993447605379
+        ],
+        "design_effect": 1.8250735373523388,
+        "win_rate": 0.3987341772151899,
+        "cohens_d": -0.2880734190969963,
+        "median_diff": -0.04385477304458624,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "move_lateral": {
+        "mean_diff": -0.059478099383603523,
+        "n": 589,
+        "n_frames": 140,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.0750791782964748,
+          -0.043243446819349766
+        ],
+        "ci95_iid": [
+          -0.0712702007001834,
+          -0.04711171718673747
+        ],
+        "design_effect": 1.7000842262984694,
+        "win_rate": 0.3616298811544992,
+        "cohens_d": -0.3945631733022618,
+        "median_diff": -0.05121050278345751,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "move_orbit": {
+        "mean_diff": -0.086842718421231,
+        "n": 1597,
+        "n_frames": 403,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.09624954984707416,
+          -0.07742555960184112
+        ],
+        "ci95_iid": [
+          -0.09390907512141454,
+          -0.07928477412529417
+        ],
+        "design_effect": 1.744097425202306,
+        "win_rate": 0.2667501565435191,
+        "cohens_d": -0.5909326376119974,
+        "median_diff": -0.0853622555732727,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "person&move_orbit": {
+        "mean_diff": -0.05858997903986509,
+        "n": 771,
+        "n_frames": 330,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.06947428180310204,
+          -0.04722760574316689
+        ],
+        "ci95_iid": [
+          -0.06837207211565646,
+          -0.049115125032869
+        ],
+        "design_effect": 1.3447574295143419,
+        "win_rate": 0.3138780804150454,
+        "cohens_d": -0.43839021368459546,
+        "median_diff": -0.06418836116790783,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "person&src_visible": {
+        "mean_diff": -0.03822728899299588,
+        "n": 975,
+        "n_frames": 542,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.048192243670724826,
+          -0.02774511625896486
+        ],
+        "ci95_iid": [
+          -0.04716677774718174,
+          -0.029729545213091072
+        ],
+        "design_effect": 1.3810466813593985,
+        "win_rate": 0.38974358974358975,
+        "cohens_d": -0.27922928427705124,
+        "median_diff": -0.03916015227635705,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      }
+    },
+    "psnr_model": {
+      "all": {
+        "mean_diff": -5.323663013699892,
+        "n": 2976,
+        "n_frames": 766,
+        "interpretable": true,
+        "ci95_cluster": [
+          -5.461839147090955,
+          -5.184820890913369
+        ],
+        "ci95_iid": [
+          -5.43222098458284,
+          -5.220039413430315
+        ],
+        "design_effect": 1.7338800858628498,
+        "win_rate": 0.028561827956989246,
+        "cohens_d": -1.8261738886802492,
+        "median_diff": -5.293277560795207,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "person": {
+        "mean_diff": -6.082902362305664,
+        "n": 1355,
+        "n_frames": 599,
+        "interpretable": true,
+        "ci95_cluster": [
+          -6.2610640118151855,
+          -5.907369277839069
+        ],
+        "ci95_iid": [
+          -6.2255109190903175,
+          -5.9386129473999585
+        ],
+        "design_effect": 1.5277541004200783,
+        "win_rate": 0.00959409594095941,
+        "cohens_d": -2.2861573007126017,
+        "median_diff": -6.065593437605974,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "vehicle": {
+        "mean_diff": -4.689011985099755,
+        "n": 1621,
+        "n_frames": 587,
+        "interpretable": true,
+        "ci95_cluster": [
+          -4.866940223744317,
+          -4.511736897187793
+        ],
+        "ci95_iid": [
+          -4.8326110037338195,
+          -4.547261643197062
+        ],
+        "design_effect": 1.553078007954551,
+        "win_rate": 0.04441702652683529,
+        "cohens_d": -1.5802812818488048,
+        "median_diff": -4.550330969285509,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "heavily_occluded": {
+        "mean_diff": -4.5193645735424,
+        "n": 1488,
+        "n_frames": 570,
+        "interpretable": true,
+        "ci95_cluster": [
+          -4.691161488428161,
+          -4.3508423934793665
+        ],
+        "ci95_iid": [
+          -4.650519307348146,
+          -4.385256985532146
+        ],
+        "design_effect": 1.6583356759320083,
+        "win_rate": 0.03696236559139785,
+        "cohens_d": -1.723989253635901,
+        "median_diff": -4.4739761386444,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "mostly_visible": {
+        "mean_diff": -6.127961453857384,
+        "n": 1488,
+        "n_frames": 702,
+        "interpretable": true,
+        "ci95_cluster": [
+          -6.304994383957936,
+          -5.953956937750119
+        ],
+        "ci95_iid": [
+          -6.278484823517336,
+          -5.973771457610845
+        ],
+        "design_effect": 1.3012275407702725,
+        "win_rate": 0.020161290322580645,
+        "cohens_d": -2.0615461035618963,
+        "median_diff": -6.159689066477251,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "src_occluded": {
+        "mean_diff": -4.733775679377609,
+        "n": 1488,
+        "n_frames": 581,
+        "interpretable": true,
+        "ci95_cluster": [
+          -4.910848792718658,
+          -4.559978071188831
+        ],
+        "ci95_iid": [
+          -4.875479739543033,
+          -4.590057671819604
+        ],
+        "design_effect": 1.5834822671178628,
+        "win_rate": 0.03763440860215054,
+        "cohens_d": -1.6987899949081016,
+        "median_diff": -4.677551560839515,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "src_visible": {
+        "mean_diff": -5.913550348022173,
+        "n": 1488,
+        "n_frames": 685,
+        "interpretable": true,
+        "ci95_cluster": [
+          -6.091375441981232,
+          -5.742634545327448
+        ],
+        "ci95_iid": [
+          -6.059450751423006,
+          -5.766032512358096
+        ],
+        "design_effect": 1.433223369191898,
+        "win_rate": 0.019489247311827957,
+        "cohens_d": -2.023433218194143,
+        "median_diff": -5.922690516059023,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "move_inplace": {
+        "mean_diff": -5.383491836131672,
+        "n": 790,
+        "n_frames": 223,
+        "interpretable": true,
+        "ci95_cluster": [
+          -5.697226005477206,
+          -5.072066881060151
+        ],
+        "ci95_iid": [
+          -5.596297356157405,
+          -5.171345890514801
+        ],
+        "design_effect": 2.2062818920264213,
+        "win_rate": 0.03164556962025317,
+        "cohens_d": -1.7544208863378992,
+        "median_diff": -5.312492751468129,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "move_lateral": {
+        "mean_diff": -5.233808835230551,
+        "n": 589,
+        "n_frames": 140,
+        "interpretable": true,
+        "ci95_cluster": [
+          -5.509402201193048,
+          -4.94551457884309
+        ],
+        "ci95_iid": [
+          -5.461524639492502,
+          -5.00365867868348
+        ],
+        "design_effect": 1.5261423823892561,
+        "win_rate": 0.03225806451612903,
+        "cohens_d": -1.838671430944693,
+        "median_diff": -5.324307553366982,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "move_orbit": {
+        "mean_diff": -5.3272067465723625,
+        "n": 1597,
+        "n_frames": 403,
+        "interpretable": true,
+        "ci95_cluster": [
+          -5.502003087038579,
+          -5.15059963772715
+        ],
+        "ci95_iid": [
+          -5.465832789083628,
+          -5.188765248045819
+        ],
+        "design_effect": 1.5975718407129031,
+        "win_rate": 0.02567313713212273,
+        "cohens_d": -1.8607370702845725,
+        "median_diff": -5.2797755229714625,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "person&move_orbit": {
+        "mean_diff": -5.992685797607596,
+        "n": 771,
+        "n_frames": 330,
+        "interpretable": true,
+        "ci95_cluster": [
+          -6.222261080266432,
+          -5.778395238325255
+        ],
+        "ci95_iid": [
+          -6.181210177265331,
+          -5.80945714145017
+        ],
+        "design_effect": 1.4353346396894113,
+        "win_rate": 0.00648508430609598,
+        "cohens_d": -2.2657067034908174,
+        "median_diff": -5.963030399793498,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "person&src_visible": {
+        "mean_diff": -6.461158223480094,
+        "n": 975,
+        "n_frames": 542,
+        "interpretable": true,
+        "ci95_cluster": [
+          -6.65860854489911,
+          -6.272941061928977
+        ],
+        "ci95_iid": [
+          -6.627877950982902,
+          -6.296613034562325
+        ],
+        "design_effect": 1.3611888863714285,
+        "win_rate": 0.008205128205128205,
+        "cohens_d": -2.4622302803269895,
+        "median_diff": -6.46915042583381,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      }
+    },
+    "percep_model": {
+      "all": {
+        "mean_diff": -0.4648303899089522,
+        "n": 2976,
+        "n_frames": 766,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.4748481899233648,
+          -0.454855683527204
+        ],
+        "ci95_iid": [
+          -0.4721994803299606,
+          -0.45762473865671716
+        ],
+        "design_effect": 1.9229453357231236,
+        "win_rate": 0.011760752688172043,
+        "cohens_d": -2.320602089061925,
+        "median_diff": -0.4778508543968201,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "person": {
+        "mean_diff": -0.5617055328789672,
+        "n": 1355,
+        "n_frames": 599,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.5742078346568729,
+          -0.5496425757690522
+        ],
+        "ci95_iid": [
+          -0.571100992638375,
+          -0.5522162765816203
+        ],
+        "design_effect": 1.7379494061691863,
+        "win_rate": 0.0036900369003690036,
+        "cohens_d": -3.2292958023788483,
+        "median_diff": -0.5818966031074523,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "vehicle": {
+        "mean_diff": -0.3838520933485756,
+        "n": 1621,
+        "n_frames": 587,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.39547086186409597,
+          -0.3727665613933016
+        ],
+        "ci95_iid": [
+          -0.39283763218664186,
+          -0.37488181058117487
+        ],
+        "design_effect": 1.5906304533588738,
+        "win_rate": 0.01850709438618137,
+        "cohens_d": -2.0822487990203657,
+        "median_diff": -0.38611171642939257,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "heavily_occluded": {
+        "mean_diff": -0.4164980919063625,
+        "n": 1488,
+        "n_frames": 570,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.4299530257235944,
+          -0.40347953305057055
+        ],
+        "ci95_iid": [
+          -0.4265115275977373,
+          -0.4067724806786511
+        ],
+        "design_effect": 1.752799710261423,
+        "win_rate": 0.015456989247311828,
+        "cohens_d": -2.1013779546162614,
+        "median_diff": -0.42228376865386963,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "mostly_visible": {
+        "mean_diff": -0.5131626879115418,
+        "n": 1488,
+        "n_frames": 702,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.5240456506535855,
+          -0.5021384729609981
+        ],
+        "ci95_iid": [
+          -0.5228776611981073,
+          -0.5030562738738588
+        ],
+        "design_effect": 1.1973601592296819,
+        "win_rate": 0.008064516129032258,
+        "cohens_d": -2.692939006566204,
+        "median_diff": -0.5277706384658813,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "src_occluded": {
+        "mean_diff": -0.40903114815873487,
+        "n": 1488,
+        "n_frames": 581,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.4206732745439056,
+          -0.39739935247882996
+        ],
+        "ci95_iid": [
+          -0.4179611108846642,
+          -0.39968067617330855
+        ],
+        "design_effect": 1.6801972337095368,
+        "win_rate": 0.01747311827956989,
+        "cohens_d": -2.2561563741104456,
+        "median_diff": -0.4219329257806142,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "src_visible": {
+        "mean_diff": -0.5206296316591695,
+        "n": 1488,
+        "n_frames": 685,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.533209471753877,
+          -0.5083731023372331
+        ],
+        "ci95_iid": [
+          -0.5308493699229199,
+          -0.5105944271587456
+        ],
+        "design_effect": 1.4599033338304832,
+        "win_rate": 0.006048387096774193,
+        "cohens_d": -2.565813212014235,
+        "median_diff": -0.5520116090774536,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "move_inplace": {
+        "mean_diff": -0.45433224459111937,
+        "n": 790,
+        "n_frames": 223,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.47786057337741766,
+          -0.4313857165422332
+        ],
+        "ci95_iid": [
+          -0.46932389888770965,
+          -0.4394612971671272
+        ],
+        "design_effect": 2.341718764227763,
+        "win_rate": 0.0189873417721519,
+        "cohens_d": -2.086840848104862,
+        "median_diff": -0.4759683310985565,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "move_lateral": {
+        "mean_diff": -0.4810662157011356,
+        "n": 589,
+        "n_frames": 140,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.5015038152886317,
+          -0.4598798164887121
+        ],
+        "ci95_iid": [
+          -0.49691480128089277,
+          -0.4644230089293203
+        ],
+        "design_effect": 1.5651610483166765,
+        "win_rate": 0.008488964346349746,
+        "cohens_d": -2.345508952747969,
+        "median_diff": -0.4911494652430216,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "move_orbit": {
+        "mean_diff": -0.46403554545653636,
+        "n": 1597,
+        "n_frames": 403,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.47639904310729914,
+          -0.45181948016304135
+        ],
+        "ci95_iid": [
+          -0.4732975704419329,
+          -0.4547635183134082
+        ],
+        "design_effect": 1.792575757119764,
+        "win_rate": 0.00939261114589856,
+        "cohens_d": -2.455699274722045,
+        "median_diff": -0.4752689599990845,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "person&move_orbit": {
+        "mean_diff": -0.5495013114414429,
+        "n": 771,
+        "n_frames": 330,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.5640347298812618,
+          -0.5348348112010909
+        ],
+        "ci95_iid": [
+          -0.5612178194576973,
+          -0.5378879434155712
+        ],
+        "design_effect": 1.578279002488634,
+        "win_rate": 0.0012970168612191958,
+        "cohens_d": -3.3022908812460745,
+        "median_diff": -0.564534991979599,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      },
+      "person&src_visible": {
+        "mean_diff": -0.584698836344939,
+        "n": 975,
+        "n_frames": 542,
+        "interpretable": true,
+        "ci95_cluster": [
+          -0.5980342716508223,
+          -0.571133249723186
+        ],
+        "ci95_iid": [
+          -0.595668918618025,
+          -0.5739384328160021
+        ],
+        "design_effect": 1.5418105722171054,
+        "win_rate": 0.003076923076923077,
+        "cohens_d": -3.397490635399982,
+        "median_diff": -0.6081565419832866,
+        "significant": true,
+        "significant_iid": true,
+        "verdict": "B wins",
+        "skew_note": ""
+      }
+    }
+  }
+}

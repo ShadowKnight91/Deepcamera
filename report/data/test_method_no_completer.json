@@ -1,0 +1,226 @@
+{
+  "runs": [
+    {
+      "path": "/Users/vishnuhonnavalli/Downloads/eval_test_checkpoints_cn_v4.json",
+      "checkpoint": "/scratch/vshonnav/deepcamera/checkpoints_cn_v4/checkpoint_epoch0100.pt",
+      "backend": "controlnet",
+      "epoch": 100,
+      "amodal_completer_tag": ""
+    },
+    {
+      "path": "/Users/vishnuhonnavalli/Downloads/eval_test_checkpoints_comp_v4_parity_grounded.json",
+      "checkpoint": "/scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded/checkpoint_epoch0100.pt",
+      "backend": "compositional",
+      "epoch": 100,
+      "amodal_completer_tag": ""
+    }
+  ],
+  "n_paired_actors": 3847,
+  "ci": "frame-cluster bootstrap",
+  "vs_first": {
+    "/Users/vishnuhonnavalli/Downloads/eval_test_checkpoints_comp_v4_parity_grounded.json": {
+      "observed": {
+        "n_psnr": 3776,
+        "n_frames": 1066,
+        "psnr_diff": 0.1551194655589364,
+        "psnr_ci": [
+          0.10468850864081117,
+          0.2082783451022288
+        ],
+        "psnr_win": 0.5346927966101694,
+        "n_vgg": 3665,
+        "vgg_gain": 0.007185311079120138,
+        "vgg_ci": [
+          0.004436389744315645,
+          0.009968626482254356
+        ]
+      },
+      "occluded": {
+        "n_psnr": 799,
+        "n_frames": 537,
+        "psnr_diff": 0.3596046516404886,
+        "psnr_ci": [
+          0.19621727267674982,
+          0.5141003728344297
+        ],
+        "psnr_win": 0.5732165206508135,
+        "n_vgg": 435,
+        "vgg_gain": 0.02534426101322831,
+        "vgg_ci": [
+          0.011439913534337993,
+          0.03945388419202996
+        ]
+      },
+      "unseen": {
+        "n_psnr": 2082,
+        "n_frames": 981,
+        "psnr_diff": 0.10346756838795683,
+        "psnr_ci": [
+          0.02047864807699516,
+          0.1883430073101891
+        ],
+        "psnr_win": 0.5307396733909702,
+        "n_vgg": 1108,
+        "vgg_gain": 0.009369815667255118,
+        "vgg_ci": [
+          0.002777900803794751,
+          0.016117014410657562
+        ]
+      }
+    }
+  },
+  "by_category": {
+    "/Users/vishnuhonnavalli/Downloads/eval_test_checkpoints_comp_v4_parity_grounded.json": {
+      "all": {
+        "observed": {
+          "n_psnr": 3776,
+          "n_frames": 1066,
+          "psnr_diff": 0.1551194655589364,
+          "psnr_ci": [
+            0.10468850864081117,
+            0.2082783451022288
+          ],
+          "psnr_win": 0.5346927966101694,
+          "n_vgg": 3665,
+          "vgg_gain": 0.007185311079120138,
+          "vgg_ci": [
+            0.004436389744315645,
+            0.009968626482254356
+          ]
+        },
+        "occluded": {
+          "n_psnr": 799,
+          "n_frames": 537,
+          "psnr_diff": 0.3596046516404886,
+          "psnr_ci": [
+            0.19621727267674982,
+            0.5141003728344297
+          ],
+          "psnr_win": 0.5732165206508135,
+          "n_vgg": 435,
+          "vgg_gain": 0.02534426101322831,
+          "vgg_ci": [
+            0.011439913534337993,
+            0.03945388419202996
+          ]
+        },
+        "unseen": {
+          "n_psnr": 2082,
+          "n_frames": 981,
+          "psnr_diff": 0.10346756838795683,
+          "psnr_ci": [
+            0.02047864807699516,
+            0.1883430073101891
+          ],
+          "psnr_win": 0.5307396733909702,
+          "n_vgg": 1108,
+          "vgg_gain": 0.009369815667255118,
+          "vgg_ci": [
+            0.002777900803794751,
+            0.016117014410657562
+          ]
+        }
+      },
+      "person": {
+        "observed": {
+          "n_psnr": 1196,
+          "n_frames": 664,
+          "psnr_diff": 0.229867526483253,
+          "psnr_ci": [
+            0.15402110985155196,
+            0.3054096823330476
+          ],
+          "psnr_win": 0.5702341137123745,
+          "n_vgg": 1151,
+          "vgg_gain": 0.014091413244799261,
+          "vgg_ci": [
+            0.00964008418328045,
+            0.018749050200761497
+          ]
+        },
+        "occluded": {
+          "n_psnr": 133,
+          "n_frames": 113,
+          "psnr_diff": 0.3064555091412474,
+          "psnr_ci": [
+            -0.06710371502693292,
+            0.6888217065054334
+          ],
+          "psnr_win": 0.6015037593984962,
+          "n_vgg": 39,
+          "vgg_gain": 0.04013358629666841,
+          "vgg_ci": [
+            0.006637921574569885,
+            0.0768316690999808
+          ]
+        },
+        "unseen": {
+          "n_psnr": 491,
+          "n_frames": 353,
+          "psnr_diff": 0.193986001315718,
+          "psnr_ci": [
+            0.06280790582430075,
+            0.33035314822456324
+          ],
+          "psnr_win": 0.560081466395112,
+          "n_vgg": 116,
+          "vgg_gain": 0.024797197559784205,
+          "vgg_ci": [
+            0.005779060340781252,
+            0.04383969811194209
+          ]
+        }
+      },
+      "vehicle": {
+        "observed": {
+          "n_psnr": 2580,
+          "n_frames": 915,
+          "psnr_diff": 0.12046881406068738,
+          "psnr_ci": [
+            0.05689227828223161,
+            0.18556615687702605
+          ],
+          "psnr_win": 0.5182170542635659,
+          "n_vgg": 2514,
+          "vgg_gain": 0.004023448074865298,
+          "vgg_ci": [
+            0.0007063114752776907,
+            0.007519865489449029
+          ]
+        },
+        "occluded": {
+          "n_psnr": 666,
+          "n_frames": 466,
+          "psnr_diff": 0.37021851943688355,
+          "psnr_ci": [
+            0.18892274859159025,
+            0.5476265773023059
+          ],
+          "psnr_win": 0.5675675675675675,
+          "n_vgg": 396,
+          "vgg_gain": 0.023887736553495575,
+          "vgg_ci": [
+            0.009357711637721767,
+            0.038740514266106967
+          ]
+        },
+        "unseen": {
+          "n_psnr": 1591,
+          "n_frames": 815,
+          "psnr_diff": 0.07553259002998654,
+          "psnr_ci": [
+            -0.02958726890209184,
+            0.17644354944354768
+          ],
+          "psnr_win": 0.5216844751728472,
+          "n_vgg": 992,
+          "vgg_gain": 0.007565807300790024,
+          "vgg_ci": [
+            0.00044141869411427035,
+            0.014682087713751922
+          ]
+        }
+      }
+    }
+  }
+}

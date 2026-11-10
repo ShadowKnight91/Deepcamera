@@ -1,0 +1,627 @@
+SceneLift: paper plan, 28 Oct 2026 to 31 Mar 2027
+=================================================
+Written 2026-10-28. From now on the main goal is a paper good enough for a top venue.
+The thesis milestones stay: draft to the advisor 21 Mar 2027, submission April 2027.
+The thesis is written from the same work, mostly reusing the paper's text.
+
+
+TARGET VENUES  (dates move: check the official sites monthly)
+-------------------------------------------------------------
+  Primary    ICCV 2027     Paper about 5-8 Mar 2027, registration about 1 Mar.
+                           NOT announced yet; these are trackers' estimates from ICCV 2025.
+  Alternate  IROS 2027     Paper 1 Mar 2027 (Florence, 26 Sep - 1 Oct 2027).
+                           The better fit if the paper reads as simulation for AV testing.
+  Fallback   NeurIPS 2027  About mid-May 2027 (main track or Datasets & Benchmarks).
+                           Not announced yet.
+  Not advised: CVPR 2027   Registration 10 Nov, paper 16 Nov, supplementary 23 Nov 2026.
+                           19 days is enough to write up what exists. But the reviews would
+                           list the gaps below, which we already know, and those weeks are
+                           better spent fixing them. Decide with the advisor this week (G0).
+  ICCV and IROS fall in the same week, and one paper can go to only one; choose at G5.
+
+
+WHERE THE PROJECT STANDS  (what a reviewer will see)
+----------------------------------------------------
+  Strong
+    - A careful, pre-declared evaluation:
+        * provenance metrics (KEPT / D-LIFT / P-LIFT);
+        * a per-actor frame-cluster bootstrap with Holm correction;
+        * seed-aware intervals, and the shared-noise-latent finding (one seed shifts a
+          whole test set).
+    - A clean 2x2 on a held-out town (Town05, 3 seeds):
+        * the method beats ControlNet per actor in both arms (+0.18 / +0.22 dB),
+          including people and heavily occluded actors;
+        * the amodal completer adds +1.86 dB, pooled over hidden person pixels, to either
+          refiner.
+    - ViewCrafter (zero-shot) beaten on every row, with the comparison verified as aligned.
+
+  Gaps a reviewer will flag (roughly in order of how often they sink papers)
+    1. Ground-truth geometry. Every scored result lifts the scene from CARLA's ground truth:
+       depth, segmentation, instances and actor boxes (scene_from_carla_batch).
+       - The estimator path (Depth Anything v2 + Mask2Former, scene_from_image) exists,
+         but it has only drawn figures.
+       - It has never been scored, and no refiner has been trained on its renders.
+    2. Synthetic data only: no real images.
+    3. Small gains: +0.2 dB per actor over ControlNet; +0.09 dB on the whole image.
+    4. Baselines. ViewCrafter's 4 dB gap comes from CARLA training (ControlNet gets it too),
+       and no published method has been trained on the same data.
+    5. Novelty overlap.
+       - Neural Assets (NeurIPS 2024): per-object tokens in an image diffusion model,
+         shown on Waymo.
+       - StreetCrafter / FreeVS / GEN3C, and a June 2026 follow-up (arXiv 2606.01590):
+         diffusion conditioned on reprojected point-cloud renders, from multiple frames
+         or LiDAR.
+       - Our distinct ground: a single image, crowded scenes, amodal completion, and an
+         evaluation that separates what a model keeps from what it invents.
+    6. An old backbone (SD 1.5).
+
+
+THE PAPER WE ARE AIMING AT  (refine at G0 and G5)
+-------------------------------------------------
+  Single-image novel view synthesis of crowded street scenes, built from three parts:
+    - an object-centric refiner with per-actor tokens grounded in the target view;
+    - an amodal completion front-end;
+    - a provenance-aware evaluation.
+  Claims we need evidence for:
+    C1  The method beats ControlNet, and a published baseline trained on the same data, per
+        actor and most on occluded people, using ESTIMATED geometry (no simulator ground
+        truth at test time).
+    C2  The amodal front-end recovers hidden people for any refiner.
+    C3  It transfers to real street images: qualitatively at least, and on a small real set
+        if gate G4 passes.
+    C4  Single-seed evaluation of diffusion view synthesis understates uncertainty, and our
+        protocol fixes it. Strongest if also shown on a public model.
+
+
+WORKSTREAMS  (the letters are used in the weekly list)
+------------------------------------------------------
+  A  Strategy, novelty, paper outline
+  B  Safety and reproducibility: archive Sol, git, tag the thesis results
+  C  Estimated geometry (realism I)                    MUST
+  D  Real images (realism II)                          MUST qualitative / STRETCH quantitative
+  E  Baselines: one published method trained on CARLA + GEN3C zero-shot    MUST
+                ViewCrafter fine-tuned on CARLA                             STRETCH
+  F  Method strength, as a time-boxed sprint           MUST try / STRETCH backbone port
+  G  Final evaluation on a fresh, untouched test town  MUST
+  H  Writing, figures, code release; thesis            MUST
+
+
+AMODAL TRACK  (co-priority from 29 Oct; details and numbers in amodal_strategy.md)
+-------------------------------------------------------------------------------
+  Amodal is why a simulator is needed: only the simulator has ground truth for
+  what occlusion hides.
+
+  Town05 diagnosis:
+    - The completer is the gain: +2.4 dB on hidden person pixels.
+    - But it paints only 23% of the hidden pixels that become visible.
+    - The refiners trade PSNR for perceptual quality there.
+    - Only 42 people were at least 20% hidden, so the declared row had no power.
+
+  Week 0-1   B  Oracle ceilings: the true hidden mask, then the true mask and colours,
+                through eval_amodal --coarse_only on val. [me code, Sol minutes]
+                Code DONE 29 Oct: coarse_amodal --oracle; ORACLE=1 in
+                pipeline2_amodal_lift.sbatch; decision rule declared in
+                amodal_strategy.md B. Run it on Sol. [you]
+                DONE 30 Oct (job 66956254), read by the declared rule:
+                  - extent: NO -- a true mask adds -0.01 dB over the completer;
+                  - colour: NO -- true colours add +0.10 dB (perceptual +0.09);
+                  - billboard: YES -- true mask + colours still 4.8 dB below
+                    visible parts (2.9 dB below the same people's), so E moves up;
+                  - rules: YES -- `allowed` keeps only 60% of the true hidden px.
+                So C is on hold, and the next step is B2.
+  Week 1     B2 What `allowed` costs: an oracle that ignores it, plus a breakdown of
+                the 40% it excludes. Before retraining anything. [me code, Sol 30 min]
+                Code DONE 30 Oct: --oracle mask_rgb_free; ORACLE=free in
+                pipeline2_amodal_lift.sbatch (one pass, paired with ORACLE=1's
+                mask_rgb); reading declared in amodal_strategy.md B2. Run it on
+                Sol. [you]
+                DONE 30 Oct (job 66961776): +0.09 dB, so the rule is NOT the limit;
+                keep `allowed`, retrain nothing; E stays the lever. The 40% it
+                excluded is a 1-2 px outline band in the ground truth (98% within
+                2 px of the visible part), not occlusion.
+             BAND  Before A collects: measure the band's share of the hidden-part
+                score (hidden only where something nearer is in front), and find
+                its cause on Windows (re-render one frozen frame twice, diff the
+                instance maps). [me code + you, Windows]
+                Code DONE 30 Oct: eval_amodal records occluded_strict (band out)
+                next to occluded; ORACLE_OUT in pipeline2_amodal_lift.sbatch. Run
+                ORACLE=1 ORACLE_OUT=oracle_val_suite. [you]
+             F  Hidden-part metric suite for the fresh-town plan:
+                  - PSNR on people at least 20% hidden;
+                  - perceptual, and low-frequency PSNR;
+                  - silhouette IoU;
+                  - hidden-limb keypoints from walker bones. [me]
+                DONE 30 Oct: the >= 20% stratum, strict hidden part, low-frequency
+                PSNR (with VGG, in eval_amodal and compare_amodal). Still to build:
+                silhouette recall (a person segmenter on the generated view, Week
+                2-3) and keypoints (need the skeletons A records).
+                RESULT 30 Oct (job 66995928): the band is 28% of person/occluded px
+                and the completer's gain moves +0.63 dB (+1.15 -> +1.78 strict), so by
+                the declared reading the Town05 refined hidden-part numbers are re-scored
+                under the strict definition: pipeline2_amodal_eval.sbatch SPLIT=test. [you]
+                RESULT 30 Oct (job 67007173, Town05, refined, strict; report/town05_strict.py):
+                  - reproduces 27 Oct exactly under the first definition;
+                  - the band is 49.5% of Town05 person/occluded px; 61 of 133 people
+                    keep a strict hidden part, 41 of them at least 20% hidden;
+                  - completer per hidden person: +0.91 [+0.13, +1.65] dB (ControlNet),
+                    +0.73 [+0.15, +1.30] (method), pooled +2.3 dB. Significant now (it
+                    was +0.35, n.s.). The >= 20% stratum: n.s. (n = 41, power);
+                  - method - ControlNet on strict hidden people: a tie.
+                C2 now quotes these; the first definition only as "as first reported".
+             A  Design an OCCLUSION-RICH capture for the fresh test town: crowds,
+                people behind cars; at least 1,000 people at least 20% hidden;
+                walker bones recorded. [me + you, Windows]
+                DESIGN DONE 30 Oct: fresh_town_capture_plan.md.
+  Week 1-2   C  Geometry-aware extent: expected-body channel (depth + ground plane +
+                height prior); retrain the completer; coarse-only evals. [me + Sol]
+                ON HOLD (30 Oct): the oracle shows no extent gain under today's
+                rules. Revisit only if B2 loosens `allowed`.
+             E  Start the 3D-body feasibility week early (moved up by B). [me]
+             A  Collect. [you]
+  Week 2-4   D  Amodal-aware refiner fine-tunes:
+                  - a completed-pixel channel;
+                  - a low-frequency hidden-part loss;
+                  - tokens from the completed body. [me + Sol]
+             E  3D-body spike (SMPL-X via a human-mesh model): one week of
+                feasibility, go/no-go at G2. [me]
+  Week 5-7   Fold the winners into the method sprint; freeze at G3.
+
+
+DECISION GATES
+--------------
+  G0  Mon  2 Nov   With the advisor: venue, CVPR yes/no, thesis-freeze date.
+  G1  Fri 20 Nov   Is the val drop from estimated geometry known? Retrain on it or not;
+                   which depth model.
+  G2  Fri  4 Dec   Baselines chosen and training; real dataset chosen; ViewCrafter
+                   fine-tune yes/no.
+  G3  Fri 18 Dec   Method sprint ends; the final method is frozen on val.
+  G4  Fri 15 Jan   Real-image results: quantitative, qualitative only, or a limitation.
+  G5  Fri 29 Jan   Fresh-test-town results: ICCV or IROS, and the final framing.
+  G6  Fri 19 Feb   Full draft read by the advisor: submit in early March, or move to
+                   NeurIPS (May).
+
+
+WEEK BY WEEK  ([me] = Claude, [you] = you, [Sol] = a GPU job)
+-------------------------------------------------------------
+Week 0   Wed 28 Oct - Sun 1 Nov    Decide and secure
+  A  Pitch to the advisor (draft note at the end of this file); settle the G0 items. [you]
+  A  Deeper related-work pass: GEN3C, FreeVS, StreetCrafter, the 2026 follow-up, Neural
+     Assets, GenAssets, GenWarp, Flash3D, ZeroNVS, ViewCrafter. For each: input mode,
+     code, cost to train on CARLA. [me]
+  B  Copy results, checkpoints and the completer off Sol scratch. Make sure both datasets
+     have a copy outside scratch. [you]
+  B  Make Deepcamera its own git repo; tag the version behind the thesis numbers.
+     [me, with your OK]
+  C  Add eval_all --geometry estimated, with tests:
+       - build the source scene with Depth Anything v2 + Mask2Former;
+       - still score each actor on CARLA's ground-truth target masks. [me]
+     DONE 28 Oct: plus an estimator cache, compare/merge handling, and
+     GEOMETRY=estimated in pipeline2_provenance.sbatch.
+  C  Download those model weights on a Sol LOGIN node; compute nodes may be offline. [you]
+  D  First real image (added 28 Oct): one Queen St photo; method, ControlNet and
+     ViewCrafter on the same estimated-geometry renders. Qualitative.
+     Code DONE 28 Oct: real_photo, real_photo_figure, and the STAGE=realphoto /
+     realfigure stages in pipeline2_viewcrafter.sbatch. [me] Run it on Sol. [you]
+  G  Check which unused CARLA towns (Town13, Town15, Town06, Town07) have enough
+     pedestrians for a fresh test set. [you, Windows]
+
+Week 1   Mon 2 - Sun 8 Nov         First realism number
+  G0 on Monday.
+  C  One job: the 4 existing models on val with estimated geometry, paired against ground
+     truth on the same images. [Sol]
+     Code DONE 30 Oct: the same job now pairs each backend with its own GT run
+     (compare --results_root_b -> geo_<backend>.json) and runs inspect_geometry.
+     Command in pipeline2_provenance.sbatch (ESTIMATED GEOMETRY). Run it. [you]
+  C  Inspect the estimated renders: metric depth scale, person billboards, and vehicle
+     boxes built without CARLA metadata. [me]
+     Code DONE 30 Oct: inspect_geometry -- depth scale and AbsRel, label IoU, people and
+     vehicles found and misplaced, both coarse renders, a picture grid. Read it when
+     the job above returns. [me]
+     RESULT 30 Oct (job 66967277, val, 1 seed, models trained on GT renders; data in
+     report/inputs/val_estgeo):
+       - Estimated minus GT geometry, the same model: psnr_all -3.45 dB for all four
+         models; per actor -5.1 (ControlNet) to -5.3 (method); people -5.8 to -6.1.
+       - Method minus ControlNet with estimated geometry: per actor +0.055 [+0.025,
+         +0.086] with the completer (+0.22 on GT geometry); people -0.01, a tie;
+         vehicles +0.11. Without the completer +0.03, a tie. So risk R2 is real for
+         people: the method leans on geometry more than ControlNet does.
+       - The completer changes nothing per actor here (ties, both refiners). Its
+         hidden-part effect with estimated geometry is not measured: eval_amodal has
+         no estimated-geometry mode yet.
+       - Where it goes wrong (inspect_geometry, 200 samples): Depth Anything reads the
+         scene 1.44x too far (median; IQR 1.23-1.68). With the per-image scale removed,
+         AbsRel falls from 0.54 to 0.14. People are placed 60% too far (median 6.5 m).
+         Mask2Former finds 57% of people and 55% of vehicles as instances (mask IoU >=
+         0.5). Coarse render on the target: 20.3 dB GT vs 16.2 estimated. Images with
+         the best scale still lose 3.4 dB, so scale is the biggest single error but not
+         the only one: missed or merged actors, flying pixels at depth edges, labels.
+  A  Paper outline: title, contributions, figure list, an empty results table. [me + you]
+     DRAFT DONE 30 Oct: paper_outline.md (with the G0 questions). Review it. [you]
+  E  Choose the trained baseline (GenWarp, Flash3D or SD-inpainting) by code and cost. [me]
+     DONE 30 Oct: Flash3D (related_work.md section 5); confirm at G0.
+     Proposal (28 Oct, related_work.md section 5):
+       - Flash3D trained on CARLA;
+       - a Neural Assets-style variant on our stack;
+       - GEN3C zero-shot;
+       - GenWarp zero-shot (fine-tune only if cheap);
+       - drop the ViewCrafter fine-tune.
+  G  Write the collection plan for the fresh town; start collecting. [you]
+     DRAFT DONE 30 Oct: fresh_town_capture_plan.md (occlusion-rich, with the amodal A
+     design). Next: the town survey [you].
+     Capture code DONE 30 Oct (amodal_capture.py): band_check, --occlusion_rich (two-stage
+     selection with an audit, selection_log.jsonl), skeletons.npz, band QA on every
+     record, `report`. Tested with a fake CARLA (test_amodal_capture.py). Run on
+     Windows: selftest, then band_check (about 1 hour). [you]
+  (If G0 says CVPR: this week and next become a writing sprint, and A/E move back.)
+
+Week 2   Mon 9 - Sun 15 Nov        Estimated geometry for training
+  The thesis recipe freeze (15 Nov) moves or stays, per G0.
+  C  Precompute estimated depth / segmentation / instances for train, val and test. [Sol]
+  C  Fix the worst estimator failures from Week 1: scale from known intrinsics, sky,
+     vehicle-box fitting. [me]
+     Order from the Week 1 result: (1) depth scale (x1.44, the largest single error);
+     (2) actors found as instances (57% / 55%); (3) edges and labels. First measure how
+     much each fix could buy: partial-oracle coarse renders (true scale, true depth,
+     true labels) in inspect_geometry, minutes on Sol, before any retraining.
+     Code DONE 31 Oct (moved up from Week 2):
+       - inspect_geometry renders every val frame as 9 GEO_VARIANTS: est;
+         scale_oracle; scale_global; scale_ruler; scale_height (fixed);
+         scale_height_true (known); labels_gt; depth_gt; gt.
+       - All 9 are scored on one pixel set: whole frame, people, vehicles.
+       - Constants are fitted on 300 training-town frames (--fit_split train).
+       - The deployable fixes go into eval_all as --depth_ruler and
+         --depth_global_scale (DEPTH_RULER / DEPTH_SCALE in
+         pipeline2_provenance.sbatch).
+       - Job: pipeline2_geometry_diag.sbatch (about 1 h). Optional
+         DEPTH_MODELS / SEG_MODELS: the large Depth Anything / Mask2Former
+         as drop-ins. [you]
+     Declared reading, before the result (val, coarse PSNR on the common pixels):
+       - scale_oracle - est >= 1 dB: the scale is worth fixing. Take the
+         deployable variant closest to it (global, ruler or fixed height) into a
+         full GEOMETRY=estimated eval of the 4 models, with no retraining. Then
+         retrain on that geometry (Week 3).
+       - labels_gt - scale_oracle >= 1 dB: instances or labels matter. Try
+         SEG_MODELS (a larger Mask2Former) before anything custom.
+       - gt - labels_gt >= 1 dB: the depth's shape matters (edges, flying
+         pixels). Try DEPTH_MODELS (the large Depth Anything) and an
+         edge-aware point filter.
+       - Retrain on estimated geometry only after the fixes worth more than
+         1 dB are in. Otherwise the refiner learns errors we can remove.
+       - These thresholds are judgement calls, fixed now.
+     RESULT 30 Oct (job 3801, 200 val frames; constants fitted on 300 training-town
+     frames: global 1.327, ruler 2.033 m, camera height 3.96 m), read by the rule:
+       - scale: YES. scale_oracle - est = +1.29 [+1.11, +1.48] dB. Closest
+         deployable: the ruler, +0.57 [+0.38, +0.76] (people +1.84 dB, scale
+         error left 0.12; 53 of 200 frames fell back to the global factor).
+         Global +0.54, fixed height +0.29; even the TRUE height only +0.50.
+       - labels: NO. labels_gt - scale_oracle = +0.19 dB. The large Mask2Former
+         finds more actors (vehicle IoU 0.56 -> 0.63) but adds only +0.05 dB raw
+         and +0.27 under the ruler. Not adopted.
+       - depth shape: YES. gt - labels_gt = +2.59 dB; GT depth with the
+         estimators' labels already closes 94% of the est -> gt gap. The large
+         Depth Anything is more biased (scale 1.53 vs 1.44) and buys only +0.20
+         dB at the true scale. Not adopted. The renders show why the shape
+         matters: the model's depth is smooth across occlusion edges, so a
+         moved camera drags those points into streaks (inspect_variants.png).
+       - Retrain: NOT YET. The edge-aware point filter is the declared fix
+         still untested. Archived: report/inputs/geometry_diag_3801/.
+     Code DONE 1 Nov:
+       - The edge filter: Config.real_depth_edge_tau; depth_edges marks pixels
+         whose inverse depth spans more than tau 1/m within 5 x 5 px. They are
+         not lifted (a hole, not a smear), and actors take their depth off them
+         (actor_depth). Predicted depth only. eval_all --depth_edge_tau;
+         DEPTH_EDGE in pipeline2_provenance.sbatch (root _e<tau>).
+       - inspect_geometry adds the depth-shape variants: remap (a depth-
+         dependent factor fitted on train), lowfreq_oracle (the shape true at
+         the scale of regions: the smooth share of the loss), edge_oracle (the
+         most a point filter could buy) and ruler_edge<tau> per EDGE_TAUS
+         (0.005, 0.01, 0.02). Every hole is filled alike (Telea) and also
+         scored on the pixels the source could have seen, the disocclusions
+         included ("fill" columns, "streak").
+       - The estimator cache now holds the RAW maps; calibration and edges are
+         applied on load. Every setting shares one estimator pass, including
+         the 30 Oct val cache.
+       - INSPECT=0 skips the eval job's own inspect_geometry.
+     Next jobs, both now, in parallel [you]:
+       (a) the declared full eval: the 4 models, GEOMETRY=estimated,
+           DEPTH_RULER=2.033 DEPTH_SCALE=1.327, no retraining;
+       (b) pipeline2_geometry_diag.sbatch (default set) for the shape variants.
+     Declared reading of (b), before the result:
+       - tau* = the ruler_edge tau with the best fill PSNR. If ruler_edge(tau*)
+         - scale_ruler (fill, paired) has its CI above 0: full eval with
+         DEPTH_EDGE=tau* on top of the ruler. If that gain is >= 1 dB it counts
+         as a fix to have in before retraining.
+       - lowfreq_oracle - scale_oracle >= 1 dB: the shape error is smooth (whole
+         regions at the wrong depth), which no point filter fixes. Then: remap
+         if remap - scale_global >= 0.5 dB, else fine-tune the depth model on
+         the training towns (cross-fitted by town, so the retrain does not see
+         depth fitted on its own frames).
+       - depth_gt - lowfreq_oracle >= 1 dB: the loss is at edges and fine
+         detail. If ruler_edge(tau*) recovers less than half of edge_oracle -
+         scale_oracle (fill), try an edge-snapping depth filter.
+     Reading of (a): estimated - GT per model against job 66967277 (raw scale):
+     how much of the coarse gain reaches the refined images; method - ControlNet
+     per actor: does the edge on people come back once people stand at the
+     right depth?
+     RESULT (a), job 40438 (val, 792 frames, seed 0; report/val_estgeo_ruler.py,
+     inputs in report/inputs/val_estgeo_ruler/). The ruler measured 593 frames;
+     199 fell back to the global factor.
+       - Most of the coarse gain reaches the refined images, the same for all 4
+         models. Estimated - GT: psnr_all -3.45 -> -3.00 dB (+0.43 to +0.50);
+         per actor -5.3 -> -4.5 (+0.8); people -6.1 -> -5.1 (+0.83 to +0.95);
+         vehicles +0.69 to +0.76. psnr_disocc unchanged.
+       - YES, the edge on people comes back. Method - ControlNet per actor,
+         both with the completer: +0.077 [+0.040, +0.112] (raw +0.055, GT
+         +0.224). People +0.096 [+0.049, +0.143] (raw -0.014, a tie; GT +0.242).
+         Vehicles +0.061 [+0.009, +0.112] (raw +0.113). Without the completer,
+         people +0.072 [+0.022, +0.123] and the whole image +0.139 [+0.078, +0.203].
+         About 40% of the GT-geometry lead.
+       - The completer, per actor: no gain under estimated geometry (method
+         +0.023, n.s.; ControlNet -0.011). Whole image on the method: -0.10
+         [-0.16, -0.04] (GT -0.06). Its hidden-part metric is not measured here:
+         eval_amodal lifts from GT only.
+       - The rest of the gap (3.0 dB whole image, 4.5 per actor) is mostly the
+         depth's shape: the edge filter (b) is the next lever.
+     (b) DID NOT RUN THE NEW CODE: job 273069 used the 31 Oct files (28
+     contracts, no depth-edge tests, 9 variants) and is a bit-identical rerun of
+     job 3801 (all 200 frames). Copy the 1 Nov files, check the md5s, resubmit.
+     Offline, not run (val, fit on train): shrinking the ruler toward the global
+     factor by its number of people (c = 2) cuts the scale error (mean |log|
+     0.177 -> 0.159, p90 0.41 -> 0.32); worth about +0.06 dB coarse. Not pursued.
+     RESULT (b), job 855731 (9 Nov; the 1 Nov code, 32 contracts; val, 200 frames,
+     the constants of job 3801; report/geometry_diag_v2.py, inputs in
+     report/inputs/geometry_diag_855731/). The 9 original variants match job 3801
+     frame for frame. Read by the declared rule (fill, paired):
+       - Edge filter: tau* = 0.01 (fill 15.77; 0.005 and 0.02 both 15.76).
+         ruler_edge0.01 - scale_ruler = +0.11 [+0.05, +0.16]. The CI is above 0,
+         so the full eval with DEPTH_EDGE=0.01 runs, (c). Coarse it is far from
+         1 dB. People +0.02 [-0.15, +0.19], n.s. Streaks fall from 0.46 to 0.35
+         of the disocclusions; holes rise from 0.40 to 0.44.
+       - Smooth shape: YES. lowfreq_oracle - scale_oracle = +1.20 [+1.04, +1.36]
+         (pooled +1.07). remap - scale_global = +0.06, so no remap. As declared:
+         fine-tune the depth model on the training towns, cross-fitted by town, (d).
+       - Edges and fine detail: YES. depth_gt - lowfreq_oracle = +1.15 [+1.01,
+         +1.30]; people +3.52. But edge_oracle - scale_oracle = -0.01 [-0.10,
+         +0.08]. Leaving points out, even at the true edges, buys nothing, because
+         a filled hole scores like a streak. The filter's +0.11 is not less than
+         half of that, so edge snapping is NOT triggered as written. What is lost
+         is depth at thin things: fences, poles, trees, people
+         (inspect_variants.png). Only a better depth map reaches that; the
+         fine-tune is the declared one.
+       - The fine-tune's ceiling: depth_gt - scale_ruler = +2.97 [+2.72, +3.22]
+         on the whole image, +5.20 on people.
+     Next:
+       (c) [you] The full eval with DEPTH_EDGE=0.01 on top of the ruler: the 4
+           models, root val_estgeo_r2.033_s1.327_e0.01. Reading: the refined
+           gain from the edge filter per model (its geo_*.json against job 40438's,
+           same frames and actors), and the head-to-heads. A gain >= 1 dB makes
+           it a fix to have in before retraining.
+       (d) [me] The depth fine-tune: Depth Anything V2 Metric Outdoor Small on
+           the training towns' GT depth. One model per held-out training town
+           (each of its frames gets depth from the model that never saw it), and
+           one on all four for val, test and the fresh town.
+           [you] Run it on Sol (5 jobs), then the diagnostic with it.
+           Code DONE 10 Nov:
+           - finetune_depth.py: SILog plus a gradient term at edges, 8000
+             steps of 8 images, flips and colour jitter, a fixed schedule.
+             Each fold is scored on frames it never saw against the base model
+             (finetune.json), and a selftest runs first.
+           - pipeline2_depth_finetune.sbatch: an array of 5 tasks.
+           - Config.depth_crossfit_dir, set by --depth_crossfit in eval_all
+             and inspect_geometry, and by DEPTH_CROSSFIT in both sbatches.
+             The estimator cache is keyed by the folds' weights.
+           - inspect_geometry --edge_base, so the edge filter can sit on any
+             calibration.
+           - report/depth_ft_reading.py applies the reading below.
+           Declared reading, before the result (fill, paired, the same 200 val
+           frames; the fill pixels come from GT, so two runs pair exactly):
+           - The fine-tuned depth replaces the ruler for the retrain if it beats
+             scale_ruler with the CI above 0. It is scored under its own
+             calibration: whichever of none, global and ruler leaves the least
+             scale error on its out-of-fold training frames
+             (inspect_geometry --edge_base auto picks it there, never on val).
+             This was amended 10 Nov before any result; the first wording was
+             "none if that fit is within 5% of 1". Its tau is picked the same
+             way as the ruler's. Otherwise the retrain uses the ruler, plus the
+             edge filter if (c) shows a gain.
+           - The retrain starts once (d) is read. Its ceiling (+2.97 dB) is over
+             the 1 dB rule, so if (d) is late, the retrain waits for it.
+           RESULT, fine-tune job 920811 (10 Nov; logs in
+           report/inputs/depth_ft_920811/). All 5 folds trained, 8000 steps in
+           10-13 min each on one A100; the selftest passed on Sol (torch 2.13).
+           Depth on 200 frames each model never saw, base -> fine-tuned
+           (scale = median of predicted / true depth; 1 is right):
+             fold              scored on     AbsRel          delta<1.25      scale
+             holdout_Town01    Town01        0.511 -> 0.099  0.290 -> 0.902  1.414 -> 1.017
+             holdout_Town03    Town03        0.473 -> 0.105  0.346 -> 0.903  1.360 -> 0.929
+             holdout_Town04    Town04        0.517 -> 0.120  0.328 -> 0.871  1.396 -> 1.046
+             holdout_Town10HD  Town10HD      0.338 -> 0.216  0.486 -> 0.581  1.195 -> 0.845
+             all               val Town02    0.568 -> 0.081  0.287 -> 0.932  1.440 -> 1.000
+           AbsRel after each frame's own scale, same order: 0.132 -> 0.069,
+           0.133 -> 0.061, 0.139 -> 0.074, 0.170 -> 0.128, 0.152 -> 0.064.
+           Weights sha256 (first 12): 25b0135ec66d, 03c00952cbee, ae367a348f45,
+           31ca9cf19bb4, 3a3bf6ed63d4. The diagnostic's "cross-fit folds" line
+           must show these.
+           - This is not the declared reading: that is fill PSNR, from the
+             diagnostic.
+           - Town10HD is the weak fold. The base model is 20% too far there
+             and about 40% too far in the other towns, so models that learned
+             the other towns' correction land 15% too near, and the shape
+             gains less (0.170 -> 0.128). Its frames are town-prefixed
+             captures, not the legacy 90-degree ones, so the likely cause is
+             the map: Town10HD is the one high-detail map in training. Town13
+             and Town15, the fresh-town candidates, are high-detail too, so
+             expect the same gap there unless the calibration absorbs it.
+             Val and test (Town02, Town05) are old-style maps like the rest.
+           - The diagnostic with --dependency=afterok:920811 was refused ("Job
+             dependency problem"): Slurm forgets a finished job a few minutes
+             after it ends. The folds were all done, so it runs without one.
+  E  GEN3C zero-shot: set up its env and weights, check memory on 3 val samples. [Sol]
+  G  Collection continues. [you]
+     First the 50-frame pilot (--occlusion_rich --num_samples 50), read by the decision
+     rules declared in fresh_town_capture_plan.md section 6, before the full run.
+  H  Draft the introduction and related work. [me + you]
+
+Week 3   Mon 16 - Sun 22 Nov       Retrain on estimated geometry
+  G1 on Friday.
+  C  Retrain the final pair on estimated-geometry renders: method + completer and
+     ControlNet + completer (about 46 A100-hours). [Sol]
+     Which depth: per Week 2 C (d)'s declared reading, read at G1 (added 10 Nov).
+  E  Trained baseline: data adapter, first training run. [me + Sol]
+  E  GEN3C on the 100-image band subset, seed 0, if the Week 2 check passed. [Sol]
+  G  Collection done. Freeze the manifest; nobody looks at the images. [you]
+
+Week 4   Mon 23 - Sun 29 Nov       (Thanksgiving Thu 26: light week)
+  C  Val evals of the retrained pair, ground-truth vs estimated geometry, 1 seed. [Sol]
+  E  Baseline training continues. [Sol]
+  H  Draft the method section. [me + you]
+
+Week 5   Mon 30 Nov - Sun 6 Dec
+  G2 on Friday.
+  D  Choose the real dataset (nuScenes, Waymo Open or KITTI-360) on crowdedness, poses and
+     licence; request access. [you + me]
+  F  Sprint starts: find on val where object tokens matter most. Candidates:
+       - crowd-density strata;
+       - occlusion;
+       - identity consistency across an orbit (DINOv2 similarity, with controls);
+       - actor edits. [me]
+  E  Baseline val eval. [Sol]
+
+Week 6   Mon 7 - Sun 13 Dec
+  F  Sprint idea 1 trains (for example stronger per-actor appearance features); idea 2
+     prepared. [Sol + me]
+  D  Real-data loader: source/target pairs, relative pose, intrinsics, a mask of static
+     regions. [me]
+  E  If G2 said yes: record CARLA 25-frame ground-truth paths to fine-tune ViewCrafter.
+     [you, Windows]
+
+Week 7   Mon 14 - Sun 20 Dec
+  G3 on Friday: freeze the method on val (keep only what wins on full-val evals).
+  F  Sprint idea 2; decide.
+  Submit every long Sol job before the break.
+  H  Update the outline with the sprint outcome.
+
+Week 8   Mon 21 - Sun 27 Dec       (Christmas: light, writing only)
+  H  Related-work polish; the evaluation-protocol section (provenance, seed-aware).
+
+Week 9   Mon 28 Dec - Sun 3 Jan    (New Year: light)
+  D  Run the frozen models on about 200 real pairs with estimated geometry, plus
+     ViewCrafter and GEN3C zero-shot. [Sol]
+
+Week 10  Mon 4 - Sun 10 Jan
+  D  Real-image results: static-region PSNR / LPIPS and a qualitative grid. [me]
+  G  Write the declared final-evaluation plan (models, baselines, seeds, rows) into the
+     sbatch comments BEFORE any final run. [me]
+  E  Baselines finished on val.
+
+Week 11  Mon 11 - Sun 17 Jan
+  G4 on Friday.
+  G  Final runs on the fresh town [Sol]:
+       - every model x 3 seeds x {estimated, ground-truth} geometry;
+       - the hidden-part eval;
+       - the baselines.
+  D  STRETCH: fine-tune on real temporal pairs.
+
+Week 12  Mon 18 - Sun 24 Jan       (MLK Mon 18)
+  G  Final runs continue; merge seeds; compares. [Sol]
+  H  Figures: method / ControlNet / ViewCrafter side by side, orbit videos, edits, the real
+     image grid. [me + you]
+
+Week 13  Mon 25 - Sun 31 Jan
+  G5 on Friday: venue and framing.
+  G  Analyse the final results; add them to results.pdf (report/). [me]
+  H  Draft the experiments section. [me + you]
+
+Week 14  Mon 1 - Sun 7 Feb
+  H  Full first draft, every section. [me + you]
+  H  Map paper sections to thesis chapters. [you]
+
+Week 15  Mon 8 - Sun 14 Feb
+  H  Supplementary: extra tables, the seed analysis, implementation details, video.
+  Close the gaps the draft exposes. Extra runs go on val or on already-declared rows only.
+
+Week 16  Mon 15 - Sun 21 Feb
+  G6 on Friday: the advisor (and a committee reader) go through the draft.
+  H  Revise.
+
+Week 17  Mon 22 - Sun 28 Feb
+  H  Polish. Prepare the anonymised code and data release. Check the official deadline
+     and format.
+  Register the paper (ICCV registration estimated about 1 Mar; IROS paper due 1 Mar).
+
+Week 18  Mon 1 - Sun 7 Mar
+  Submit: IROS 1 Mar, or ICCV estimated 5-8 Mar.
+
+Week 19  Mon 8 - Sun 14 Mar
+  Supplementary and video, final. arXiv preprint if the venue allows it.
+  Thesis chapters from the paper.
+
+Week 20  Mon 15 - Sun 21 Mar
+  Thesis draft to the advisor, Sunday 21 Mar.
+
+Weeks 21-22  Mon 22 - Wed 31 Mar
+  Thesis revisions. Plan the NeurIPS 2027 or workshop option for anything left over
+  (for example the seed finding shown on public models).
+
+
+COMPUTE AND DATA BUDGET  (rough)
+--------------------------------
+  A100-hours, about 350 in all:
+    estimated-geometry eval 6, precompute 3, retrain the final pair 46,
+    method sprint about 110, baselines about 60, GEN3C about 20,
+    final runs about 40, real-image runs about 10, plus slack.
+  CARLA on the Windows machine:
+    fresh test town, 2-3 days;
+    optional ViewCrafter ground-truth paths, 3-4 days.
+
+
+RISKS AND FALLBACKS
+-------------------
+  R1  Gains stay near +0.2 dB.
+      Lead with C2 and C4 plus the capabilities (actor edits, identity consistency); aim
+      for IROS or NeurIPS Datasets & Benchmarks.
+  R2  Estimated geometry erases the advantage.
+      That is a finding in itself: retrain on estimated geometry and report both.
+  R3  Real images go badly.
+      Show them qualitatively, state the limitation, and frame the paper as simulation from
+      dashcam frames (IROS).
+  R4  Sol queues or outages over the holidays.
+      Submit long jobs by 18 Dec.
+  R5  ICCV dates differ from the estimate.
+      Check the site monthly; be deadline-ready from 19 Feb.
+  R6  March crunch (paper, then thesis).
+      Thesis chapters reuse paper text; agree on the thesis structure in Week 1.
+
+
+RULES CARRIED OVER  (they are what makes the numbers trustworthy)
+-----------------------------------------------------------------
+  - Develop and tune on val (Town02) only.
+  - Score the fresh test town once, after its plan is declared in the sbatch comments.
+  - Every final number: 3 seeds and seed-aware intervals.
+  - Record each result in the sbatch comments, the memory file and results.pdf (report/).
+
+
+DRAFT NOTE FOR THE ADVISOR MEETING  (Week 0)
+--------------------------------------------
+  I'd like to turn SceneLift into a paper for ICCV 2027 (early March), with IROS 2027
+  (1 Mar) as the alternative.
+
+  The results so far:
+    - a held-out 2x2 showing the compositional refiner beats ControlNet per actor;
+    - an amodal front-end that recovers hidden people;
+    - a ViewCrafter comparison;
+    - a finding that single-seed evaluation of diffusion view synthesis understates
+      uncertainty.
+
+  Before it can compete, it needs three things:
+    - results with estimated rather than simulator geometry;
+    - real-image results;
+    - one published baseline trained on our data.
+  Plus a fresh test town, since Town05 is used.
+
+  Questions:
+    (1) Is ICCV the right target, or IROS / NeurIPS?
+    (2) Should I skip CVPR 2027 (16 Nov)? I suggest skipping it.
+    (3) Can the thesis freeze move from 15 Nov to late January, so the thesis reports the
+        paper's final numbers?
+    (4) Would it help to involve a committee member in the paper?

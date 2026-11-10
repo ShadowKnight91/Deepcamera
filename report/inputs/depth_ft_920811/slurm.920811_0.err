@@ -1,0 +1,87 @@
+=====================================================================
+Loaded: mamba 2.9.0
+
+Usage example:
+$ mamba create -n myenv -c conda-forge python=3 <package_name>
+$ source activate myenv
+
+Only run "pip install" after activating an environment.
+Running pip without activating an environment is known to cause issues.
+
+To list available environments:
+$ mamba info --envs
+
+More info: docs.rc.asu.edu/python
+
+
+=====================================================================
+     
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00, 200.98it/s]
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [val]: 3 samples | by town {'Town02': 3}
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+Loading weights:   0%|          | 0/143 [00:00<?, ?it/s]Loading weights: 100%|██████████| 143/143 [00:00<00:00, 8379.94it/s]
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00, 264.84it/s]
+Loading weights:   0%|          | 0/143 [00:00<?, ?it/s]Loading weights: 100%|██████████| 143/143 [00:00<00:00, 10941.80it/s]
+Loading weights:   0%|          | 0/143 [00:00<?, ?it/s]Loading weights: 100%|██████████| 143/143 [00:00<00:00, 26619.27it/s]
+Loading weights:   0%|          | 0/143 [00:00<?, ?it/s]Loading weights: 100%|██████████| 143/143 [00:00<00:00, 26583.88it/s]
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+Loading weights:   0%|          | 0/143 [00:00<?, ?it/s]Loading weights: 100%|██████████| 143/143 [00:00<00:00, 11188.57it/s]
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00, 235.08it/s]
+Loading weights:   0%|          | 0/143 [00:00<?, ?it/s]Loading weights: 100%|██████████| 143/143 [00:00<00:00, 26567.39it/s]
+Loading weights:   0%|          | 0/143 [00:00<?, ?it/s]Loading weights: 100%|██████████| 143/143 [00:00<00:00, 26689.16it/s]
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [val]: 3 samples | by town {'Town02': 3}
+Loading weights:   0%|          | 0/143 [00:00<?, ?it/s]Loading weights: 100%|██████████| 143/143 [00:00<00:00, 13368.67it/s]
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00, 261.69it/s]
+Loading weights:   0%|          | 0/143 [00:00<?, ?it/s]Loading weights: 100%|██████████| 143/143 [00:00<00:00, 7149.33it/s]
+Loading weights:   0%|          | 0/143 [00:00<?, ?it/s]Loading weights: 100%|██████████| 143/143 [00:00<00:00, 7362.40it/s]
+Loading weights:   0%|          | 0/143 [00:00<?, ?it/s]Loading weights: 100%|██████████| 143/143 [00:00<00:00, 26790.49it/s]
+[INFO] Loaded metric depth model /tmp/finetune_depth_test_ki6_gii_/depth_ft/holdout_Town01
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Dataset [train]: 12973 samples | by town {'Town01': 3252, 'Town03': 3246, 'Town04': 3253, 'Town10HD': 3222}
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Dataset [train]: 12973 samples | by town {'Town01': 3252, 'Town03': 3246, 'Town04': 3253, 'Town10HD': 3222}
+[INFO] Dataset [train]: 12973 samples | by town {'Town01': 3252, 'Town03': 3246, 'Town04': 3253, 'Town10HD': 3222}
+[INFO] Dataset [train]: 12973 samples | by town {'Town01': 3252, 'Town03': 3246, 'Town04': 3253, 'Town10HD': 3222}
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/processor_config.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/preprocessor_config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/fd2c22027eaf20374204f14099b8341e1925ad39/preprocessor_config.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/processor_config.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/preprocessor_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/fd2c22027eaf20374204f14099b8341e1925ad39/preprocessor_config.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/fd2c22027eaf20374204f14099b8341e1925ad39/config.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/fd2c22027eaf20374204f14099b8341e1925ad39/config.json "HTTP/1.1 200 OK"
+Loading weights:   0%|          | 0/287 [00:00<?, ?it/s]Loading weights:  30%|██▉       | 85/287 [00:00<00:00, 800.32it/s]Loading weights:  58%|█████▊    | 166/287 [00:00<00:00, 698.84it/s]Loading weights:  89%|████████▉ | 255/287 [00:00<00:00, 771.96it/s]Loading weights: 100%|██████████| 287/287 [00:00<00:00, 783.18it/s]
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00,  5.34it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00,  5.32it/s]
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/fd2c22027eaf20374204f14099b8341e1925ad39/config.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/fd2c22027eaf20374204f14099b8341e1925ad39/config.json "HTTP/1.1 200 OK"
+Loading weights:   0%|          | 0/287 [00:00<?, ?it/s]Loading weights: 100%|██████████| 287/287 [00:00<00:00, 8736.04it/s]
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/processor_config.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/preprocessor_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/fd2c22027eaf20374204f14099b8341e1925ad39/preprocessor_config.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/processor_config.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/preprocessor_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/fd2c22027eaf20374204f14099b8341e1925ad39/preprocessor_config.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/processor_config.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/video_preprocessor_config.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/preprocessor_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/fd2c22027eaf20374204f14099b8341e1925ad39/preprocessor_config.json "HTTP/1.1 200 OK"
+[transformers] You seem to be using the pipelines sequentially on GPU. In order to maximize efficiency please use a dataset
+Loading weights:   0%|          | 0/287 [00:00<?, ?it/s]Loading weights: 100%|██████████| 287/287 [00:00<00:00, 4215.01it/s]

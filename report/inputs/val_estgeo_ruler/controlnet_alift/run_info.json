@@ -1,0 +1,29 @@
+{
+  "slurm_job_id": "40438",
+  "evaluated_at": "2026-10-31T00:29:42",
+  "source_checkpoint": "/scratch/vshonnav/deepcamera/checkpoints_cn_v4_alift/checkpoint_epoch0100.pt",
+  "snapshot_path": "/tmp/eval_ckpt.40438.controlnet_alift.pt",
+  "epoch": 100,
+  "backend": "controlnet",
+  "best_metric": "vggp_sharp",
+  "best_psnr": -1.9337971210479736,
+  "trained_cond_dropout": 0.1,
+  "unet_lora_rank": 128,
+  "hole_pixel_weight": 0.3,
+  "best_sampled": null,
+  "has_ema_shadow": false,
+  "recipe": {
+    "has_sampled_eval": false,
+    "lr_schedule": null,
+    "ema_decay": null,
+    "flip_aug_p": null,
+    "w_pixel": null,
+    "w_percep": null,
+    "w_compose": null,
+    "ema_decay_slc": null,
+    "sample_guidance": null
+  },
+  "selection": "latest",
+  "actor_guidance": null,
+  "eval_seed": 0
+}

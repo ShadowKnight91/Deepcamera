@@ -34,6 +34,11 @@ WHAT IT GUARDS, and why each one is here:
                    it logged "Training complete." and exited 0 without
                    running a step. These cases pin the epoch range.
 
+  resolve_resume   Job 66194390 died passing the literal placeholder
+                   checkpoint_epochNNNN.pt from the sbatch notes. --resume
+                   now takes the run directory (its newest checkpoint, never
+                   best.pt), and a missing file names the ones that exist.
+
 Usage:  python test_compositional.py [path/to/pipeline2_compositional.py]
         exit 0 = all pass, 1 = something regressed
 """
@@ -422,6 +427,51 @@ def test_train_range():
           run(1, 50, 3) == ("ran-epoch-1", (1, 1)))
 
 
+# ---------------------------------------------------------------------------
+#  4. --resume path resolution
+# ---------------------------------------------------------------------------
+def test_resolve_resume():
+    print("--resume: a run directory, a file, or a clear refusal")
+    import tempfile
+    from pathlib import Path
+
+    class Log:
+        def info(self, *a, **k):
+            pass
+
+    (resolve_resume,) = top_level("resolve_resume")
+    resolve_resume.__globals__.update(Path=Path, log=Log())
+
+    def refusal(path):
+        try:
+            resolve_resume(path)
+            return None
+        except SystemExit as e:
+            return str(e)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        run = Path(tmp) / "checkpoints_comp_v4_amodal_cap"
+        run.mkdir()
+        for n in ("checkpoint_epoch0040.pt", "checkpoint_epoch0050.pt",
+                  "checkpoint_epoch0045.pt", "best.pt"):
+            (run / n).write_bytes(b"")
+        check("a run directory resolves to its newest checkpoint_epoch*.pt",
+              resolve_resume(str(run)) == str(run / "checkpoint_epoch0050.pt"))
+        check("an existing checkpoint file is used as given",
+              resolve_resume(str(run / "checkpoint_epoch0040.pt"))
+              == str(run / "checkpoint_epoch0040.pt"))
+        msg = refusal(str(run / "checkpoint_epochNNNN.pt"))     # job 66194390
+        check("the NNNN placeholder is refused, naming the checkpoints that exist",
+              msg is not None and "checkpoint_epoch0050.pt" in msg)
+        only_best = Path(tmp) / "only_best"
+        only_best.mkdir()
+        (only_best / "best.pt").write_bytes(b"")
+        check("a directory holding only best.pt is refused (no optimizer state)",
+              refusal(str(only_best)) is not None)
+        check("a path under a missing directory is refused",
+              refusal(str(Path(tmp) / "nope" / "checkpoint_epoch0001.pt")) is not None)
+
+
 if __name__ == "__main__":
     print("target: %s" % TARGET)
     print()
@@ -430,6 +480,8 @@ if __name__ == "__main__":
     test_compose()
     print()
     test_train_range()
+    print()
+    test_resolve_resume()
     print()
     if FAILS:
         print("%d FAILURE(S): %s" % (len(FAILS), FAILS))

@@ -1,0 +1,95 @@
+== finetune_depth.py selftest (CPU, tiny model) ==
+  PASS  folds: one per training town with frames, then all  [['holdout_Town01', 'holdout_Town03', 'holdout_Town04', 'all']]
+  PASS  holdout_Town01 trains on the other towns and scores on Town01 alone  [(['Town03', 'Town04'], 6, 3)]
+  PASS  all trains on every training town and scores on val
+  PASS  a fold that is not a training town is refused
+  PASS  a sample missing a view's file is left out, not a crash mid-training
+  PASS  a view: sky and the far plane out of the loss, the ground and the box in
+  PASS  a flip mirrors the image, its depth and its mask together
+  PASS  colour jitter changes the image only
+  PASS  SILog(lambda 0.5) of a 2x-too-far prediction is sqrt(0.5) log 2; gradient term 0
+  PASS  the gradient term punishes a prediction smooth across a true edge
+  PASS  lr: warm-up to 1, then decay to 0
+[finetune] fold holdout_Town01: 6 samples / 12 images from ['Town03', 'Town04']; scoring on 3 held-out Town01 samples | /tmp/finetune_depth_test_a5fdb6yl/base on cpu, 60 steps of 4
+[finetune] holdout_Town01 step 20/60 loss 1.4593 lr 2.30e-03 15.46 it/s
+[finetune] holdout_Town01 step 40/60 loss 0.6467 lr 1.26e-03 19.84 it/s
+[finetune] holdout_Town01 step 60/60 loss 0.4510 lr 8.14e-05 22.03 it/s
+[finetune] holdout_Town01: loss 1.6352 -> 0.4134 in 0.0 min | on Town01 (held out) (3 frames): AbsRel 8.194 -> 0.351, delta<1.25 0.019 -> 0.529, scale 9.190 -> 1.207, AbsRel after the scale 0.490 -> 0.235
+[finetune] wrote /tmp/finetune_depth_test_a5fdb6yl/depth_ft/holdout_Town01 (weights sha256 eed2a1afc114)
+  PASS  training lowers the loss by a fifth or more  [1.635 -> 0.413]
+  PASS  the fold folder: weights, config, processor and finetune.json; nothing left over
+  PASS  finetune.json: held-out town, training towns, images, weights hash
+  PASS  scored on the held-out town against the base model  [AbsRel 8.194 -> 0.351]
+  PASS  the saved fold loads in the HF pipeline as a metric model, as SceneParser loads it
+  PASS  ...and gives depth on the image grid, in metres
+[finetune] fold holdout_Town01: 6 samples / 12 images from ['Town03', 'Town04']; scoring on 3 held-out Town01 samples | /tmp/finetune_depth_test_a5fdb6yl/base on cpu, 60 steps of 4
+[finetune] holdout_Town01 step 20/60 loss 1.4593 lr 2.30e-03 29.32 it/s
+[finetune] holdout_Town01 step 40/60 loss 0.6467 lr 1.26e-03 29.53 it/s
+[finetune] holdout_Town01 step 60/60 loss 0.4510 lr 8.14e-05 29.76 it/s
+[finetune] the earlier holdout_Town01 is in /tmp/finetune_depth_test_a5fdb6yl/depth_ft/_replaced/holdout_Town01_20261110T042032
+[finetune] holdout_Town01: loss 1.6352 -> 0.4134 in 0.0 min | on Town01 (held out) (3 frames): AbsRel 8.194 -> 0.351, delta<1.25 0.019 -> 0.529, scale 9.190 -> 1.207, AbsRel after the scale 0.490 -> 0.235
+[finetune] wrote /tmp/finetune_depth_test_a5fdb6yl/depth_ft/holdout_Town01 (weights sha256 eed2a1afc114)
+  PASS  a rerun replaces the fold and keeps the earlier one under _replaced/
+[finetune] fold all: 9 samples / 18 images from ['Town01', 'Town03', 'Town04']; scoring on 3 val samples | /tmp/finetune_depth_test_a5fdb6yl/base on cpu, 60 steps of 4
+[finetune] all step 20/60 loss 1.4434 lr 2.30e-03 29.80 it/s
+[finetune] all step 40/60 loss 0.6911 lr 1.26e-03 29.84 it/s
+[finetune] all step 60/60 loss 0.4945 lr 8.14e-05 29.89 it/s
+[finetune] all: loss 1.6353 -> 0.4503 in 0.0 min | on val split (3 frames): AbsRel 8.153 -> 0.290, delta<1.25 0.019 -> 0.677, scale 9.190 -> 0.981, AbsRel after the scale 0.494 -> 0.293
+[finetune] wrote /tmp/finetune_depth_test_a5fdb6yl/depth_ft/all (weights sha256 a40627a3158a)
+  PASS  all/: every training town, scored on val
+  PASS  pipeline: a Town01 frame gets holdout_Town01, a val frame all
+  PASS  pipeline: a training town without its fold is refused (no in-sample depth)
+  PASS  pipeline: the cross-fit signature names each finished fold by its weights  [{'base': '/tmp/finetune_depth_test_a5fdb6yl/base', 'folds': {'all': 'a40627a3158a', 'holdout_Town01': 'eed2a1afc114'}}]
+  PASS  pipeline: SceneParser.estimate_depth loads the fold and predicts what it was scored on  [max diff 0.00e+00]
+ALL PASS
+== the folds ==
+0 holdout_Town01
+1 holdout_Town03
+2 holdout_Town04
+3 holdout_Town10HD
+4 all
+== fold 1 -> /scratch/vshonnav/deepcamera/depth_ft ==
+[finetune] fold holdout_Town03: 9727 samples / 19454 images from ['Town01', 'Town04', 'Town10HD']; scoring on 3246 held-out Town03 samples | depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf on cuda, 8000 steps of 8
+[finetune] holdout_Town03 step 200/8000 loss 0.2773 lr 5.00e-06 4.21 it/s
+[finetune] holdout_Town03 step 400/8000 loss 0.2130 lr 4.89e-06 4.35 it/s
+[finetune] holdout_Town03 step 600/8000 loss 0.1911 lr 4.77e-06 4.53 it/s
+[finetune] holdout_Town03 step 800/8000 loss 0.1778 lr 4.65e-06 4.78 it/s
+[finetune] holdout_Town03 step 1000/8000 loss 0.1735 lr 4.54e-06 5.00 it/s
+[finetune] holdout_Town03 step 1200/8000 loss 0.1712 lr 4.42e-06 5.19 it/s
+[finetune] holdout_Town03 step 1400/8000 loss 0.1635 lr 4.30e-06 5.39 it/s
+[finetune] holdout_Town03 step 1600/8000 loss 0.1619 lr 4.19e-06 5.56 it/s
+[finetune] holdout_Town03 step 1800/8000 loss 0.1640 lr 4.07e-06 5.81 it/s
+[finetune] holdout_Town03 step 2000/8000 loss 0.1590 lr 3.95e-06 6.12 it/s
+[finetune] holdout_Town03 step 2200/8000 loss 0.1638 lr 3.83e-06 6.42 it/s
+[finetune] holdout_Town03 step 2400/8000 loss 0.1496 lr 3.71e-06 6.69 it/s
+[finetune] holdout_Town03 step 2600/8000 loss 0.1489 lr 3.59e-06 6.96 it/s
+[finetune] holdout_Town03 step 2800/8000 loss 0.1471 lr 3.47e-06 7.20 it/s
+[finetune] holdout_Town03 step 3000/8000 loss 0.1473 lr 3.35e-06 7.43 it/s
+[finetune] holdout_Town03 step 3200/8000 loss 0.1456 lr 3.23e-06 7.65 it/s
+[finetune] holdout_Town03 step 3400/8000 loss 0.1493 lr 3.11e-06 7.85 it/s
+[finetune] holdout_Town03 step 3600/8000 loss 0.1485 lr 2.99e-06 8.04 it/s
+[finetune] holdout_Town03 step 3800/8000 loss 0.1458 lr 2.86e-06 8.21 it/s
+[finetune] holdout_Town03 step 4000/8000 loss 0.1461 lr 2.74e-06 8.37 it/s
+[finetune] holdout_Town03 step 4200/8000 loss 0.1457 lr 2.62e-06 8.53 it/s
+[finetune] holdout_Town03 step 4400/8000 loss 0.1419 lr 2.49e-06 8.68 it/s
+[finetune] holdout_Town03 step 4600/8000 loss 0.1376 lr 2.37e-06 8.82 it/s
+[finetune] holdout_Town03 step 4800/8000 loss 0.1372 lr 2.24e-06 8.95 it/s
+[finetune] holdout_Town03 step 5000/8000 loss 0.1351 lr 2.12e-06 9.07 it/s
+[finetune] holdout_Town03 step 5200/8000 loss 0.1368 lr 1.99e-06 9.19 it/s
+[finetune] holdout_Town03 step 5400/8000 loss 0.1342 lr 1.86e-06 9.30 it/s
+[finetune] holdout_Town03 step 5600/8000 loss 0.1357 lr 1.73e-06 9.41 it/s
+[finetune] holdout_Town03 step 5800/8000 loss 0.1337 lr 1.60e-06 9.51 it/s
+[finetune] holdout_Town03 step 6000/8000 loss 0.1341 lr 1.47e-06 9.61 it/s
+[finetune] holdout_Town03 step 6200/8000 loss 0.1337 lr 1.34e-06 9.70 it/s
+[finetune] holdout_Town03 step 6400/8000 loss 0.1321 lr 1.20e-06 9.78 it/s
+[finetune] holdout_Town03 step 6600/8000 loss 0.1318 lr 1.07e-06 9.87 it/s
+[finetune] holdout_Town03 step 6800/8000 loss 0.1356 lr 9.28e-07 9.94 it/s
+[finetune] holdout_Town03 step 7000/8000 loss 0.1329 lr 7.88e-07 10.02 it/s
+[finetune] holdout_Town03 step 7200/8000 loss 0.1334 lr 6.45e-07 10.09 it/s
+[finetune] holdout_Town03 step 7400/8000 loss 0.1350 lr 4.98e-07 10.15 it/s
+[finetune] holdout_Town03 step 7600/8000 loss 0.1305 lr 3.46e-07 10.23 it/s
+[finetune] holdout_Town03 step 7800/8000 loss 0.1261 lr 1.86e-07 10.29 it/s
+[finetune] holdout_Town03 step 8000/8000 loss 0.1324 lr 1.57e-09 10.35 it/s
+[finetune] holdout_Town03: loss 0.3406 -> 0.1302 in 12.9 min | on Town03 (held out) (200 frames): AbsRel 0.473 -> 0.105, delta<1.25 0.346 -> 0.903, scale 1.360 -> 0.929, AbsRel after the scale 0.133 -> 0.061
+[finetune] wrote /scratch/vshonnav/deepcamera/depth_ft/holdout_Town03 (weights sha256 03c00952cbee)
+Done: Tue Nov 10 04:34:11 MST 2026

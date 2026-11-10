@@ -1,0 +1,4957 @@
+{
+  "external_dir": "/scratch/vshonnav/deepcamera/viewcrafter_band/vc_alift_seed0",
+  "band_manifest": "/scratch/vshonnav/deepcamera/viewcrafter_band/inputs_alift/manifest.json",
+  "amodal_completer_tag": "f452519c34",
+  "slurm_job_id": "66875308",
+  "written_at": "2026-10-28T21:16:30",
+  "summary": {
+    "n": 100,
+    "band": [
+      112,
+      400
+    ],
+    "max_shift": 8,
+    "psnr_known": {
+      "coarse_input_vs_target": 20.707281393063532,
+      "output_vs_target": 18.468807656656608,
+      "after_shift": 18.764450686089685,
+      "after_colour": 19.617543747306716,
+      "after_shift_and_colour": 19.896011293676267,
+      "output_vs_its_input": 18.667219948239087
+    },
+    "psnr_all": {
+      "output": 17.200466143313996,
+      "after_colour": 18.14248850422723
+    },
+    "shift": {
+      "frac_zero": 0.01,
+      "frac_within_1px": 0.41,
+      "frac_at_search_edge": 0.08,
+      "mean_abs_dx": 1.81,
+      "mean_abs_dy": 1.77
+    },
+    "frame": {
+      "frac_target_frame_best": 0.59,
+      "best_offset_counts": {
+        "-3": 1,
+        "-2": 5,
+        "-1": 35,
+        "0": 59
+      }
+    },
+    "colour": {
+      "mean_gain_rgb": [
+        0.7874569999999999,
+        0.7368769999999998,
+        0.770634
+      ],
+      "mean_offset_rgb": [
+        25.024599999999996,
+        32.3136,
+        25.569499999999998
+      ]
+    }
+  },
+  "rows": [
+    {
+      "sample": "Town05_000005",
+      "move_type": "orbit",
+      "delta_pitch": 2.66,
+      "delta_yaw": 33.81,
+      "delta_mag": 33.91,
+      "shift_m": 6.85,
+      "known_frac": 0.6073,
+      "psnr_known": 17.779888369980362,
+      "coarse_psnr_known": 20.334447806561773,
+      "psnr_known_vs_input": 17.70008972707393,
+      "shift_dx": 3,
+      "shift_dy": 1,
+      "shift_ncc": 0.6643842941937571,
+      "ncc_unshifted": 0.6547507305710567,
+      "psnr_known_shifted": 17.919118209855142,
+      "colour_gain": [
+        0.7316,
+        0.7241,
+        0.7698
+      ],
+      "colour_offset": [
+        37.83,
+        38.69,
+        32.04
+      ],
+      "psnr_known_colour": 18.202663056808067,
+      "shift_colour_gain": [
+        0.7452,
+        0.7346,
+        0.7732
+      ],
+      "shift_colour_offset": [
+        35.72,
+        37.08,
+        31.34
+      ],
+      "psnr_known_shift_colour": 18.321903234412666,
+      "psnr_all": 17.42474631678784,
+      "psnr_all_colour": 17.880577309286426,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.48032,
+        "-3": 0.56905,
+        "-2": 0.63301,
+        "-1": 0.67033,
+        "0": 0.6605
+      }
+    },
+    {
+      "sample": "Town05_000015",
+      "move_type": "orbit",
+      "delta_pitch": 4.26,
+      "delta_yaw": 18.98,
+      "delta_mag": 19.45,
+      "shift_m": 2.38,
+      "known_frac": 0.5701,
+      "psnr_known": 18.443609048049336,
+      "coarse_psnr_known": 17.60497892667978,
+      "psnr_known_vs_input": 17.909364775720572,
+      "shift_dx": 1,
+      "shift_dy": 1,
+      "shift_ncc": 0.7726882429174763,
+      "ncc_unshifted": 0.75255349521123,
+      "psnr_known_shifted": 18.651879562534607,
+      "colour_gain": [
+        0.9586,
+        0.9164,
+        0.9296
+      ],
+      "colour_offset": [
+        22.46,
+        30.17,
+        25.62
+      ],
+      "psnr_known_colour": 20.084922600645996,
+      "shift_colour_gain": [
+        0.9716,
+        0.931,
+        0.9459
+      ],
+      "shift_colour_offset": [
+        20.39,
+        28.0,
+        23.26
+      ],
+      "psnr_known_shift_colour": 20.344898852132633,
+      "psnr_all": 16.60160157202624,
+      "psnr_all_colour": 18.626536992046727,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.53514,
+        "-3": 0.57912,
+        "-2": 0.62678,
+        "-1": 0.7041,
+        "0": 0.75993
+      }
+    },
+    {
+      "sample": "Town05_000031",
+      "move_type": "orbit",
+      "delta_pitch": 5.19,
+      "delta_yaw": -25.89,
+      "delta_mag": 26.4,
+      "shift_m": 2.74,
+      "known_frac": 0.7017,
+      "psnr_known": 19.068751604036724,
+      "coarse_psnr_known": 18.893979407472365,
+      "psnr_known_vs_input": 20.022479843893187,
+      "shift_dx": 0,
+      "shift_dy": 2,
+      "shift_ncc": 0.7841120775715797,
+      "ncc_unshifted": 0.7668502571960598,
+      "psnr_known_shifted": 19.18603687166025,
+      "colour_gain": [
+        1.0032,
+        0.8027,
+        0.8419
+      ],
+      "colour_offset": [
+        -6.68,
+        21.39,
+        17.6
+      ],
+      "psnr_known_colour": 19.29711522181885,
+      "shift_colour_gain": [
+        1.0095,
+        0.8081,
+        0.8534
+      ],
+      "shift_colour_offset": [
+        -7.27,
+        21.12,
+        16.72
+      ],
+      "psnr_known_shift_colour": 19.419838292295466,
+      "psnr_all": 15.793637197700349,
+      "psnr_all_colour": 15.824421538545463,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.6741,
+        "-3": 0.70648,
+        "-2": 0.73219,
+        "-1": 0.74308,
+        "0": 0.77009
+      }
+    },
+    {
+      "sample": "Town05_000096",
+      "move_type": "orbit",
+      "delta_pitch": 17.78,
+      "delta_yaw": 16.42,
+      "delta_mag": 24.2,
+      "shift_m": 2.1,
+      "known_frac": 0.7708,
+      "psnr_known": 18.770503825412792,
+      "coarse_psnr_known": 23.316474635301546,
+      "psnr_known_vs_input": 19.100540373785556,
+      "shift_dx": 1,
+      "shift_dy": 1,
+      "shift_ncc": 0.8802713416063884,
+      "ncc_unshifted": 0.8769162600933996,
+      "psnr_known_shifted": 18.906190530824116,
+      "colour_gain": [
+        1.0519,
+        1.0541,
+        1.0408
+      ],
+      "colour_offset": [
+        -0.69,
+        2.09,
+        2.55
+      ],
+      "psnr_known_colour": 19.083556621872283,
+      "shift_colour_gain": [
+        1.057,
+        1.0592,
+        1.0477
+      ],
+      "shift_colour_offset": [
+        -1.76,
+        1.06,
+        1.34
+      ],
+      "psnr_known_shift_colour": 19.206991949166756,
+      "psnr_all": 18.06329105301765,
+      "psnr_all_colour": 18.297915912219562,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.82304,
+        "-3": 0.84288,
+        "-2": 0.87335,
+        "-1": 0.88999,
+        "0": 0.87903
+      }
+    },
+    {
+      "sample": "Town05_000101",
+      "move_type": "lateral",
+      "delta_pitch": 13.16,
+      "delta_yaw": -3.99,
+      "delta_mag": 13.75,
+      "shift_m": 3.66,
+      "known_frac": 0.8103,
+      "psnr_known": 15.325994519749953,
+      "coarse_psnr_known": 20.106884153043016,
+      "psnr_known_vs_input": 15.496219921538582,
+      "shift_dx": -1,
+      "shift_dy": 4,
+      "shift_ncc": 0.7300025894604995,
+      "ncc_unshifted": 0.7222630995442354,
+      "psnr_known_shifted": 15.538496050021147,
+      "colour_gain": [
+        0.8399,
+        0.7748,
+        0.8591
+      ],
+      "colour_offset": [
+        30.05,
+        41.32,
+        26.97
+      ],
+      "psnr_known_colour": 15.885532662604732,
+      "shift_colour_gain": [
+        0.8546,
+        0.7881,
+        0.8787
+      ],
+      "shift_colour_offset": [
+        27.25,
+        39.12,
+        24.08
+      ],
+      "psnr_known_shift_colour": 16.04263806455666,
+      "psnr_all": 14.396132723012943,
+      "psnr_all_colour": 14.74327264110772,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.68764,
+        "-3": 0.69917,
+        "-2": 0.71659,
+        "-1": 0.72869,
+        "0": 0.72627
+      }
+    },
+    {
+      "sample": "Town05_000114",
+      "move_type": "orbit",
+      "delta_pitch": 18.17,
+      "delta_yaw": 26.38,
+      "delta_mag": 32.03,
+      "shift_m": 4.24,
+      "known_frac": 0.767,
+      "psnr_known": 16.925643290880767,
+      "coarse_psnr_known": 15.703543095625001,
+      "psnr_known_vs_input": 16.713423641032612,
+      "shift_dx": 0,
+      "shift_dy": 3,
+      "shift_ncc": 0.8033824144015208,
+      "ncc_unshifted": 0.7758124219063683,
+      "psnr_known_shifted": 17.5547133506116,
+      "colour_gain": [
+        0.8026,
+        0.8222,
+        0.8018
+      ],
+      "colour_offset": [
+        38.12,
+        38.03,
+        39.26
+      ],
+      "psnr_known_colour": 18.073204580482443,
+      "shift_colour_gain": [
+        0.8353,
+        0.8548,
+        0.8266
+      ],
+      "shift_colour_offset": [
+        32.85,
+        33.67,
+        35.9
+      ],
+      "psnr_known_shift_colour": 18.699433291625805,
+      "psnr_all": 16.2578706569805,
+      "psnr_all_colour": 17.23793388234246,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.60925,
+        "-3": 0.66446,
+        "-2": 0.7269,
+        "-1": 0.79296,
+        "0": 0.77903
+      }
+    },
+    {
+      "sample": "Town05_000120",
+      "move_type": "inplace",
+      "delta_pitch": 12.03,
+      "delta_yaw": 15.98,
+      "delta_mag": 20.0,
+      "shift_m": 2.14,
+      "known_frac": 0.7092,
+      "psnr_known": 18.764797918102126,
+      "coarse_psnr_known": 21.949035634579666,
+      "psnr_known_vs_input": 21.340700172810845,
+      "shift_dx": 1,
+      "shift_dy": 1,
+      "shift_ncc": 0.8636907619698911,
+      "ncc_unshifted": 0.8565559040039964,
+      "psnr_known_shifted": 18.85038424711594,
+      "colour_gain": [
+        1.125,
+        1.0527,
+        1.0556
+      ],
+      "colour_offset": [
+        -34.69,
+        -21.54,
+        -21.54
+      ],
+      "psnr_known_colour": 20.380244813177622,
+      "shift_colour_gain": [
+        1.1454,
+        1.0741,
+        1.0774
+      ],
+      "shift_colour_offset": [
+        -37.27,
+        -24.04,
+        -23.93
+      ],
+      "psnr_known_shift_colour": 20.507449477104657,
+      "psnr_all": 16.47609653912128,
+      "psnr_all_colour": 17.543368694410294,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.64617,
+        "-3": 0.68836,
+        "-2": 0.74811,
+        "-1": 0.82136,
+        "0": 0.85611
+      }
+    },
+    {
+      "sample": "Town05_000135",
+      "move_type": "orbit",
+      "delta_pitch": 15.81,
+      "delta_yaw": 22.73,
+      "delta_mag": 27.68,
+      "shift_m": 2.67,
+      "known_frac": 0.7183,
+      "psnr_known": 16.73580921873857,
+      "coarse_psnr_known": 17.987596264063054,
+      "psnr_known_vs_input": 16.143459210819742,
+      "shift_dx": 3,
+      "shift_dy": 3,
+      "shift_ncc": 0.6185012915511492,
+      "ncc_unshifted": 0.592745804922041,
+      "psnr_known_shifted": 17.001620178936726,
+      "colour_gain": [
+        0.4851,
+        0.4447,
+        0.5084
+      ],
+      "colour_offset": [
+        50.77,
+        54.93,
+        46.97
+      ],
+      "psnr_known_colour": 18.292880747842993,
+      "shift_colour_gain": [
+        0.5137,
+        0.4678,
+        0.5294
+      ],
+      "shift_colour_offset": [
+        47.96,
+        52.89,
+        45.21
+      ],
+      "psnr_known_shift_colour": 18.508953457668863,
+      "psnr_all": 16.42386821540533,
+      "psnr_all_colour": 17.832174502135505,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.48019,
+        "-3": 0.53851,
+        "-2": 0.59154,
+        "-1": 0.62256,
+        "0": 0.59888
+      }
+    },
+    {
+      "sample": "Town05_000144",
+      "move_type": "orbit",
+      "delta_pitch": 15.87,
+      "delta_yaw": -20.25,
+      "delta_mag": 25.73,
+      "shift_m": 2.91,
+      "known_frac": 0.845,
+      "psnr_known": 19.18475662742259,
+      "coarse_psnr_known": 22.982603682088598,
+      "psnr_known_vs_input": 19.208615259669564,
+      "shift_dx": -2,
+      "shift_dy": 2,
+      "shift_ncc": 0.7585689569218395,
+      "ncc_unshifted": 0.7418845495668842,
+      "psnr_known_shifted": 19.450308380064865,
+      "colour_gain": [
+        0.7429,
+        0.7477,
+        0.8644
+      ],
+      "colour_offset": [
+        16.5,
+        16.98,
+        3.24
+      ],
+      "psnr_known_colour": 20.320036593824433,
+      "shift_colour_gain": [
+        0.7727,
+        0.7738,
+        0.8808
+      ],
+      "shift_colour_offset": [
+        13.14,
+        14.18,
+        1.5
+      ],
+      "psnr_known_shift_colour": 20.576680821920803,
+      "psnr_all": 17.916378246848094,
+      "psnr_all_colour": 19.10454165418594,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.58957,
+        "-3": 0.63566,
+        "-2": 0.68929,
+        "-1": 0.75099,
+        "0": 0.74804
+      }
+    },
+    {
+      "sample": "Town05_000180",
+      "move_type": "lateral",
+      "delta_pitch": 18.46,
+      "delta_yaw": -2.93,
+      "delta_mag": 18.69,
+      "shift_m": 2.73,
+      "known_frac": 0.7643,
+      "psnr_known": 18.469333815058636,
+      "coarse_psnr_known": 20.102826640929838,
+      "psnr_known_vs_input": 19.709549883210833,
+      "shift_dx": 0,
+      "shift_dy": 2,
+      "shift_ncc": 0.8428998551230098,
+      "ncc_unshifted": 0.8116422603035772,
+      "psnr_known_shifted": 18.77561410497801,
+      "colour_gain": [
+        0.6594,
+        0.6748,
+        0.6769
+      ],
+      "colour_offset": [
+        27.91,
+        24.41,
+        24.43
+      ],
+      "psnr_known_colour": 19.676626818759626,
+      "shift_colour_gain": [
+        0.6835,
+        0.7047,
+        0.6982
+      ],
+      "shift_colour_offset": [
+        25.35,
+        21.52,
+        22.3
+      ],
+      "psnr_known_shift_colour": 19.925052525013115,
+      "psnr_all": 18.58998538973433,
+      "psnr_all_colour": 19.486328621202283,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.45656,
+        "-3": 0.52015,
+        "-2": 0.60807,
+        "-1": 0.76943,
+        "0": 0.81726
+      }
+    },
+    {
+      "sample": "Town05_000193",
+      "move_type": "orbit",
+      "delta_pitch": 8.54,
+      "delta_yaw": 30.93,
+      "delta_mag": 32.09,
+      "shift_m": 4.6,
+      "known_frac": 0.6355,
+      "psnr_known": 16.747621340434318,
+      "coarse_psnr_known": 22.992077555774753,
+      "psnr_known_vs_input": 15.243070019753413,
+      "shift_dx": 8,
+      "shift_dy": 3,
+      "shift_ncc": 0.5464939862847844,
+      "ncc_unshifted": 0.4985778876446989,
+      "psnr_known_shifted": 17.223371633713786,
+      "colour_gain": [
+        0.5665,
+        0.6171,
+        0.5877
+      ],
+      "colour_offset": [
+        47.37,
+        37.18,
+        36.11
+      ],
+      "psnr_known_colour": 17.950339206111632,
+      "shift_colour_gain": [
+        0.6253,
+        0.6671,
+        0.6364
+      ],
+      "shift_colour_offset": [
+        40.14,
+        31.6,
+        30.71
+      ],
+      "psnr_known_shift_colour": 18.264555244568246,
+      "psnr_all": 15.68178073150786,
+      "psnr_all_colour": 16.244142098408076,
+      "frame_best_offset": -3,
+      "frame_ncc": {
+        "-4": 0.54244,
+        "-3": 0.5491,
+        "-2": 0.54102,
+        "-1": 0.52233,
+        "0": 0.49348
+      }
+    },
+    {
+      "sample": "Town05_000199",
+      "move_type": "orbit",
+      "delta_pitch": 13.42,
+      "delta_yaw": 36.51,
+      "delta_mag": 38.9,
+      "shift_m": 5.42,
+      "known_frac": 0.6321,
+      "psnr_known": 18.836217910366372,
+      "coarse_psnr_known": 23.67960720543225,
+      "psnr_known_vs_input": 18.590508473139636,
+      "shift_dx": 4,
+      "shift_dy": 0,
+      "shift_ncc": 0.8133394061621773,
+      "ncc_unshifted": 0.7847349972177922,
+      "psnr_known_shifted": 19.566469020704073,
+      "colour_gain": [
+        0.8063,
+        0.7964,
+        0.9093
+      ],
+      "colour_offset": [
+        9.12,
+        8.77,
+        -6.15
+      ],
+      "psnr_known_colour": 20.250654078637346,
+      "shift_colour_gain": [
+        0.8604,
+        0.8492,
+        0.9448
+      ],
+      "shift_colour_offset": [
+        3.45,
+        3.28,
+        -9.83
+      ],
+      "psnr_known_shift_colour": 21.061678419617806,
+      "psnr_all": 15.905442045401841,
+      "psnr_all_colour": 17.454673188044364,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.58809,
+        "-3": 0.65017,
+        "-2": 0.71957,
+        "-1": 0.81062,
+        "0": 0.78991
+      }
+    },
+    {
+      "sample": "Town05_000200",
+      "move_type": "orbit",
+      "delta_pitch": 15.88,
+      "delta_yaw": -33.75,
+      "delta_mag": 37.3,
+      "shift_m": 11.98,
+      "known_frac": 0.4941,
+      "psnr_known": 15.720453610442611,
+      "coarse_psnr_known": 20.094082808995797,
+      "psnr_known_vs_input": 15.887321109160464,
+      "shift_dx": -1,
+      "shift_dy": 2,
+      "shift_ncc": 0.5828791969159863,
+      "ncc_unshifted": 0.5767047317168651,
+      "psnr_known_shifted": 15.622693696113974,
+      "colour_gain": [
+        0.3699,
+        0.4601,
+        0.5859
+      ],
+      "colour_offset": [
+        28.58,
+        24.9,
+        2.09
+      ],
+      "psnr_known_colour": 19.91534777481509,
+      "shift_colour_gain": [
+        0.3666,
+        0.4556,
+        0.5817
+      ],
+      "shift_colour_offset": [
+        28.65,
+        24.88,
+        2.09
+      ],
+      "psnr_known_shift_colour": 19.884553444183698,
+      "psnr_all": 15.543915247520717,
+      "psnr_all_colour": 18.786321997908107,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.4363,
+        "-3": 0.47084,
+        "-2": 0.51584,
+        "-1": 0.5761,
+        "0": 0.56195
+      }
+    },
+    {
+      "sample": "Town05_000205",
+      "move_type": "orbit",
+      "delta_pitch": 15.77,
+      "delta_yaw": -40.29,
+      "delta_mag": 43.27,
+      "shift_m": 8.33,
+      "known_frac": 0.634,
+      "psnr_known": 17.6940723753062,
+      "coarse_psnr_known": 22.56019881079392,
+      "psnr_known_vs_input": 17.70339376569681,
+      "shift_dx": 1,
+      "shift_dy": 1,
+      "shift_ncc": 0.7292238347017989,
+      "ncc_unshifted": 0.7291663168118951,
+      "psnr_known_shifted": 17.668816909980357,
+      "colour_gain": [
+        0.6972,
+        0.6865,
+        0.6927
+      ],
+      "colour_offset": [
+        24.08,
+        22.43,
+        20.38
+      ],
+      "psnr_known_colour": 19.412083353563744,
+      "shift_colour_gain": [
+        0.6925,
+        0.6794,
+        0.686
+      ],
+      "shift_colour_offset": [
+        24.82,
+        23.4,
+        21.26
+      ],
+      "psnr_known_shift_colour": 19.37719082190445,
+      "psnr_all": 17.0731790284798,
+      "psnr_all_colour": 19.258231289740593,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.57547,
+        "-3": 0.58959,
+        "-2": 0.62607,
+        "-1": 0.65426,
+        "0": 0.73784
+      }
+    },
+    {
+      "sample": "Town05_000213",
+      "move_type": "orbit",
+      "delta_pitch": 7.82,
+      "delta_yaw": -33.32,
+      "delta_mag": 34.23,
+      "shift_m": 9.02,
+      "known_frac": 0.5874,
+      "psnr_known": 17.150341927639992,
+      "coarse_psnr_known": 20.977894129523467,
+      "psnr_known_vs_input": 17.072358214061435,
+      "shift_dx": 2,
+      "shift_dy": 4,
+      "shift_ncc": 0.6964319408205327,
+      "ncc_unshifted": 0.6233057322018292,
+      "psnr_known_shifted": 17.843980215735353,
+      "colour_gain": [
+        0.596,
+        0.6137,
+        0.5701
+      ],
+      "colour_offset": [
+        35.12,
+        30.89,
+        33.51
+      ],
+      "psnr_known_colour": 18.800842152530702,
+      "shift_colour_gain": [
+        0.6401,
+        0.6819,
+        0.6468
+      ],
+      "shift_colour_offset": [
+        29.64,
+        23.56,
+        25.52
+      ],
+      "psnr_known_shift_colour": 19.420586843724408,
+      "psnr_all": 15.373118336258928,
+      "psnr_all_colour": 17.422807103418734,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.40651,
+        "-3": 0.47957,
+        "-2": 0.57008,
+        "-1": 0.62842,
+        "0": 0.62613
+      }
+    },
+    {
+      "sample": "Town05_000214",
+      "move_type": "inplace",
+      "delta_pitch": 18.9,
+      "delta_yaw": 12.59,
+      "delta_mag": 22.71,
+      "shift_m": 2.39,
+      "known_frac": 0.8011,
+      "psnr_known": 18.04594946749057,
+      "coarse_psnr_known": 18.87427067700296,
+      "psnr_known_vs_input": 18.896116128395793,
+      "shift_dx": 1,
+      "shift_dy": 0,
+      "shift_ncc": 0.8311788865526536,
+      "ncc_unshifted": 0.8283302689003712,
+      "psnr_known_shifted": 18.055749300784893,
+      "colour_gain": [
+        0.8798,
+        0.8129,
+        0.8052
+      ],
+      "colour_offset": [
+        8.48,
+        16.01,
+        15.92
+      ],
+      "psnr_known_colour": 18.362717287965385,
+      "shift_colour_gain": [
+        0.8783,
+        0.813,
+        0.8062
+      ],
+      "shift_colour_offset": [
+        8.79,
+        16.11,
+        15.91
+      ],
+      "psnr_known_shift_colour": 18.36864864099916,
+      "psnr_all": 18.02796582300884,
+      "psnr_all_colour": 18.334314106981058,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.64638,
+        "-3": 0.68245,
+        "-2": 0.72815,
+        "-1": 0.78889,
+        "0": 0.83259
+      }
+    },
+    {
+      "sample": "Town05_000243",
+      "move_type": "inplace",
+      "delta_pitch": 7.63,
+      "delta_yaw": 16.35,
+      "delta_mag": 18.05,
+      "shift_m": 3.16,
+      "known_frac": 0.7104,
+      "psnr_known": 14.56670828904816,
+      "coarse_psnr_known": 16.934619477043423,
+      "psnr_known_vs_input": 16.750428831195418,
+      "shift_dx": 3,
+      "shift_dy": 8,
+      "shift_ncc": 0.6298189053043152,
+      "ncc_unshifted": 0.5287863407812615,
+      "psnr_known_shifted": 14.811729112493543,
+      "colour_gain": [
+        0.5576,
+        0.2232,
+        0.3022
+      ],
+      "colour_offset": [
+        67.45,
+        108.73,
+        98.41
+      ],
+      "psnr_known_colour": 16.99435215305467,
+      "shift_colour_gain": [
+        0.6461,
+        0.2498,
+        0.3255
+      ],
+      "shift_colour_offset": [
+        55.69,
+        105.58,
+        95.59
+      ],
+      "psnr_known_shift_colour": 17.239011656589785,
+      "psnr_all": 13.959576720096772,
+      "psnr_all_colour": 15.968937223828831,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.354,
+        "-3": 0.37881,
+        "-2": 0.46101,
+        "-1": 0.48989,
+        "0": 0.53545
+      }
+    },
+    {
+      "sample": "Town05_000260",
+      "move_type": "orbit",
+      "delta_pitch": 4.72,
+      "delta_yaw": 28.13,
+      "delta_mag": 28.53,
+      "shift_m": 5.34,
+      "known_frac": 0.7141,
+      "psnr_known": 17.878164166811302,
+      "coarse_psnr_known": 15.651960611395118,
+      "psnr_known_vs_input": 15.992465046440397,
+      "shift_dx": 0,
+      "shift_dy": 1,
+      "shift_ncc": 0.4464651849292334,
+      "ncc_unshifted": 0.4424176811786496,
+      "psnr_known_shifted": 17.868970829298096,
+      "colour_gain": [
+        0.8397,
+        0.7766,
+        0.851
+      ],
+      "colour_offset": [
+        16.05,
+        25.86,
+        13.97
+      ],
+      "psnr_known_colour": 18.07926251427592,
+      "shift_colour_gain": [
+        0.8374,
+        0.7722,
+        0.8506
+      ],
+      "shift_colour_offset": [
+        16.35,
+        26.41,
+        14.04
+      ],
+      "psnr_known_shift_colour": 18.073746969251825,
+      "psnr_all": 16.139977605150854,
+      "psnr_all_colour": 16.64782651140999,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.30709,
+        "-3": 0.35057,
+        "-2": 0.37566,
+        "-1": 0.42098,
+        "0": 0.44386
+      }
+    },
+    {
+      "sample": "Town05_000262",
+      "move_type": "inplace",
+      "delta_pitch": 5.94,
+      "delta_yaw": 0.25,
+      "delta_mag": 5.94,
+      "shift_m": 2.66,
+      "known_frac": 0.98,
+      "psnr_known": 19.4997143518816,
+      "coarse_psnr_known": 26.055397991621586,
+      "psnr_known_vs_input": 20.260531310783378,
+      "shift_dx": 1,
+      "shift_dy": 1,
+      "shift_ncc": 0.8055659195384619,
+      "ncc_unshifted": 0.7941446396807894,
+      "psnr_known_shifted": 19.711849291036128,
+      "colour_gain": [
+        0.9096,
+        0.8707,
+        0.9243
+      ],
+      "colour_offset": [
+        -10.1,
+        -1.4,
+        -3.25
+      ],
+      "psnr_known_colour": 20.698889128973814,
+      "shift_colour_gain": [
+        0.9213,
+        0.8855,
+        0.9365
+      ],
+      "shift_colour_offset": [
+        -10.72,
+        -2.35,
+        -3.99
+      ],
+      "psnr_known_shift_colour": 20.907469143947473,
+      "psnr_all": 19.38295131351069,
+      "psnr_all_colour": 20.546242786036473,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.78031,
+        "-3": 0.7772,
+        "-2": 0.78045,
+        "-1": 0.79044,
+        "0": 0.7981
+      }
+    },
+    {
+      "sample": "Town05_000280",
+      "move_type": "lateral",
+      "delta_pitch": 8.02,
+      "delta_yaw": 1.08,
+      "delta_mag": 8.09,
+      "shift_m": 1.51,
+      "known_frac": 0.847,
+      "psnr_known": 21.695637072017604,
+      "coarse_psnr_known": 24.504419749452076,
+      "psnr_known_vs_input": 22.928412975551883,
+      "shift_dx": 1,
+      "shift_dy": 1,
+      "shift_ncc": 0.9304733256005324,
+      "ncc_unshifted": 0.9164919951488298,
+      "psnr_known_shifted": 22.168014655167966,
+      "colour_gain": [
+        1.1739,
+        1.1381,
+        1.1921
+      ],
+      "colour_offset": [
+        -20.47,
+        -11.71,
+        -19.57
+      ],
+      "psnr_known_colour": 22.29223231488249,
+      "shift_colour_gain": [
+        1.1887,
+        1.1576,
+        1.2104
+      ],
+      "shift_colour_offset": [
+        -22.82,
+        -14.4,
+        -21.91
+      ],
+      "psnr_known_shift_colour": 22.91348377045313,
+      "psnr_all": 21.66888453830269,
+      "psnr_all_colour": 22.200401087793256,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.80857,
+        "-3": 0.84288,
+        "-2": 0.88244,
+        "-1": 0.92291,
+        "0": 0.92134
+      }
+    },
+    {
+      "sample": "Town05_000294",
+      "move_type": "inplace",
+      "delta_pitch": 2.33,
+      "delta_yaw": 23.41,
+      "delta_mag": 23.53,
+      "shift_m": 1.37,
+      "known_frac": 0.4972,
+      "psnr_known": 22.247335136103633,
+      "coarse_psnr_known": 24.063887769569405,
+      "psnr_known_vs_input": 23.060565224516797,
+      "shift_dx": 1,
+      "shift_dy": 0,
+      "shift_ncc": 0.8487166272036122,
+      "ncc_unshifted": 0.8469558548343236,
+      "psnr_known_shifted": 22.23218948300068,
+      "colour_gain": [
+        1.1195,
+        1.0169,
+        1.0813
+      ],
+      "colour_offset": [
+        -16.46,
+        0.35,
+        -12.14
+      ],
+      "psnr_known_colour": 22.401732794653427,
+      "shift_colour_gain": [
+        1.1167,
+        1.0156,
+        1.0802
+      ],
+      "shift_colour_offset": [
+        -16.17,
+        0.47,
+        -12.04
+      ],
+      "psnr_known_shift_colour": 22.385743951777137,
+      "psnr_all": 20.7892416950501,
+      "psnr_all_colour": 20.658980724961495,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.56974,
+        "-3": 0.63637,
+        "-2": 0.6953,
+        "-1": 0.76154,
+        "0": 0.84958
+      }
+    },
+    {
+      "sample": "Town05_000336",
+      "move_type": "orbit",
+      "delta_pitch": 15.56,
+      "delta_yaw": 11.5,
+      "delta_mag": 19.35,
+      "shift_m": 2.05,
+      "known_frac": 0.9001,
+      "psnr_known": 17.992925774513093,
+      "coarse_psnr_known": 21.33707601433581,
+      "psnr_known_vs_input": 21.8348418682691,
+      "shift_dx": 1,
+      "shift_dy": 1,
+      "shift_ncc": 0.7944982443399011,
+      "ncc_unshifted": 0.7752311020949959,
+      "psnr_known_shifted": 18.170135196330378,
+      "colour_gain": [
+        0.4415,
+        0.4367,
+        0.4632
+      ],
+      "colour_offset": [
+        93.4,
+        92.6,
+        88.66
+      ],
+      "psnr_known_colour": 20.246694286860297,
+      "shift_colour_gain": [
+        0.465,
+        0.4548,
+        0.4779
+      ],
+      "shift_colour_offset": [
+        89.84,
+        89.95,
+        86.45
+      ],
+      "psnr_known_shift_colour": 20.388377272302527,
+      "psnr_all": 17.4294821979539,
+      "psnr_all_colour": 19.026493373074988,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.53681,
+        "-3": 0.58375,
+        "-2": 0.64819,
+        "-1": 0.70471,
+        "0": 0.77892
+      }
+    },
+    {
+      "sample": "Town05_000343",
+      "move_type": "orbit",
+      "delta_pitch": 14.11,
+      "delta_yaw": 23.31,
+      "delta_mag": 27.25,
+      "shift_m": 5.11,
+      "known_frac": 0.7685,
+      "psnr_known": 21.384784644755207,
+      "coarse_psnr_known": 21.44224459918042,
+      "psnr_known_vs_input": 22.38265576405751,
+      "shift_dx": 1,
+      "shift_dy": 2,
+      "shift_ncc": 0.8778147500021208,
+      "ncc_unshifted": 0.860077041641819,
+      "psnr_known_shifted": 21.57236828022836,
+      "colour_gain": [
+        0.8189,
+        0.8056,
+        0.8516
+      ],
+      "colour_offset": [
+        29.9,
+        31.98,
+        23.32
+      ],
+      "psnr_known_colour": 21.768782161279702,
+      "shift_colour_gain": [
+        0.827,
+        0.816,
+        0.8702
+      ],
+      "shift_colour_offset": [
+        28.57,
+        30.36,
+        20.4
+      ],
+      "psnr_known_shift_colour": 21.92717370706603,
+      "psnr_all": 19.27815939578339,
+      "psnr_all_colour": 19.703319636619113,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.69111,
+        "-3": 0.73617,
+        "-2": 0.79976,
+        "-1": 0.8618,
+        "0": 0.86474
+      }
+    },
+    {
+      "sample": "Town05_000345",
+      "move_type": "inplace",
+      "delta_pitch": 3.85,
+      "delta_yaw": 16.04,
+      "delta_mag": 16.49,
+      "shift_m": 0.94,
+      "known_frac": 0.6402,
+      "psnr_known": 22.712009179716194,
+      "coarse_psnr_known": 24.615646533139074,
+      "psnr_known_vs_input": 23.69477647212092,
+      "shift_dx": 0,
+      "shift_dy": 1,
+      "shift_ncc": 0.908833460373773,
+      "ncc_unshifted": 0.9003288876209541,
+      "psnr_known_shifted": 22.86275865639242,
+      "colour_gain": [
+        1.2114,
+        1.1269,
+        1.1937
+      ],
+      "colour_offset": [
+        -25.31,
+        -10.19,
+        -19.67
+      ],
+      "psnr_known_colour": 23.17300531932736,
+      "shift_colour_gain": [
+        1.2098,
+        1.1312,
+        1.1883
+      ],
+      "shift_colour_offset": [
+        -25.38,
+        -10.88,
+        -19.28
+      ],
+      "psnr_known_shift_colour": 23.328711427133946,
+      "psnr_all": 19.942354188758532,
+      "psnr_all_colour": 19.947457334797406,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.67556,
+        "-3": 0.73598,
+        "-2": 0.79918,
+        "-1": 0.86686,
+        "0": 0.90709
+      }
+    },
+    {
+      "sample": "Town05_000362",
+      "move_type": "lateral",
+      "delta_pitch": 2.34,
+      "delta_yaw": 6.65,
+      "delta_mag": 7.05,
+      "shift_m": 2.7,
+      "known_frac": 0.8131,
+      "psnr_known": 19.018086603191843,
+      "coarse_psnr_known": 14.476249681950152,
+      "psnr_known_vs_input": 15.223605306092438,
+      "shift_dx": -1,
+      "shift_dy": 1,
+      "shift_ncc": 0.4477550230638861,
+      "ncc_unshifted": 0.44473525661654173,
+      "psnr_known_shifted": 19.02159314555614,
+      "colour_gain": [
+        1.0278,
+        0.9521,
+        1.0572
+      ],
+      "colour_offset": [
+        6.13,
+        19.6,
+        3.13
+      ],
+      "psnr_known_colour": 19.742627154599766,
+      "shift_colour_gain": [
+        1.0216,
+        0.9491,
+        1.0524
+      ],
+      "shift_colour_offset": [
+        6.73,
+        19.89,
+        3.55
+      ],
+      "psnr_known_shift_colour": 19.735112905491455,
+      "psnr_all": 19.557307686996033,
+      "psnr_all_colour": 20.278996679181105,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.42218,
+        "-3": 0.43352,
+        "-2": 0.44449,
+        "-1": 0.45002,
+        "0": 0.44795
+      }
+    },
+    {
+      "sample": "Town05_000376",
+      "move_type": "orbit",
+      "delta_pitch": 10.06,
+      "delta_yaw": 32.84,
+      "delta_mag": 34.35,
+      "shift_m": 8.47,
+      "known_frac": 0.7056,
+      "psnr_known": 16.86255741129068,
+      "coarse_psnr_known": 17.362619911042984,
+      "psnr_known_vs_input": 18.111154005984755,
+      "shift_dx": 0,
+      "shift_dy": 1,
+      "shift_ncc": 0.8053251835802057,
+      "ncc_unshifted": 0.7945680488633213,
+      "psnr_known_shifted": 16.974280512943043,
+      "colour_gain": [
+        1.013,
+        0.8524,
+        0.8457
+      ],
+      "colour_offset": [
+        -7.23,
+        24.33,
+        24.3
+      ],
+      "psnr_known_colour": 17.1242158747104,
+      "shift_colour_gain": [
+        1.0207,
+        0.859,
+        0.8516
+      ],
+      "shift_colour_offset": [
+        -8.57,
+        23.4,
+        23.49
+      ],
+      "psnr_known_shift_colour": 17.233514286958183,
+      "psnr_all": 16.44704477426051,
+      "psnr_all_colour": 16.72630618613948,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.66665,
+        "-3": 0.6944,
+        "-2": 0.74081,
+        "-1": 0.79849,
+        "0": 0.79992
+      }
+    },
+    {
+      "sample": "Town05_000401",
+      "move_type": "orbit",
+      "delta_pitch": 3.63,
+      "delta_yaw": 16.0,
+      "delta_mag": 16.4,
+      "shift_m": 4.89,
+      "known_frac": 0.6314,
+      "psnr_known": 20.380265831394922,
+      "coarse_psnr_known": 16.611853181576436,
+      "psnr_known_vs_input": 17.733447524527662,
+      "shift_dx": -1,
+      "shift_dy": 1,
+      "shift_ncc": 0.6782823381096806,
+      "ncc_unshifted": 0.6687420358124797,
+      "psnr_known_shifted": 20.416436757866173,
+      "colour_gain": [
+        1.0067,
+        0.9428,
+        0.9885
+      ],
+      "colour_offset": [
+        5.93,
+        19.8,
+        12.2
+      ],
+      "psnr_known_colour": 21.224543341175696,
+      "shift_colour_gain": [
+        1.0084,
+        0.9433,
+        0.9815
+      ],
+      "shift_colour_offset": [
+        5.26,
+        19.6,
+        13.05
+      ],
+      "psnr_known_shift_colour": 21.244302059351035,
+      "psnr_all": 21.55444601496356,
+      "psnr_all_colour": 22.338800306489482,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.57736,
+        "-3": 0.60099,
+        "-2": 0.63128,
+        "-1": 0.66338,
+        "0": 0.67581
+      }
+    },
+    {
+      "sample": "Town05_000407",
+      "move_type": "orbit",
+      "delta_pitch": 13.34,
+      "delta_yaw": 33.81,
+      "delta_mag": 36.34,
+      "shift_m": 4.64,
+      "known_frac": 0.6216,
+      "psnr_known": 15.336332980208274,
+      "coarse_psnr_known": 11.693919436582537,
+      "psnr_known_vs_input": 13.803835364309734,
+      "shift_dx": -2,
+      "shift_dy": 1,
+      "shift_ncc": 0.2697338851645799,
+      "ncc_unshifted": 0.26634217862515336,
+      "psnr_known_shifted": 15.35469138793806,
+      "colour_gain": [
+        0.6847,
+        0.4982,
+        0.592
+      ],
+      "colour_offset": [
+        49.38,
+        77.28,
+        55.04
+      ],
+      "psnr_known_colour": 16.522910785759834,
+      "shift_colour_gain": [
+        0.6849,
+        0.5051,
+        0.5898
+      ],
+      "shift_colour_offset": [
+        49.61,
+        76.7,
+        55.5
+      ],
+      "psnr_known_shift_colour": 16.564639020864867,
+      "psnr_all": 14.274117946929268,
+      "psnr_all_colour": 16.23601003933749,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.24049,
+        "-3": 0.26771,
+        "-2": 0.27908,
+        "-1": 0.27998,
+        "0": 0.27072
+      }
+    },
+    {
+      "sample": "Town05_000408",
+      "move_type": "inplace",
+      "delta_pitch": 5.25,
+      "delta_yaw": 7.5,
+      "delta_mag": 9.16,
+      "shift_m": 3.69,
+      "known_frac": 0.7545,
+      "psnr_known": 20.695477967615147,
+      "coarse_psnr_known": 22.59668993577278,
+      "psnr_known_vs_input": 21.500868131973874,
+      "shift_dx": 0,
+      "shift_dy": 1,
+      "shift_ncc": 0.6742376222473722,
+      "ncc_unshifted": 0.6712056520158024,
+      "psnr_known_shifted": 20.731967344118107,
+      "colour_gain": [
+        0.5771,
+        0.571,
+        0.6277
+      ],
+      "colour_offset": [
+        53.61,
+        53.69,
+        44.65
+      ],
+      "psnr_known_colour": 21.76597341957462,
+      "shift_colour_gain": [
+        0.5794,
+        0.5739,
+        0.6312
+      ],
+      "shift_colour_offset": [
+        53.24,
+        53.27,
+        44.14
+      ],
+      "psnr_known_shift_colour": 21.802556115538046,
+      "psnr_all": 20.349960922239973,
+      "psnr_all_colour": 21.325547945021526,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.49292,
+        "-3": 0.53282,
+        "-2": 0.60467,
+        "-1": 0.66873,
+        "0": 0.67853
+      }
+    },
+    {
+      "sample": "Town05_000416",
+      "move_type": "inplace",
+      "delta_pitch": 12.14,
+      "delta_yaw": -0.87,
+      "delta_mag": 12.18,
+      "shift_m": 1.58,
+      "known_frac": 0.9333,
+      "psnr_known": 18.883174670337016,
+      "coarse_psnr_known": 22.102145918803757,
+      "psnr_known_vs_input": 18.53688536275767,
+      "shift_dx": 1,
+      "shift_dy": 2,
+      "shift_ncc": 0.7616834063775446,
+      "ncc_unshifted": 0.7428269723411668,
+      "psnr_known_shifted": 19.156508671266266,
+      "colour_gain": [
+        1.057,
+        0.939,
+        1.0671
+      ],
+      "colour_offset": [
+        -0.1,
+        19.21,
+        2.35
+      ],
+      "psnr_known_colour": 19.42810986785817,
+      "shift_colour_gain": [
+        1.0775,
+        0.9515,
+        1.0798
+      ],
+      "shift_colour_offset": [
+        -2.99,
+        17.42,
+        0.58
+      ],
+      "psnr_known_shift_colour": 19.707896096707252,
+      "psnr_all": 19.02394873516277,
+      "psnr_all_colour": 19.578892004360014,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.6925,
+        "-3": 0.72619,
+        "-2": 0.76464,
+        "-1": 0.7863,
+        "0": 0.74902
+      }
+    },
+    {
+      "sample": "Town05_000427",
+      "move_type": "inplace",
+      "delta_pitch": 18.8,
+      "delta_yaw": 20.06,
+      "delta_mag": 27.5,
+      "shift_m": 2.65,
+      "known_frac": 0.675,
+      "psnr_known": 21.43876611560359,
+      "coarse_psnr_known": 24.375564733691398,
+      "psnr_known_vs_input": 21.85287781664018,
+      "shift_dx": 0,
+      "shift_dy": 1,
+      "shift_ncc": 0.8999872350065932,
+      "ncc_unshifted": 0.8944227675869992,
+      "psnr_known_shifted": 21.60173464155825,
+      "colour_gain": [
+        1.1354,
+        1.0817,
+        1.0997
+      ],
+      "colour_offset": [
+        -9.04,
+        -0.57,
+        -5.51
+      ],
+      "psnr_known_colour": 22.416246635960682,
+      "shift_colour_gain": [
+        1.1443,
+        1.0914,
+        1.1092
+      ],
+      "shift_colour_offset": [
+        -10.47,
+        -2.02,
+        -6.92
+      ],
+      "psnr_known_shift_colour": 22.607589677878792,
+      "psnr_all": 19.33439962374036,
+      "psnr_all_colour": 20.291975409222715,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.62832,
+        "-3": 0.6848,
+        "-2": 0.74533,
+        "-1": 0.8277,
+        "0": 0.89844
+      }
+    },
+    {
+      "sample": "Town05_000436",
+      "move_type": "lateral",
+      "delta_pitch": 14.14,
+      "delta_yaw": -7.71,
+      "delta_mag": 16.1,
+      "shift_m": 2.84,
+      "known_frac": 0.8843,
+      "psnr_known": 17.45832320124218,
+      "coarse_psnr_known": 21.56075609761068,
+      "psnr_known_vs_input": 18.036271339751924,
+      "shift_dx": 0,
+      "shift_dy": 1,
+      "shift_ncc": 0.7113043612044461,
+      "ncc_unshifted": 0.70074452426833,
+      "psnr_known_shifted": 17.60227891491134,
+      "colour_gain": [
+        0.7663,
+        0.7185,
+        0.7389
+      ],
+      "colour_offset": [
+        43.99,
+        51.7,
+        48.66
+      ],
+      "psnr_known_colour": 18.60650951581943,
+      "shift_colour_gain": [
+        0.78,
+        0.7333,
+        0.7542
+      ],
+      "shift_colour_offset": [
+        41.94,
+        49.59,
+        46.52
+      ],
+      "psnr_known_shift_colour": 18.723172623991257,
+      "psnr_all": 17.158661482624225,
+      "psnr_all_colour": 18.463113360031503,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.49828,
+        "-3": 0.55061,
+        "-2": 0.61148,
+        "-1": 0.69562,
+        "0": 0.70848
+      }
+    },
+    {
+      "sample": "Town05_000438",
+      "move_type": "orbit",
+      "delta_pitch": 5.35,
+      "delta_yaw": 31.46,
+      "delta_mag": 31.91,
+      "shift_m": 10.57,
+      "known_frac": 0.702,
+      "psnr_known": 18.282769930927152,
+      "coarse_psnr_known": 21.499172123216226,
+      "psnr_known_vs_input": 18.359704762097,
+      "shift_dx": 0,
+      "shift_dy": 3,
+      "shift_ncc": 0.6849769440506104,
+      "ncc_unshifted": 0.6461817950580269,
+      "psnr_known_shifted": 18.854100115017857,
+      "colour_gain": [
+        0.74,
+        0.7038,
+        0.6849
+      ],
+      "colour_offset": [
+        37.85,
+        43.3,
+        45.93
+      ],
+      "psnr_known_colour": 18.764438312734853,
+      "shift_colour_gain": [
+        0.7946,
+        0.7653,
+        0.7472
+      ],
+      "shift_colour_offset": [
+        30.18,
+        34.87,
+        37.28
+      ],
+      "psnr_known_shift_colour": 19.21427245798497,
+      "psnr_all": 17.276134593122404,
+      "psnr_all_colour": 17.425385552867393,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.5441,
+        "-3": 0.56498,
+        "-2": 0.5993,
+        "-1": 0.61771,
+        "0": 0.65421
+      }
+    },
+    {
+      "sample": "Town05_000445",
+      "move_type": "lateral",
+      "delta_pitch": 17.88,
+      "delta_yaw": -8.66,
+      "delta_mag": 19.87,
+      "shift_m": 3.88,
+      "known_frac": 0.7979,
+      "psnr_known": 19.40092058764241,
+      "coarse_psnr_known": 23.68041377250369,
+      "psnr_known_vs_input": 19.365728231717494,
+      "shift_dx": -3,
+      "shift_dy": 1,
+      "shift_ncc": 0.7927921129267069,
+      "ncc_unshifted": 0.7725054404421758,
+      "psnr_known_shifted": 19.750254782602887,
+      "colour_gain": [
+        0.9561,
+        0.9496,
+        0.9518
+      ],
+      "colour_offset": [
+        18.43,
+        18.87,
+        16.64
+      ],
+      "psnr_known_colour": 20.29741053512393,
+      "shift_colour_gain": [
+        0.9819,
+        0.975,
+        0.9753
+      ],
+      "shift_colour_offset": [
+        14.81,
+        15.4,
+        13.34
+      ],
+      "psnr_known_shift_colour": 20.69678024539681,
+      "psnr_all": 19.658274959809678,
+      "psnr_all_colour": 20.69734389542907,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.56094,
+        "-3": 0.60192,
+        "-2": 0.65681,
+        "-1": 0.73253,
+        "0": 0.77651
+      }
+    },
+    {
+      "sample": "Town05_000454",
+      "move_type": "orbit",
+      "delta_pitch": 15.44,
+      "delta_yaw": -9.95,
+      "delta_mag": 18.37,
+      "shift_m": 4.21,
+      "known_frac": 0.9245,
+      "psnr_known": 22.02764124799108,
+      "coarse_psnr_known": 24.422245254313356,
+      "psnr_known_vs_input": 21.432876408562652,
+      "shift_dx": 0,
+      "shift_dy": 2,
+      "shift_ncc": 0.8120443467145995,
+      "ncc_unshifted": 0.789514969943014,
+      "psnr_known_shifted": 22.55697052412549,
+      "colour_gain": [
+        0.9325,
+        0.9015,
+        0.893
+      ],
+      "colour_offset": [
+        17.55,
+        23.27,
+        23.88
+      ],
+      "psnr_known_colour": 23.04338747688969,
+      "shift_colour_gain": [
+        0.9701,
+        0.938,
+        0.9296
+      ],
+      "shift_colour_offset": [
+        11.97,
+        18.08,
+        18.63
+      ],
+      "psnr_known_shift_colour": 23.61631045100909,
+      "psnr_all": 21.808163286386577,
+      "psnr_all_colour": 22.824091664328407,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.62748,
+        "-3": 0.67212,
+        "-2": 0.73702,
+        "-1": 0.81138,
+        "0": 0.79961
+      }
+    },
+    {
+      "sample": "Town05_000520",
+      "move_type": "inplace",
+      "delta_pitch": 18.75,
+      "delta_yaw": -3.58,
+      "delta_mag": 19.09,
+      "shift_m": 1.8,
+      "known_frac": 0.8814,
+      "psnr_known": 18.16523619600606,
+      "coarse_psnr_known": 18.68332554853733,
+      "psnr_known_vs_input": 18.336607378974602,
+      "shift_dx": 0,
+      "shift_dy": 3,
+      "shift_ncc": 0.8140384082531544,
+      "ncc_unshifted": 0.7773188647924703,
+      "psnr_known_shifted": 18.426799913590884,
+      "colour_gain": [
+        0.8763,
+        0.6722,
+        0.667
+      ],
+      "colour_offset": [
+        10.43,
+        39.46,
+        39.55
+      ],
+      "psnr_known_colour": 19.077371774888302,
+      "shift_colour_gain": [
+        0.9124,
+        0.6862,
+        0.6787
+      ],
+      "shift_colour_offset": [
+        5.49,
+        37.87,
+        38.13
+      ],
+      "psnr_known_shift_colour": 19.308863475977187,
+      "psnr_all": 18.19628873157545,
+      "psnr_all_colour": 19.102924465868053,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.64702,
+        "-3": 0.69626,
+        "-2": 0.74299,
+        "-1": 0.79533,
+        "0": 0.78376
+      }
+    },
+    {
+      "sample": "Town05_000526",
+      "move_type": "inplace",
+      "delta_pitch": 6.05,
+      "delta_yaw": 22.2,
+      "delta_mag": 23.01,
+      "shift_m": 1.85,
+      "known_frac": 0.4767,
+      "psnr_known": 17.72047099324034,
+      "coarse_psnr_known": 21.678944340549275,
+      "psnr_known_vs_input": 18.044571895372105,
+      "shift_dx": 5,
+      "shift_dy": 1,
+      "shift_ncc": 0.5632543744319813,
+      "ncc_unshifted": 0.5195399083932174,
+      "psnr_known_shifted": 18.010547133842007,
+      "colour_gain": [
+        0.541,
+        0.5301,
+        0.4656
+      ],
+      "colour_offset": [
+        77.58,
+        77.71,
+        83.46
+      ],
+      "psnr_known_colour": 19.725452703403313,
+      "shift_colour_gain": [
+        0.5873,
+        0.5668,
+        0.5067
+      ],
+      "shift_colour_offset": [
+        71.23,
+        72.73,
+        77.81
+      ],
+      "psnr_known_shift_colour": 19.957190554846598,
+      "psnr_all": 17.403478131329123,
+      "psnr_all_colour": 19.97512263516868,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.35365,
+        "-3": 0.40737,
+        "-2": 0.50946,
+        "-1": 0.56896,
+        "0": 0.52599
+      }
+    },
+    {
+      "sample": "Town05_000533",
+      "move_type": "inplace",
+      "delta_pitch": 15.27,
+      "delta_yaw": -19.27,
+      "delta_mag": 24.58,
+      "shift_m": 3.9,
+      "known_frac": 0.6484,
+      "psnr_known": 17.95590813484456,
+      "coarse_psnr_known": 17.458902883548223,
+      "psnr_known_vs_input": 18.260691186367563,
+      "shift_dx": 0,
+      "shift_dy": 1,
+      "shift_ncc": 0.7400836821554746,
+      "ncc_unshifted": 0.7304356100877847,
+      "psnr_known_shifted": 18.094990350216683,
+      "colour_gain": [
+        0.8456,
+        0.8162,
+        0.8157
+      ],
+      "colour_offset": [
+        35.94,
+        41.05,
+        39.69
+      ],
+      "psnr_known_colour": 19.27143980092468,
+      "shift_colour_gain": [
+        0.8572,
+        0.8263,
+        0.8276
+      ],
+      "shift_colour_offset": [
+        34.27,
+        39.69,
+        38.08
+      ],
+      "psnr_known_shift_colour": 19.429803968573047,
+      "psnr_all": 16.90340862110714,
+      "psnr_all_colour": 18.752369641147954,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.32793,
+        "-3": 0.41849,
+        "-2": 0.54368,
+        "-1": 0.66196,
+        "0": 0.74335
+      }
+    },
+    {
+      "sample": "Town05_000544",
+      "move_type": "orbit",
+      "delta_pitch": 3.93,
+      "delta_yaw": 19.78,
+      "delta_mag": 20.17,
+      "shift_m": 3.34,
+      "known_frac": 0.7708,
+      "psnr_known": 17.90458988152323,
+      "coarse_psnr_known": 22.99516200690389,
+      "psnr_known_vs_input": 18.37862284206917,
+      "shift_dx": 4,
+      "shift_dy": 3,
+      "shift_ncc": 0.8758095481881826,
+      "ncc_unshifted": 0.8359495586740623,
+      "psnr_known_shifted": 19.03235292522949,
+      "colour_gain": [
+        0.9329,
+        0.8947,
+        0.904
+      ],
+      "colour_offset": [
+        1.73,
+        8.52,
+        5.64
+      ],
+      "psnr_known_colour": 18.097027309264405,
+      "shift_colour_gain": [
+        0.9724,
+        0.9419,
+        0.9487
+      ],
+      "shift_colour_offset": [
+        -3.4,
+        2.51,
+        0.13
+      ],
+      "psnr_known_shift_colour": 19.23226690449054,
+      "psnr_all": 16.40834056609115,
+      "psnr_all_colour": 16.73868318846634,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.76281,
+        "-3": 0.79807,
+        "-2": 0.8389,
+        "-1": 0.8557,
+        "0": 0.84152
+      }
+    },
+    {
+      "sample": "Town05_000548",
+      "move_type": "orbit",
+      "delta_pitch": 18.32,
+      "delta_yaw": 24.28,
+      "delta_mag": 30.41,
+      "shift_m": 4.6,
+      "known_frac": 0.5318,
+      "psnr_known": 19.635833124413,
+      "coarse_psnr_known": 22.127615992445335,
+      "psnr_known_vs_input": 21.52705103618517,
+      "shift_dx": 1,
+      "shift_dy": 0,
+      "shift_ncc": 0.9248260137645659,
+      "ncc_unshifted": 0.9202313257089155,
+      "psnr_known_shifted": 19.785150706362504,
+      "colour_gain": [
+        1.0587,
+        1.0933,
+        1.1178
+      ],
+      "colour_offset": [
+        2.41,
+        2.7,
+        -2.75
+      ],
+      "psnr_known_colour": 21.13771787617899,
+      "shift_colour_gain": [
+        1.0626,
+        1.0989,
+        1.1247
+      ],
+      "shift_colour_offset": [
+        1.94,
+        2.01,
+        -3.58
+      ],
+      "psnr_known_shift_colour": 21.395587501501264,
+      "psnr_all": 18.002147864553525,
+      "psnr_all_colour": 19.168797402162937,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.7146,
+        "-3": 0.7543,
+        "-2": 0.78439,
+        "-1": 0.8444,
+        "0": 0.92507
+      }
+    },
+    {
+      "sample": "Town05_000549",
+      "move_type": "orbit",
+      "delta_pitch": 1.49,
+      "delta_yaw": -11.17,
+      "delta_mag": 11.27,
+      "shift_m": 2.07,
+      "known_frac": 0.7351,
+      "psnr_known": 18.68297701766632,
+      "coarse_psnr_known": 20.35076129762542,
+      "psnr_known_vs_input": 19.173076776088706,
+      "shift_dx": -1,
+      "shift_dy": 0,
+      "shift_ncc": 0.8901690111061079,
+      "ncc_unshifted": 0.8865129280576854,
+      "psnr_known_shifted": 18.782256016441835,
+      "colour_gain": [
+        0.9738,
+        0.9242,
+        0.9381
+      ],
+      "colour_offset": [
+        3.58,
+        11.07,
+        6.98
+      ],
+      "psnr_known_colour": 18.74457640183973,
+      "shift_colour_gain": [
+        0.9739,
+        0.9249,
+        0.939
+      ],
+      "shift_colour_offset": [
+        3.71,
+        11.11,
+        7.04
+      ],
+      "psnr_known_shift_colour": 18.84545215440765,
+      "psnr_all": 17.519205186377885,
+      "psnr_all_colour": 17.616895525222034,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.82689,
+        "-3": 0.8416,
+        "-2": 0.85817,
+        "-1": 0.87878,
+        "0": 0.89092
+      }
+    },
+    {
+      "sample": "Town05_000550",
+      "move_type": "orbit",
+      "delta_pitch": 4.18,
+      "delta_yaw": 6.51,
+      "delta_mag": 7.73,
+      "shift_m": 2.39,
+      "known_frac": 0.8285,
+      "psnr_known": 21.156851342726153,
+      "coarse_psnr_known": 22.84381922592622,
+      "psnr_known_vs_input": 20.850076971266134,
+      "shift_dx": 1,
+      "shift_dy": 2,
+      "shift_ncc": 0.9085107154536781,
+      "ncc_unshifted": 0.8895172641190442,
+      "psnr_known_shifted": 21.832528562532385,
+      "colour_gain": [
+        1.1159,
+        1.0947,
+        1.0711
+      ],
+      "colour_offset": [
+        -12.33,
+        -8.06,
+        -6.72
+      ],
+      "psnr_known_colour": 21.44027921841344,
+      "shift_colour_gain": [
+        1.1372,
+        1.119,
+        1.0958
+      ],
+      "shift_colour_offset": [
+        -15.77,
+        -11.79,
+        -10.49
+      ],
+      "psnr_known_shift_colour": 22.219911410249612,
+      "psnr_all": 20.726219631469377,
+      "psnr_all_colour": 21.020889783441,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.8725,
+        "-3": 0.88456,
+        "-2": 0.89419,
+        "-1": 0.89897,
+        "0": 0.89641
+      }
+    },
+    {
+      "sample": "Town05_000556",
+      "move_type": "orbit",
+      "delta_pitch": 14.24,
+      "delta_yaw": 28.6,
+      "delta_mag": 31.95,
+      "shift_m": 10.01,
+      "known_frac": 0.7022,
+      "psnr_known": 15.040848872876587,
+      "coarse_psnr_known": 18.64741350672344,
+      "psnr_known_vs_input": 16.030471100051415,
+      "shift_dx": -2,
+      "shift_dy": 0,
+      "shift_ncc": 0.5503829654093569,
+      "ncc_unshifted": 0.541861586917137,
+      "psnr_known_shifted": 15.023934320576942,
+      "colour_gain": [
+        0.7402,
+        0.6699,
+        0.5577
+      ],
+      "colour_offset": [
+        33.66,
+        41.95,
+        45.57
+      ],
+      "psnr_known_colour": 15.583783555744574,
+      "shift_colour_gain": [
+        0.7387,
+        0.6672,
+        0.5551
+      ],
+      "shift_colour_offset": [
+        34.04,
+        42.42,
+        45.99
+      ],
+      "psnr_known_shift_colour": 15.578079334961185,
+      "psnr_all": 15.287305414143157,
+      "psnr_all_colour": 15.98953529368007,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.39363,
+        "-3": 0.42048,
+        "-2": 0.44791,
+        "-1": 0.50759,
+        "0": 0.54794
+      }
+    },
+    {
+      "sample": "Town05_000560",
+      "move_type": "inplace",
+      "delta_pitch": 14.03,
+      "delta_yaw": -17.44,
+      "delta_mag": 22.39,
+      "shift_m": 1.74,
+      "known_frac": 0.6767,
+      "psnr_known": 16.14290351533219,
+      "coarse_psnr_known": 20.988287939961445,
+      "psnr_known_vs_input": 16.78192416479699,
+      "shift_dx": -3,
+      "shift_dy": 0,
+      "shift_ncc": 0.6592016259614909,
+      "ncc_unshifted": 0.646132447240805,
+      "psnr_known_shifted": 16.306219006324927,
+      "colour_gain": [
+        0.8748,
+        0.6963,
+        0.8864
+      ],
+      "colour_offset": [
+        14.93,
+        45.05,
+        12.3
+      ],
+      "psnr_known_colour": 16.324643103412832,
+      "shift_colour_gain": [
+        0.893,
+        0.7241,
+        0.9105
+      ],
+      "shift_colour_offset": [
+        12.55,
+        41.53,
+        9.47
+      ],
+      "psnr_known_shift_colour": 16.46223826627753,
+      "psnr_all": 15.041364839383597,
+      "psnr_all_colour": 15.26071440114535,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.50721,
+        "-3": 0.55998,
+        "-2": 0.60323,
+        "-1": 0.65888,
+        "0": 0.64879
+      }
+    },
+    {
+      "sample": "Town05_000565",
+      "move_type": "orbit",
+      "delta_pitch": 12.48,
+      "delta_yaw": -36.98,
+      "delta_mag": 39.03,
+      "shift_m": 9.04,
+      "known_frac": 0.5149,
+      "psnr_known": 14.577480670889969,
+      "coarse_psnr_known": 16.285795690659015,
+      "psnr_known_vs_input": 16.848061115315318,
+      "shift_dx": 0,
+      "shift_dy": 2,
+      "shift_ncc": 0.6335409201125713,
+      "ncc_unshifted": 0.6141406017915015,
+      "psnr_known_shifted": 14.616533886459266,
+      "colour_gain": [
+        0.5305,
+        0.2386,
+        0.3063
+      ],
+      "colour_offset": [
+        42.67,
+        69.05,
+        53.05
+      ],
+      "psnr_known_colour": 16.40266881832737,
+      "shift_colour_gain": [
+        0.551,
+        0.2446,
+        0.3154
+      ],
+      "shift_colour_offset": [
+        40.14,
+        68.59,
+        52.39
+      ],
+      "psnr_known_shift_colour": 16.431837426250578,
+      "psnr_all": 14.239594325073046,
+      "psnr_all_colour": 16.132076623067604,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.46266,
+        "-3": 0.49748,
+        "-2": 0.57512,
+        "-1": 0.62977,
+        "0": 0.62156
+      }
+    },
+    {
+      "sample": "Town05_000578",
+      "move_type": "lateral",
+      "delta_pitch": 8.32,
+      "delta_yaw": 8.98,
+      "delta_mag": 12.24,
+      "shift_m": 1.36,
+      "known_frac": 0.8932,
+      "psnr_known": 21.100049015970008,
+      "coarse_psnr_known": 24.007187101766817,
+      "psnr_known_vs_input": 21.511503044227766,
+      "shift_dx": 2,
+      "shift_dy": 2,
+      "shift_ncc": 0.9203190897482121,
+      "ncc_unshifted": 0.8851688010403708,
+      "psnr_known_shifted": 22.59495820328292,
+      "colour_gain": [
+        0.9479,
+        0.9341,
+        0.925
+      ],
+      "colour_offset": [
+        2.3,
+        2.85,
+        1.82
+      ],
+      "psnr_known_colour": 21.360503854630927,
+      "shift_colour_gain": [
+        0.9895,
+        0.9795,
+        0.9656
+      ],
+      "shift_colour_offset": [
+        -2.7,
+        -2.15,
+        -2.48
+      ],
+      "psnr_known_shift_colour": 22.898875526196218,
+      "psnr_all": 20.74466663740942,
+      "psnr_all_colour": 20.947447733212115,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.80824,
+        "-3": 0.8373,
+        "-2": 0.87453,
+        "-1": 0.91438,
+        "0": 0.89272
+      }
+    },
+    {
+      "sample": "Town05_000585",
+      "move_type": "lateral",
+      "delta_pitch": 1.15,
+      "delta_yaw": 9.21,
+      "delta_mag": 9.28,
+      "shift_m": 2.54,
+      "known_frac": 0.8282,
+      "psnr_known": 20.547399275234746,
+      "coarse_psnr_known": 22.16644472835279,
+      "psnr_known_vs_input": 20.776224649657674,
+      "shift_dx": 0,
+      "shift_dy": 1,
+      "shift_ncc": 0.8828907689018193,
+      "ncc_unshifted": 0.8738849412699438,
+      "psnr_known_shifted": 20.741342257931983,
+      "colour_gain": [
+        0.9724,
+        0.9607,
+        0.9943
+      ],
+      "colour_offset": [
+        0.24,
+        0.21,
+        -5.78
+      ],
+      "psnr_known_colour": 20.709178828196283,
+      "shift_colour_gain": [
+        0.9807,
+        0.969,
+        1.0035
+      ],
+      "shift_colour_offset": [
+        -0.63,
+        -0.6,
+        -6.61
+      ],
+      "psnr_known_shift_colour": 20.90544704310905,
+      "psnr_all": 19.855997772588644,
+      "psnr_all_colour": 19.91920472795141,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.70972,
+        "-3": 0.76603,
+        "-2": 0.8222,
+        "-1": 0.86593,
+        "0": 0.88077
+      }
+    },
+    {
+      "sample": "Town05_000595",
+      "move_type": "orbit",
+      "delta_pitch": 1.46,
+      "delta_yaw": -24.63,
+      "delta_mag": 24.68,
+      "shift_m": 4.84,
+      "known_frac": 0.6807,
+      "psnr_known": 19.41676857514856,
+      "coarse_psnr_known": 19.905293444240527,
+      "psnr_known_vs_input": 18.59094397107086,
+      "shift_dx": -1,
+      "shift_dy": 1,
+      "shift_ncc": 0.6429220417030261,
+      "ncc_unshifted": 0.6182793265935468,
+      "psnr_known_shifted": 19.690931989330796,
+      "colour_gain": [
+        0.5932,
+        0.632,
+        0.6481
+      ],
+      "colour_offset": [
+        40.06,
+        34.02,
+        32.55
+      ],
+      "psnr_known_colour": 20.47364361906422,
+      "shift_colour_gain": [
+        0.6149,
+        0.6531,
+        0.6637
+      ],
+      "shift_colour_offset": [
+        37.68,
+        31.86,
+        30.99
+      ],
+      "psnr_known_shift_colour": 20.720009444864445,
+      "psnr_all": 17.127103081836175,
+      "psnr_all_colour": 18.48025414143106,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.49543,
+        "-3": 0.52106,
+        "-2": 0.542,
+        "-1": 0.58729,
+        "0": 0.63187
+      }
+    },
+    {
+      "sample": "Town05_000608",
+      "move_type": "inplace",
+      "delta_pitch": 0.84,
+      "delta_yaw": -0.24,
+      "delta_mag": 0.87,
+      "shift_m": 1.94,
+      "known_frac": 0.86,
+      "psnr_known": 19.147103662694335,
+      "coarse_psnr_known": 21.318557496524598,
+      "psnr_known_vs_input": 19.014325273499747,
+      "shift_dx": 1,
+      "shift_dy": 0,
+      "shift_ncc": 0.9035645156800446,
+      "ncc_unshifted": 0.9035535073012482,
+      "psnr_known_shifted": 19.105677164286767,
+      "colour_gain": [
+        1.0072,
+        0.9893,
+        1.0128
+      ],
+      "colour_offset": [
+        3.56,
+        6.53,
+        1.92
+      ],
+      "psnr_known_colour": 19.254467379128172,
+      "shift_colour_gain": [
+        1.0053,
+        0.9885,
+        1.0118
+      ],
+      "shift_colour_offset": [
+        3.81,
+        6.66,
+        2.05
+      ],
+      "psnr_known_shift_colour": 19.214021833598846,
+      "psnr_all": 18.48401611956618,
+      "psnr_all_colour": 18.608065406566418,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.77778,
+        "-3": 0.80744,
+        "-2": 0.84068,
+        "-1": 0.87649,
+        "0": 0.90908
+      }
+    },
+    {
+      "sample": "Town05_000630",
+      "move_type": "lateral",
+      "delta_pitch": 2.67,
+      "delta_yaw": 7.51,
+      "delta_mag": 7.97,
+      "shift_m": 3.1,
+      "known_frac": 0.6639,
+      "psnr_known": 17.451903954314677,
+      "coarse_psnr_known": 16.552966126933267,
+      "psnr_known_vs_input": 15.65077867573681,
+      "shift_dx": 4,
+      "shift_dy": 1,
+      "shift_ncc": 0.4894764660955473,
+      "ncc_unshifted": 0.46433975274346045,
+      "psnr_known_shifted": 17.524772360856826,
+      "colour_gain": [
+        0.6853,
+        0.5429,
+        0.6962
+      ],
+      "colour_offset": [
+        26.96,
+        45.7,
+        21.78
+      ],
+      "psnr_known_colour": 18.20066895901401,
+      "shift_colour_gain": [
+        0.6915,
+        0.5565,
+        0.6956
+      ],
+      "shift_colour_offset": [
+        26.48,
+        44.5,
+        22.02
+      ],
+      "psnr_known_shift_colour": 18.25428496138483,
+      "psnr_all": 17.28193119542763,
+      "psnr_all_colour": 17.833814899225825,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.33379,
+        "-3": 0.38767,
+        "-2": 0.46522,
+        "-1": 0.49645,
+        "0": 0.4655
+      }
+    },
+    {
+      "sample": "Town05_000634",
+      "move_type": "inplace",
+      "delta_pitch": 8.6,
+      "delta_yaw": 16.6,
+      "delta_mag": 18.69,
+      "shift_m": 1.9,
+      "known_frac": 0.7133,
+      "psnr_known": 16.99901667774563,
+      "coarse_psnr_known": 21.941579349850564,
+      "psnr_known_vs_input": 16.910417100537607,
+      "shift_dx": 6,
+      "shift_dy": 8,
+      "shift_ncc": 0.6848617356820998,
+      "ncc_unshifted": 0.6144417994587872,
+      "psnr_known_shifted": 17.517457928654355,
+      "colour_gain": [
+        0.7935,
+        0.5997,
+        0.6043
+      ],
+      "colour_offset": [
+        3.08,
+        32.68,
+        17.33
+      ],
+      "psnr_known_colour": 19.152552829215864,
+      "shift_colour_gain": [
+        0.8421,
+        0.6553,
+        0.6757
+      ],
+      "shift_colour_offset": [
+        -2.37,
+        26.31,
+        10.33
+      ],
+      "psnr_known_shift_colour": 19.626447248333044,
+      "psnr_all": 13.797027054365763,
+      "psnr_all_colour": 16.776153286501035,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.51568,
+        "-3": 0.5756,
+        "-2": 0.63704,
+        "-1": 0.66557,
+        "0": 0.61727
+      }
+    },
+    {
+      "sample": "Town05_000650",
+      "move_type": "inplace",
+      "delta_pitch": 8.99,
+      "delta_yaw": -8.25,
+      "delta_mag": 12.21,
+      "shift_m": 2.86,
+      "known_frac": 0.6179,
+      "psnr_known": 18.74880768909216,
+      "coarse_psnr_known": 21.725713859307252,
+      "psnr_known_vs_input": 18.87121276454004,
+      "shift_dx": 1,
+      "shift_dy": 1,
+      "shift_ncc": 0.7649266519129551,
+      "ncc_unshifted": 0.7374684132488601,
+      "psnr_known_shifted": 19.056905965857435,
+      "colour_gain": [
+        0.9143,
+        0.8718,
+        0.9653
+      ],
+      "colour_offset": [
+        -0.74,
+        5.4,
+        0.1
+      ],
+      "psnr_known_colour": 18.89393167105329,
+      "shift_colour_gain": [
+        0.9401,
+        0.9003,
+        0.998
+      ],
+      "shift_colour_offset": [
+        -2.11,
+        3.96,
+        -1.15
+      ],
+      "psnr_known_shift_colour": 19.168891544667115,
+      "psnr_all": 16.475510572497917,
+      "psnr_all_colour": 16.367386139657945,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.51786,
+        "-3": 0.55938,
+        "-2": 0.60822,
+        "-1": 0.66598,
+        "0": 0.74966
+      }
+    },
+    {
+      "sample": "Town05_000667",
+      "move_type": "orbit",
+      "delta_pitch": 8.64,
+      "delta_yaw": -26.29,
+      "delta_mag": 27.67,
+      "shift_m": 2.19,
+      "known_frac": 0.6283,
+      "psnr_known": 18.873209039577826,
+      "coarse_psnr_known": 24.296802871830828,
+      "psnr_known_vs_input": 18.30624858588442,
+      "shift_dx": 3,
+      "shift_dy": 3,
+      "shift_ncc": 0.7026158413224555,
+      "ncc_unshifted": 0.6726171700876941,
+      "psnr_known_shifted": 19.039471210420263,
+      "colour_gain": [
+        0.7872,
+        0.6799,
+        0.7359
+      ],
+      "colour_offset": [
+        5.42,
+        27.52,
+        8.89
+      ],
+      "psnr_known_colour": 20.810504234679208,
+      "shift_colour_gain": [
+        0.8249,
+        0.7125,
+        0.7613
+      ],
+      "shift_colour_offset": [
+        0.97,
+        23.62,
+        6.19
+      ],
+      "psnr_known_shift_colour": 20.999085671992383,
+      "psnr_all": 16.974459169863405,
+      "psnr_all_colour": 18.764755593239183,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.53954,
+        "-3": 0.59457,
+        "-2": 0.64498,
+        "-1": 0.67733,
+        "0": 0.67682
+      }
+    },
+    {
+      "sample": "Town05_000694",
+      "move_type": "inplace",
+      "delta_pitch": 1.78,
+      "delta_yaw": 19.46,
+      "delta_mag": 19.54,
+      "shift_m": 0.93,
+      "known_frac": 0.5728,
+      "psnr_known": 19.063924709897286,
+      "coarse_psnr_known": 24.354608613181448,
+      "psnr_known_vs_input": 19.58799581293115,
+      "shift_dx": 0,
+      "shift_dy": 1,
+      "shift_ncc": 0.6198353321919349,
+      "ncc_unshifted": 0.6170569079679614,
+      "psnr_known_shifted": 19.084451346599813,
+      "colour_gain": [
+        0.6412,
+        0.4977,
+        0.6929
+      ],
+      "colour_offset": [
+        40.85,
+        58.11,
+        29.45
+      ],
+      "psnr_known_colour": 19.897451591036457,
+      "shift_colour_gain": [
+        0.6454,
+        0.4979,
+        0.6907
+      ],
+      "shift_colour_offset": [
+        40.31,
+        58.12,
+        29.78
+      ],
+      "psnr_known_shift_colour": 19.91976170426613,
+      "psnr_all": 18.74701908414924,
+      "psnr_all_colour": 19.137996377921134,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.33769,
+        "-3": 0.37057,
+        "-2": 0.42164,
+        "-1": 0.51195,
+        "0": 0.61992
+      }
+    },
+    {
+      "sample": "Town05_000712",
+      "move_type": "orbit",
+      "delta_pitch": 10.56,
+      "delta_yaw": 22.05,
+      "delta_mag": 24.45,
+      "shift_m": 4.25,
+      "known_frac": 0.662,
+      "psnr_known": 23.878836083057994,
+      "coarse_psnr_known": 23.182421029908053,
+      "psnr_known_vs_input": 22.666722967149827,
+      "shift_dx": 4,
+      "shift_dy": 3,
+      "shift_ncc": 0.7444260900364079,
+      "ncc_unshifted": 0.6850409388139277,
+      "psnr_known_shifted": 24.701945414495214,
+      "colour_gain": [
+        0.8167,
+        0.7815,
+        0.8697
+      ],
+      "colour_offset": [
+        21.33,
+        27.31,
+        15.79
+      ],
+      "psnr_known_colour": 24.088194667186418,
+      "shift_colour_gain": [
+        0.8942,
+        0.8591,
+        0.9149
+      ],
+      "shift_colour_offset": [
+        11.1,
+        17.49,
+        9.98
+      ],
+      "psnr_known_shift_colour": 24.830713021628334,
+      "psnr_all": 22.109588157656933,
+      "psnr_all_colour": 22.39205950026188,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.56561,
+        "-3": 0.61153,
+        "-2": 0.6823,
+        "-1": 0.73015,
+        "0": 0.69417
+      }
+    },
+    {
+      "sample": "Town05_000717",
+      "move_type": "lateral",
+      "delta_pitch": 4.03,
+      "delta_yaw": -6.32,
+      "delta_mag": 7.5,
+      "shift_m": 3.83,
+      "known_frac": 0.5961,
+      "psnr_known": 21.14512501742975,
+      "coarse_psnr_known": 22.87469235577694,
+      "psnr_known_vs_input": 21.845268435180234,
+      "shift_dx": 1,
+      "shift_dy": 1,
+      "shift_ncc": 0.7868843534436968,
+      "ncc_unshifted": 0.7764319260532161,
+      "psnr_known_shifted": 21.393811182376304,
+      "colour_gain": [
+        0.9302,
+        0.8189,
+        0.9352
+      ],
+      "colour_offset": [
+        8.35,
+        23.51,
+        5.49
+      ],
+      "psnr_known_colour": 21.25046369059394,
+      "shift_colour_gain": [
+        0.9539,
+        0.8383,
+        0.947
+      ],
+      "shift_colour_offset": [
+        5.11,
+        21.05,
+        4.17
+      ],
+      "psnr_known_shift_colour": 21.478757831632617,
+      "psnr_all": 20.686345100209348,
+      "psnr_all_colour": 20.616574248380548,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.38807,
+        "-3": 0.40777,
+        "-2": 0.43553,
+        "-1": 0.54646,
+        "0": 0.7785
+      }
+    },
+    {
+      "sample": "Town05_000740",
+      "move_type": "lateral",
+      "delta_pitch": 6.97,
+      "delta_yaw": -0.9,
+      "delta_mag": 7.03,
+      "shift_m": 3.49,
+      "known_frac": 0.8771,
+      "psnr_known": 20.852394485269624,
+      "coarse_psnr_known": 23.784588285802855,
+      "psnr_known_vs_input": 22.100301446382225,
+      "shift_dx": 1,
+      "shift_dy": 0,
+      "shift_ncc": 0.8617264479529162,
+      "ncc_unshifted": 0.8581011171032751,
+      "psnr_known_shifted": 20.943157883345517,
+      "colour_gain": [
+        1.0834,
+        0.9172,
+        0.9224
+      ],
+      "colour_offset": [
+        -23.34,
+        2.85,
+        2.68
+      ],
+      "psnr_known_colour": 21.655783990268894,
+      "shift_colour_gain": [
+        1.0959,
+        0.9212,
+        0.9266
+      ],
+      "shift_colour_offset": [
+        -24.86,
+        2.39,
+        2.18
+      ],
+      "psnr_known_shift_colour": 21.772832210778006,
+      "psnr_all": 21.2411442219631,
+      "psnr_all_colour": 22.04273746456331,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.66976,
+        "-3": 0.73101,
+        "-2": 0.80111,
+        "-1": 0.85512,
+        "0": 0.86426
+      }
+    },
+    {
+      "sample": "Town05_000746",
+      "move_type": "lateral",
+      "delta_pitch": 9.73,
+      "delta_yaw": 2.32,
+      "delta_mag": 10.0,
+      "shift_m": 3.38,
+      "known_frac": 0.7507,
+      "psnr_known": 24.718592838042465,
+      "coarse_psnr_known": 22.231948319831766,
+      "psnr_known_vs_input": 21.30703041807649,
+      "shift_dx": -1,
+      "shift_dy": 2,
+      "shift_ncc": 0.6541522549517957,
+      "ncc_unshifted": 0.6291667671764949,
+      "psnr_known_shifted": 25.067056840419436,
+      "colour_gain": [
+        0.8991,
+        0.8258,
+        0.9353
+      ],
+      "colour_offset": [
+        8.9,
+        20.7,
+        6.02
+      ],
+      "psnr_known_colour": 25.015649193503332,
+      "shift_colour_gain": [
+        0.9306,
+        0.8584,
+        0.9455
+      ],
+      "shift_colour_offset": [
+        4.56,
+        16.39,
+        4.62
+      ],
+      "psnr_known_shift_colour": 25.358264014418125,
+      "psnr_all": 25.031327520807963,
+      "psnr_all_colour": 25.34073723168641,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.52131,
+        "-3": 0.55961,
+        "-2": 0.59635,
+        "-1": 0.62855,
+        "0": 0.63793
+      }
+    },
+    {
+      "sample": "Town05_000749",
+      "move_type": "orbit",
+      "delta_pitch": 18.57,
+      "delta_yaw": 28.81,
+      "delta_mag": 34.27,
+      "shift_m": 4.8,
+      "known_frac": 0.6807,
+      "psnr_known": 18.429474030789127,
+      "coarse_psnr_known": 17.58975151822072,
+      "psnr_known_vs_input": 20.27128373914171,
+      "shift_dx": 0,
+      "shift_dy": 2,
+      "shift_ncc": 0.7617275488673757,
+      "ncc_unshifted": 0.7528847908000807,
+      "psnr_known_shifted": 18.485500693397224,
+      "colour_gain": [
+        0.4886,
+        0.4921,
+        0.8975
+      ],
+      "colour_offset": [
+        69.92,
+        67.13,
+        12.89
+      ],
+      "psnr_known_colour": 20.079494645278245,
+      "shift_colour_gain": [
+        0.4983,
+        0.4997,
+        0.9086
+      ],
+      "shift_colour_offset": [
+        68.86,
+        66.34,
+        11.52
+      ],
+      "psnr_known_shift_colour": 20.125070523540995,
+      "psnr_all": 18.970420696255093,
+      "psnr_all_colour": 20.442921632119493,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.65896,
+        "-3": 0.68367,
+        "-2": 0.71349,
+        "-1": 0.74751,
+        "0": 0.75644
+      }
+    },
+    {
+      "sample": "Town05_000757",
+      "move_type": "lateral",
+      "delta_pitch": 2.4,
+      "delta_yaw": 6.25,
+      "delta_mag": 6.69,
+      "shift_m": 4.26,
+      "known_frac": 0.6948,
+      "psnr_known": 17.721159723275765,
+      "coarse_psnr_known": 17.694942673880323,
+      "psnr_known_vs_input": 18.381470222627264,
+      "shift_dx": 0,
+      "shift_dy": 2,
+      "shift_ncc": 0.6916076269958366,
+      "ncc_unshifted": 0.6778816570075897,
+      "psnr_known_shifted": 17.657588665098938,
+      "colour_gain": [
+        0.6879,
+        0.7723,
+        0.747
+      ],
+      "colour_offset": [
+        39.01,
+        26.12,
+        27.98
+      ],
+      "psnr_known_colour": 18.051148506222884,
+      "shift_colour_gain": [
+        0.6796,
+        0.7668,
+        0.7438
+      ],
+      "shift_colour_offset": [
+        39.79,
+        26.6,
+        28.21
+      ],
+      "psnr_known_shift_colour": 17.99883720004193,
+      "psnr_all": 18.933001073557413,
+      "psnr_all_colour": 19.33619496659056,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.64923,
+        "-3": 0.65573,
+        "-2": 0.66611,
+        "-1": 0.67742,
+        "0": 0.68047
+      }
+    },
+    {
+      "sample": "Town05_000768",
+      "move_type": "orbit",
+      "delta_pitch": 10.33,
+      "delta_yaw": -41.67,
+      "delta_mag": 42.93,
+      "shift_m": 7.83,
+      "known_frac": 0.7605,
+      "psnr_known": 20.770542177068126,
+      "coarse_psnr_known": 24.261183547377843,
+      "psnr_known_vs_input": 21.294589722132,
+      "shift_dx": -8,
+      "shift_dy": 1,
+      "shift_ncc": 0.8428256911567301,
+      "ncc_unshifted": 0.7732920827753147,
+      "psnr_known_shifted": 22.148124862061916,
+      "colour_gain": [
+        0.8608,
+        0.8281,
+        0.9153
+      ],
+      "colour_offset": [
+        11.24,
+        17.66,
+        7.16
+      ],
+      "psnr_known_colour": 21.027711797340494,
+      "shift_colour_gain": [
+        0.9513,
+        0.9148,
+        0.9981
+      ],
+      "shift_colour_offset": [
+        0.47,
+        7.69,
+        -2.36
+      ],
+      "psnr_known_shift_colour": 22.33478737339983,
+      "psnr_all": 19.11051868513259,
+      "psnr_all_colour": 19.357800413847134,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.63767,
+        "-3": 0.70687,
+        "-2": 0.77131,
+        "-1": 0.81817,
+        "0": 0.77976
+      }
+    },
+    {
+      "sample": "Town05_000776",
+      "move_type": "lateral",
+      "delta_pitch": 7.74,
+      "delta_yaw": 1.02,
+      "delta_mag": 7.81,
+      "shift_m": 2.79,
+      "known_frac": 0.7526,
+      "psnr_known": 20.12964610035445,
+      "coarse_psnr_known": 21.316869470928673,
+      "psnr_known_vs_input": 20.022753069505434,
+      "shift_dx": 0,
+      "shift_dy": 1,
+      "shift_ncc": 0.7023353574146293,
+      "ncc_unshifted": 0.702251546674724,
+      "psnr_known_shifted": 20.180418098964775,
+      "colour_gain": [
+        0.8374,
+        0.7647,
+        0.7761
+      ],
+      "colour_offset": [
+        23.25,
+        32.84,
+        28.59
+      ],
+      "psnr_known_colour": 20.402854863176824,
+      "shift_colour_gain": [
+        0.8443,
+        0.7721,
+        0.7817
+      ],
+      "shift_colour_offset": [
+        22.43,
+        32.0,
+        28.0
+      ],
+      "psnr_known_shift_colour": 20.442466169106236,
+      "psnr_all": 19.45184696437458,
+      "psnr_all_colour": 19.75204753179702,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.53614,
+        "-3": 0.57064,
+        "-2": 0.62252,
+        "-1": 0.67465,
+        "0": 0.7021
+      }
+    },
+    {
+      "sample": "Town05_000777",
+      "move_type": "lateral",
+      "delta_pitch": 5.12,
+      "delta_yaw": 9.09,
+      "delta_mag": 10.43,
+      "shift_m": 2.66,
+      "known_frac": 0.7506,
+      "psnr_known": 24.683655109843375,
+      "coarse_psnr_known": 27.391965789837194,
+      "psnr_known_vs_input": 25.190394566320645,
+      "shift_dx": 0,
+      "shift_dy": 1,
+      "shift_ncc": 0.8669852191479782,
+      "ncc_unshifted": 0.8613729942294839,
+      "psnr_known_shifted": 24.830580309173996,
+      "colour_gain": [
+        1.0017,
+        0.9784,
+        0.9988
+      ],
+      "colour_offset": [
+        2.04,
+        6.4,
+        1.74
+      ],
+      "psnr_known_colour": 24.827008937261358,
+      "shift_colour_gain": [
+        1.0162,
+        0.9934,
+        1.0089
+      ],
+      "shift_colour_offset": [
+        0.2,
+        4.58,
+        0.51
+      ],
+      "psnr_known_shift_colour": 24.984998052363757,
+      "psnr_all": 20.729422501436396,
+      "psnr_all_colour": 20.990749269007033,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.81095,
+        "-3": 0.8359,
+        "-2": 0.85403,
+        "-1": 0.8632,
+        "0": 0.86046
+      }
+    },
+    {
+      "sample": "Town05_000791",
+      "move_type": "orbit",
+      "delta_pitch": 18.2,
+      "delta_yaw": -20.02,
+      "delta_mag": 27.05,
+      "shift_m": 5.27,
+      "known_frac": 0.7939,
+      "psnr_known": 17.93775357406831,
+      "coarse_psnr_known": 21.749139156535477,
+      "psnr_known_vs_input": 17.666379444093575,
+      "shift_dx": -4,
+      "shift_dy": 4,
+      "shift_ncc": 0.5537891367655675,
+      "ncc_unshifted": 0.49870855436304046,
+      "psnr_known_shifted": 18.240931791729956,
+      "colour_gain": [
+        0.5994,
+        0.5395,
+        0.4878
+      ],
+      "colour_offset": [
+        40.81,
+        46.18,
+        49.93
+      ],
+      "psnr_known_colour": 19.209667550663973,
+      "shift_colour_gain": [
+        0.6415,
+        0.5808,
+        0.5244
+      ],
+      "shift_colour_offset": [
+        35.51,
+        41.3,
+        45.64
+      ],
+      "psnr_known_shift_colour": 19.42776152940856,
+      "psnr_all": 17.10074444473221,
+      "psnr_all_colour": 18.666368994812117,
+      "frame_best_offset": -2,
+      "frame_ncc": {
+        "-4": 0.46276,
+        "-3": 0.49458,
+        "-2": 0.5237,
+        "-1": 0.51547,
+        "0": 0.5063
+      }
+    },
+    {
+      "sample": "Town05_000793",
+      "move_type": "inplace",
+      "delta_pitch": 4.33,
+      "delta_yaw": -23.84,
+      "delta_mag": 24.23,
+      "shift_m": 3.06,
+      "known_frac": 0.4552,
+      "psnr_known": 17.0644186242967,
+      "coarse_psnr_known": 21.810458034982073,
+      "psnr_known_vs_input": 16.71960260319381,
+      "shift_dx": -8,
+      "shift_dy": 2,
+      "shift_ncc": 0.4685636330938932,
+      "ncc_unshifted": 0.39809302748409126,
+      "psnr_known_shifted": 17.664690858391282,
+      "colour_gain": [
+        0.5048,
+        0.4301,
+        0.4492
+      ],
+      "colour_offset": [
+        60.6,
+        67.29,
+        59.6
+      ],
+      "psnr_known_colour": 18.53475120061683,
+      "shift_colour_gain": [
+        0.5817,
+        0.4973,
+        0.5221
+      ],
+      "shift_colour_offset": [
+        50.09,
+        58.7,
+        50.76
+      ],
+      "psnr_known_shift_colour": 18.90391663240802,
+      "psnr_all": 15.479961999898695,
+      "psnr_all_colour": 17.30226202958573,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.31204,
+        "-3": 0.36179,
+        "-2": 0.43096,
+        "-1": 0.45019,
+        "0": 0.40639
+      }
+    },
+    {
+      "sample": "Town05_000806",
+      "move_type": "orbit",
+      "delta_pitch": 6.03,
+      "delta_yaw": 40.07,
+      "delta_mag": 40.52,
+      "shift_m": 6.16,
+      "known_frac": 0.44,
+      "psnr_known": 17.956883162867218,
+      "coarse_psnr_known": 17.187584617346797,
+      "psnr_known_vs_input": 18.358147314619266,
+      "shift_dx": 6,
+      "shift_dy": 1,
+      "shift_ncc": 0.6248803932364035,
+      "ncc_unshifted": 0.6055143921851306,
+      "psnr_known_shifted": 17.907474065999335,
+      "colour_gain": [
+        0.656,
+        0.6288,
+        0.692
+      ],
+      "colour_offset": [
+        32.1,
+        40.89,
+        26.76
+      ],
+      "psnr_known_colour": 18.645280631404376,
+      "shift_colour_gain": [
+        0.6551,
+        0.6389,
+        0.6911
+      ],
+      "shift_colour_offset": [
+        31.72,
+        39.36,
+        26.36
+      ],
+      "psnr_known_shift_colour": 18.588621303361965,
+      "psnr_all": 16.581489891594494,
+      "psnr_all_colour": 16.57003877721189,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.57787,
+        "-3": 0.60116,
+        "-2": 0.59933,
+        "-1": 0.63777,
+        "0": 0.61285
+      }
+    },
+    {
+      "sample": "Town05_000809",
+      "move_type": "inplace",
+      "delta_pitch": 8.11,
+      "delta_yaw": -23.68,
+      "delta_mag": 25.03,
+      "shift_m": 2.22,
+      "known_frac": 0.6029,
+      "psnr_known": 19.20726572459491,
+      "coarse_psnr_known": 22.431668365792262,
+      "psnr_known_vs_input": 19.408995387419257,
+      "shift_dx": 0,
+      "shift_dy": 1,
+      "shift_ncc": 0.7494836308137288,
+      "ncc_unshifted": 0.734607738671229,
+      "psnr_known_shifted": 19.299345087626,
+      "colour_gain": [
+        0.7792,
+        0.7508,
+        0.7693
+      ],
+      "colour_offset": [
+        9.22,
+        12.56,
+        8.57
+      ],
+      "psnr_known_colour": 22.050823819119945,
+      "shift_colour_gain": [
+        0.7922,
+        0.7661,
+        0.778
+      ],
+      "shift_colour_offset": [
+        7.56,
+        10.67,
+        7.48
+      ],
+      "psnr_known_shift_colour": 22.203321370126066,
+      "psnr_all": 15.998696534610701,
+      "psnr_all_colour": 17.88376160467958,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.56802,
+        "-3": 0.61359,
+        "-2": 0.64918,
+        "-1": 0.70873,
+        "0": 0.74506
+      }
+    },
+    {
+      "sample": "Town05_000824",
+      "move_type": "lateral",
+      "delta_pitch": 16.96,
+      "delta_yaw": -8.23,
+      "delta_mag": 18.85,
+      "shift_m": 3.74,
+      "known_frac": 0.5202,
+      "psnr_known": 17.594012485701782,
+      "coarse_psnr_known": 19.53294038133309,
+      "psnr_known_vs_input": 17.97866598037027,
+      "shift_dx": 0,
+      "shift_dy": 2,
+      "shift_ncc": 0.8365598725333369,
+      "ncc_unshifted": 0.8176464487689988,
+      "psnr_known_shifted": 17.692564614403302,
+      "colour_gain": [
+        0.6816,
+        0.6855,
+        0.7505
+      ],
+      "colour_offset": [
+        16.1,
+        15.39,
+        7.78
+      ],
+      "psnr_known_colour": 19.80256349674078,
+      "shift_colour_gain": [
+        0.6889,
+        0.6913,
+        0.7517
+      ],
+      "shift_colour_offset": [
+        15.26,
+        14.92,
+        7.9
+      ],
+      "psnr_known_shift_colour": 19.90610259232571,
+      "psnr_all": 14.993731031137177,
+      "psnr_all_colour": 17.09753644653319,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.24107,
+        "-3": 0.35199,
+        "-2": 0.48789,
+        "-1": 0.6752,
+        "0": 0.83036
+      }
+    },
+    {
+      "sample": "Town05_000832",
+      "move_type": "lateral",
+      "delta_pitch": 16.07,
+      "delta_yaw": 9.7,
+      "delta_mag": 18.77,
+      "shift_m": 4.09,
+      "known_frac": 0.5381,
+      "psnr_known": 14.912973177244208,
+      "coarse_psnr_known": 16.034061523679117,
+      "psnr_known_vs_input": 14.79134622631548,
+      "shift_dx": 2,
+      "shift_dy": 1,
+      "shift_ncc": 0.6095360653693004,
+      "ncc_unshifted": 0.5991660517211758,
+      "psnr_known_shifted": 14.99276476909596,
+      "colour_gain": [
+        0.689,
+        0.6674,
+        0.687
+      ],
+      "colour_offset": [
+        35.34,
+        39.09,
+        34.36
+      ],
+      "psnr_known_colour": 15.552977313970986,
+      "shift_colour_gain": [
+        0.6938,
+        0.6705,
+        0.6874
+      ],
+      "shift_colour_offset": [
+        34.32,
+        38.37,
+        33.92
+      ],
+      "psnr_known_shift_colour": 15.637286558078392,
+      "psnr_all": 12.633873622594741,
+      "psnr_all_colour": 13.602369935857492,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.4382,
+        "-3": 0.46911,
+        "-2": 0.52331,
+        "-1": 0.59609,
+        "0": 0.60163
+      }
+    },
+    {
+      "sample": "Town05_000851",
+      "move_type": "orbit",
+      "delta_pitch": 2.35,
+      "delta_yaw": -29.55,
+      "delta_mag": 29.64,
+      "shift_m": 2.77,
+      "known_frac": 0.5331,
+      "psnr_known": 17.842895042946406,
+      "coarse_psnr_known": 17.873479509207804,
+      "psnr_known_vs_input": 15.423970212490879,
+      "shift_dx": 0,
+      "shift_dy": 3,
+      "shift_ncc": 0.5810335977896138,
+      "ncc_unshifted": 0.44384186625168226,
+      "psnr_known_shifted": 19.7566691234675,
+      "colour_gain": [
+        0.509,
+        0.4565,
+        0.3452
+      ],
+      "colour_offset": [
+        79.44,
+        82.04,
+        89.63
+      ],
+      "psnr_known_colour": 20.14739523631563,
+      "shift_colour_gain": [
+        0.6658,
+        0.6435,
+        0.5744
+      ],
+      "shift_colour_offset": [
+        57.94,
+        58.26,
+        61.71
+      ],
+      "psnr_known_shift_colour": 21.817664849159133,
+      "psnr_all": 16.132489504054742,
+      "psnr_all_colour": 16.050257841448296,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.42756,
+        "-3": 0.43804,
+        "-2": 0.43797,
+        "-1": 0.43326,
+        "0": 0.44084
+      }
+    },
+    {
+      "sample": "Town05_000872",
+      "move_type": "lateral",
+      "delta_pitch": 6.59,
+      "delta_yaw": 7.64,
+      "delta_mag": 10.08,
+      "shift_m": 3.11,
+      "known_frac": 0.8154,
+      "psnr_known": 18.25312275257963,
+      "coarse_psnr_known": 22.037145658064144,
+      "psnr_known_vs_input": 18.668634991689764,
+      "shift_dx": 1,
+      "shift_dy": 2,
+      "shift_ncc": 0.6636338081477351,
+      "ncc_unshifted": 0.6532800024125306,
+      "psnr_known_shifted": 18.359082581280003,
+      "colour_gain": [
+        0.6646,
+        0.5803,
+        0.6664
+      ],
+      "colour_offset": [
+        36.59,
+        46.46,
+        30.46
+      ],
+      "psnr_known_colour": 19.139929353247037,
+      "shift_colour_gain": [
+        0.675,
+        0.5881,
+        0.6755
+      ],
+      "shift_colour_offset": [
+        35.34,
+        45.64,
+        29.6
+      ],
+      "psnr_known_shift_colour": 19.20919246693999,
+      "psnr_all": 17.10938861887395,
+      "psnr_all_colour": 17.58355023076634,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.57814,
+        "-3": 0.62758,
+        "-2": 0.6415,
+        "-1": 0.65253,
+        "0": 0.65621
+      }
+    },
+    {
+      "sample": "Town05_000886",
+      "move_type": "lateral",
+      "delta_pitch": 10.1,
+      "delta_yaw": -4.39,
+      "delta_mag": 11.02,
+      "shift_m": 3.12,
+      "known_frac": 0.7539,
+      "psnr_known": 19.452416764929325,
+      "coarse_psnr_known": 20.926047644223395,
+      "psnr_known_vs_input": 19.21005227629315,
+      "shift_dx": 1,
+      "shift_dy": 1,
+      "shift_ncc": 0.8067659365035356,
+      "ncc_unshifted": 0.7951242123382724,
+      "psnr_known_shifted": 19.641835663918688,
+      "colour_gain": [
+        0.9306,
+        0.8519,
+        0.8734
+      ],
+      "colour_offset": [
+        -7.96,
+        5.47,
+        1.72
+      ],
+      "psnr_known_colour": 20.507646582187675,
+      "shift_colour_gain": [
+        0.9379,
+        0.8717,
+        0.8928
+      ],
+      "shift_colour_offset": [
+        -8.85,
+        3.47,
+        -0.0
+      ],
+      "psnr_known_shift_colour": 20.72188976681849,
+      "psnr_all": 19.051072913623543,
+      "psnr_all_colour": 19.207333809787272,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.58891,
+        "-3": 0.6382,
+        "-2": 0.69125,
+        "-1": 0.74937,
+        "0": 0.79912
+      }
+    },
+    {
+      "sample": "Town05_000889",
+      "move_type": "inplace",
+      "delta_pitch": 9.21,
+      "delta_yaw": 9.96,
+      "delta_mag": 13.57,
+      "shift_m": 1.3,
+      "known_frac": 0.7773,
+      "psnr_known": 19.087650764071117,
+      "coarse_psnr_known": 26.35497289387883,
+      "psnr_known_vs_input": 19.558887469885956,
+      "shift_dx": 0,
+      "shift_dy": 8,
+      "shift_ncc": 0.8345134206756494,
+      "ncc_unshifted": 0.8311443374679404,
+      "psnr_known_shifted": 19.33643466495865,
+      "colour_gain": [
+        0.8046,
+        0.7761,
+        0.7044
+      ],
+      "colour_offset": [
+        10.84,
+        12.96,
+        18.89
+      ],
+      "psnr_known_colour": 21.2550908368273,
+      "shift_colour_gain": [
+        0.8287,
+        0.7962,
+        0.7244
+      ],
+      "shift_colour_offset": [
+        8.89,
+        11.47,
+        17.14
+      ],
+      "psnr_known_shift_colour": 21.226328933407416,
+      "psnr_all": 18.744988758356193,
+      "psnr_all_colour": 20.04198669011679,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.81296,
+        "-3": 0.82134,
+        "-2": 0.82733,
+        "-1": 0.83169,
+        "0": 0.83092
+      }
+    },
+    {
+      "sample": "Town05_000899",
+      "move_type": "orbit",
+      "delta_pitch": 7.02,
+      "delta_yaw": -21.62,
+      "delta_mag": 22.73,
+      "shift_m": 5.16,
+      "known_frac": 0.7293,
+      "psnr_known": 18.449196709113743,
+      "coarse_psnr_known": 20.260299442943914,
+      "psnr_known_vs_input": 18.878003460035234,
+      "shift_dx": 0,
+      "shift_dy": 1,
+      "shift_ncc": 0.765608613745922,
+      "ncc_unshifted": 0.7568028859545773,
+      "psnr_known_shifted": 18.48637350252866,
+      "colour_gain": [
+        1.0233,
+        0.8854,
+        1.0163
+      ],
+      "colour_offset": [
+        9.11,
+        30.57,
+        10.66
+      ],
+      "psnr_known_colour": 19.438760631597695,
+      "shift_colour_gain": [
+        1.027,
+        0.8891,
+        1.0205
+      ],
+      "shift_colour_offset": [
+        8.44,
+        29.96,
+        9.95
+      ],
+      "psnr_known_shift_colour": 19.45189567507245,
+      "psnr_all": 18.237741085357882,
+      "psnr_all_colour": 19.484523158383396,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.69118,
+        "-3": 0.71413,
+        "-2": 0.73697,
+        "-1": 0.76571,
+        "0": 0.76012
+      }
+    },
+    {
+      "sample": "Town05_000920",
+      "move_type": "lateral",
+      "delta_pitch": 12.28,
+      "delta_yaw": 7.64,
+      "delta_mag": 14.47,
+      "shift_m": 3.47,
+      "known_frac": 0.7853,
+      "psnr_known": 16.28441025194035,
+      "coarse_psnr_known": 16.39208196503877,
+      "psnr_known_vs_input": 18.536048712223284,
+      "shift_dx": 1,
+      "shift_dy": 3,
+      "shift_ncc": 0.7817928752006011,
+      "ncc_unshifted": 0.7655524984050274,
+      "psnr_known_shifted": 16.290960184544826,
+      "colour_gain": [
+        0.5763,
+        0.5506,
+        0.6117
+      ],
+      "colour_offset": [
+        72.2,
+        75.51,
+        66.47
+      ],
+      "psnr_known_colour": 18.79647382157209,
+      "shift_colour_gain": [
+        0.5735,
+        0.5486,
+        0.6092
+      ],
+      "shift_colour_offset": [
+        72.18,
+        75.45,
+        66.39
+      ],
+      "psnr_known_shift_colour": 18.738113122100057,
+      "psnr_all": 16.949665109153567,
+      "psnr_all_colour": 19.419188081198683,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.71389,
+        "-3": 0.73739,
+        "-2": 0.75953,
+        "-1": 0.77407,
+        "0": 0.76784
+      }
+    },
+    {
+      "sample": "Town05_000946",
+      "move_type": "lateral",
+      "delta_pitch": 4.13,
+      "delta_yaw": 9.43,
+      "delta_mag": 10.3,
+      "shift_m": 2.65,
+      "known_frac": 0.7339,
+      "psnr_known": 18.12388289600385,
+      "coarse_psnr_known": 23.02862048233079,
+      "psnr_known_vs_input": 18.00750282717045,
+      "shift_dx": 0,
+      "shift_dy": 1,
+      "shift_ncc": 0.6406586668630813,
+      "ncc_unshifted": 0.6402669397193211,
+      "psnr_known_shifted": 18.14930374185047,
+      "colour_gain": [
+        0.7777,
+        0.7273,
+        0.664
+      ],
+      "colour_offset": [
+        38.31,
+        44.43,
+        52.53
+      ],
+      "psnr_known_colour": 18.94064580427932,
+      "shift_colour_gain": [
+        0.7752,
+        0.7263,
+        0.6639
+      ],
+      "shift_colour_offset": [
+        38.51,
+        44.47,
+        52.51
+      ],
+      "psnr_known_shift_colour": 18.968447408188474,
+      "psnr_all": 19.068264622553148,
+      "psnr_all_colour": 19.90820237470593,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.59016,
+        "-3": 0.60291,
+        "-2": 0.61658,
+        "-1": 0.63329,
+        "0": 0.64103
+      }
+    },
+    {
+      "sample": "Town05_000954",
+      "move_type": "inplace",
+      "delta_pitch": 17.5,
+      "delta_yaw": 14.04,
+      "delta_mag": 22.44,
+      "shift_m": 2.01,
+      "known_frac": 0.762,
+      "psnr_known": 21.16752132240034,
+      "coarse_psnr_known": 19.39143432035848,
+      "psnr_known_vs_input": 18.016830328223378,
+      "shift_dx": 1,
+      "shift_dy": 1,
+      "shift_ncc": 0.7070684345866866,
+      "ncc_unshifted": 0.6947862123436576,
+      "psnr_known_shifted": 21.385915458113864,
+      "colour_gain": [
+        1.0186,
+        0.9766,
+        1.0289
+      ],
+      "colour_offset": [
+        3.47,
+        11.32,
+        1.5
+      ],
+      "psnr_known_colour": 21.585929001858393,
+      "shift_colour_gain": [
+        1.0413,
+        1.0004,
+        1.0483
+      ],
+      "shift_colour_offset": [
+        -0.16,
+        7.64,
+        -1.53
+      ],
+      "psnr_known_shift_colour": 21.81681809702377,
+      "psnr_all": 19.31862989756957,
+      "psnr_all_colour": 19.320196086171283,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.3976,
+        "-3": 0.44157,
+        "-2": 0.50346,
+        "-1": 0.61298,
+        "0": 0.69647
+      }
+    },
+    {
+      "sample": "Town05_001002",
+      "move_type": "orbit",
+      "delta_pitch": 16.46,
+      "delta_yaw": 43.2,
+      "delta_mag": 46.23,
+      "shift_m": 5.1,
+      "known_frac": 0.594,
+      "psnr_known": 15.112914496446518,
+      "coarse_psnr_known": 14.736367171029677,
+      "psnr_known_vs_input": 17.595621850372257,
+      "shift_dx": 0,
+      "shift_dy": 1,
+      "shift_ncc": 0.680332737720732,
+      "ncc_unshifted": 0.6646551298689027,
+      "psnr_known_shifted": 15.168624833667973,
+      "colour_gain": [
+        0.4691,
+        0.4781,
+        0.4762
+      ],
+      "colour_offset": [
+        97.14,
+        95.82,
+        92.57
+      ],
+      "psnr_known_colour": 18.170634281867425,
+      "shift_colour_gain": [
+        0.4786,
+        0.486,
+        0.4837
+      ],
+      "shift_colour_offset": [
+        95.85,
+        94.86,
+        91.53
+      ],
+      "psnr_known_shift_colour": 18.23036494161986,
+      "psnr_all": 12.2378809651466,
+      "psnr_all_colour": 13.050279392692929,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.47152,
+        "-3": 0.50722,
+        "-2": 0.55278,
+        "-1": 0.59203,
+        "0": 0.67498
+      }
+    },
+    {
+      "sample": "Town05_001006",
+      "move_type": "orbit",
+      "delta_pitch": 11.51,
+      "delta_yaw": -38.27,
+      "delta_mag": 39.96,
+      "shift_m": 6.43,
+      "known_frac": 0.6009,
+      "psnr_known": 18.408391176030435,
+      "coarse_psnr_known": 15.834406567529289,
+      "psnr_known_vs_input": 16.0674027017201,
+      "shift_dx": -8,
+      "shift_dy": 4,
+      "shift_ncc": 0.6998175918280188,
+      "ncc_unshifted": 0.6467650817709983,
+      "psnr_known_shifted": 18.409054451112073,
+      "colour_gain": [
+        0.737,
+        0.7354,
+        0.7291
+      ],
+      "colour_offset": [
+        41.62,
+        42.3,
+        41.71
+      ],
+      "psnr_known_colour": 19.07382734981422,
+      "shift_colour_gain": [
+        0.7274,
+        0.7235,
+        0.7214
+      ],
+      "shift_colour_offset": [
+        44.65,
+        45.74,
+        44.42
+      ],
+      "psnr_known_shift_colour": 19.25236228052364,
+      "psnr_all": 15.17028410293159,
+      "psnr_all_colour": 16.18394064979472,
+      "frame_best_offset": -2,
+      "frame_ncc": {
+        "-4": 0.69143,
+        "-3": 0.70304,
+        "-2": 0.70361,
+        "-1": 0.68393,
+        "0": 0.65063
+      }
+    },
+    {
+      "sample": "Town05_001008",
+      "move_type": "inplace",
+      "delta_pitch": 14.57,
+      "delta_yaw": -59.74,
+      "delta_mag": 61.49,
+      "shift_m": 2.83,
+      "known_frac": 0.1795,
+      "psnr_known": 18.935927174908176,
+      "coarse_psnr_known": 19.667441059338003,
+      "psnr_known_vs_input": 20.113970386821208,
+      "shift_dx": -6,
+      "shift_dy": 2,
+      "shift_ncc": 0.7615914303842812,
+      "ncc_unshifted": 0.7253445994116684,
+      "psnr_known_shifted": 19.68612482392128,
+      "colour_gain": [
+        0.5601,
+        0.5316,
+        0.6375
+      ],
+      "colour_offset": [
+        68.0,
+        71.49,
+        50.26
+      ],
+      "psnr_known_colour": 20.08325186861989,
+      "shift_colour_gain": [
+        0.6248,
+        0.6063,
+        0.7185
+      ],
+      "shift_colour_offset": [
+        57.66,
+        59.78,
+        37.7
+      ],
+      "psnr_known_shift_colour": 20.6179619011915,
+      "psnr_all": 12.61324976101896,
+      "psnr_all_colour": 15.251125679123074,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.14961,
+        "-3": 0.23248,
+        "-2": 0.42487,
+        "-1": 0.68382,
+        "0": 0.7321
+      }
+    },
+    {
+      "sample": "Town05_001013",
+      "move_type": "orbit",
+      "delta_pitch": 4.13,
+      "delta_yaw": 51.06,
+      "delta_mag": 51.22,
+      "shift_m": 6.65,
+      "known_frac": 0.4698,
+      "psnr_known": 20.36210692054478,
+      "coarse_psnr_known": 21.63371156654062,
+      "psnr_known_vs_input": 20.436006361433993,
+      "shift_dx": 1,
+      "shift_dy": 1,
+      "shift_ncc": 0.876032712910772,
+      "ncc_unshifted": 0.8454586144321761,
+      "psnr_known_shifted": 20.985712878767057,
+      "colour_gain": [
+        0.9856,
+        0.9512,
+        0.9235
+      ],
+      "colour_offset": [
+        -10.63,
+        -5.89,
+        -2.65
+      ],
+      "psnr_known_colour": 21.648605858327944,
+      "shift_colour_gain": [
+        1.0145,
+        0.9827,
+        0.9553
+      ],
+      "shift_colour_offset": [
+        -14.18,
+        -9.72,
+        -6.6
+      ],
+      "psnr_known_shift_colour": 22.452167825461693,
+      "psnr_all": 15.230897205072363,
+      "psnr_all_colour": 16.344528065249126,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.6317,
+        "-3": 0.66698,
+        "-2": 0.73054,
+        "-1": 0.81724,
+        "0": 0.85718
+      }
+    },
+    {
+      "sample": "Town05_001021",
+      "move_type": "orbit",
+      "delta_pitch": 12.81,
+      "delta_yaw": -52.22,
+      "delta_mag": 53.77,
+      "shift_m": 9.09,
+      "known_frac": 0.5878,
+      "psnr_known": 13.95057628332758,
+      "coarse_psnr_known": 17.774455245170092,
+      "psnr_known_vs_input": 14.624759723820757,
+      "shift_dx": -7,
+      "shift_dy": 0,
+      "shift_ncc": 0.44925970791539066,
+      "ncc_unshifted": 0.42472615925216073,
+      "psnr_known_shifted": 13.979523880819293,
+      "colour_gain": [
+        0.6876,
+        0.4849,
+        0.5117
+      ],
+      "colour_offset": [
+        38.85,
+        64.7,
+        51.98
+      ],
+      "psnr_known_colour": 14.53434792213451,
+      "shift_colour_gain": [
+        0.6918,
+        0.4837,
+        0.5208
+      ],
+      "shift_colour_offset": [
+        37.77,
+        64.39,
+        50.66
+      ],
+      "psnr_known_shift_colour": 14.55492453823328,
+      "psnr_all": 13.437277618439014,
+      "psnr_all_colour": 13.572598898961958,
+      "frame_best_offset": -2,
+      "frame_ncc": {
+        "-4": 0.43627,
+        "-3": 0.47213,
+        "-2": 0.49402,
+        "-1": 0.46251,
+        "0": 0.431
+      }
+    },
+    {
+      "sample": "Town05_001033",
+      "move_type": "inplace",
+      "delta_pitch": 0.21,
+      "delta_yaw": -45.17,
+      "delta_mag": 45.17,
+      "shift_m": 0.55,
+      "known_frac": 0.3322,
+      "psnr_known": 16.336048728715046,
+      "coarse_psnr_known": 21.57787742753026,
+      "psnr_known_vs_input": 17.421653818329673,
+      "shift_dx": 2,
+      "shift_dy": 2,
+      "shift_ncc": 0.7607480374652432,
+      "ncc_unshifted": 0.7290696616977019,
+      "psnr_known_shifted": 16.643242468499878,
+      "colour_gain": [
+        0.8657,
+        0.8501,
+        0.8228
+      ],
+      "colour_offset": [
+        20.69,
+        22.4,
+        26.24
+      ],
+      "psnr_known_colour": 16.48875889951161,
+      "shift_colour_gain": [
+        0.8809,
+        0.8705,
+        0.855
+      ],
+      "shift_colour_offset": [
+        18.89,
+        20.01,
+        22.31
+      ],
+      "psnr_known_shift_colour": 16.773001148682503,
+      "psnr_all": 14.105717770379119,
+      "psnr_all_colour": 14.052148081800047,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.33959,
+        "-3": 0.39835,
+        "-2": 0.44557,
+        "-1": 0.57828,
+        "0": 0.73601
+      }
+    },
+    {
+      "sample": "Town05_001043",
+      "move_type": "orbit",
+      "delta_pitch": 13.11,
+      "delta_yaw": 46.54,
+      "delta_mag": 48.35,
+      "shift_m": 2.82,
+      "known_frac": 0.4517,
+      "psnr_known": 15.533519619106498,
+      "coarse_psnr_known": 19.75819266755402,
+      "psnr_known_vs_input": 15.822776167067767,
+      "shift_dx": 4,
+      "shift_dy": -2,
+      "shift_ncc": 0.6885647317505642,
+      "ncc_unshifted": 0.6655047809322769,
+      "psnr_known_shifted": 15.868900798975648,
+      "colour_gain": [
+        0.5945,
+        0.6439,
+        0.6606
+      ],
+      "colour_offset": [
+        65.17,
+        55.31,
+        52.72
+      ],
+      "psnr_known_colour": 16.74958689607823,
+      "shift_colour_gain": [
+        0.6185,
+        0.674,
+        0.6936
+      ],
+      "shift_colour_offset": [
+        61.61,
+        50.96,
+        47.92
+      ],
+      "psnr_known_shift_colour": 16.951494141378493,
+      "psnr_all": 14.813975908422812,
+      "psnr_all_colour": 16.036122425375176,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.39412,
+        "-3": 0.49763,
+        "-2": 0.61531,
+        "-1": 0.67463,
+        "0": 0.67691
+      }
+    },
+    {
+      "sample": "Town05_001058",
+      "move_type": "inplace",
+      "delta_pitch": 19.56,
+      "delta_yaw": 50.47,
+      "delta_mag": 54.13,
+      "shift_m": 1.81,
+      "known_frac": 0.3162,
+      "psnr_known": 18.328988860870034,
+      "coarse_psnr_known": 22.820100268165483,
+      "psnr_known_vs_input": 18.682214188393157,
+      "shift_dx": 2,
+      "shift_dy": 4,
+      "shift_ncc": 0.8630455669895015,
+      "ncc_unshifted": 0.7860957027694347,
+      "psnr_known_shifted": 19.81150178101696,
+      "colour_gain": [
+        0.7368,
+        0.7537,
+        0.7571
+      ],
+      "colour_offset": [
+        49.66,
+        46.03,
+        44.59
+      ],
+      "psnr_known_colour": 19.5136097444407,
+      "shift_colour_gain": [
+        0.8212,
+        0.8302,
+        0.8255
+      ],
+      "shift_colour_offset": [
+        36.43,
+        34.35,
+        34.15
+      ],
+      "psnr_known_shift_colour": 20.890103651082192,
+      "psnr_all": 11.187786475266927,
+      "psnr_all_colour": 12.989424687246078,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.53744,
+        "-3": 0.57182,
+        "-2": 0.61089,
+        "-1": 0.69295,
+        "0": 0.79277
+      }
+    },
+    {
+      "sample": "Town05_001096",
+      "move_type": "orbit",
+      "delta_pitch": 14.74,
+      "delta_yaw": 56.0,
+      "delta_mag": 57.9,
+      "shift_m": 6.55,
+      "known_frac": 0.5067,
+      "psnr_known": 14.618780988347028,
+      "coarse_psnr_known": 16.243500040693263,
+      "psnr_known_vs_input": 12.809076750962817,
+      "shift_dx": 2,
+      "shift_dy": -2,
+      "shift_ncc": 0.39950057780510617,
+      "ncc_unshifted": 0.3863470436844727,
+      "psnr_known_shifted": 14.752416129916533,
+      "colour_gain": [
+        0.5027,
+        0.4893,
+        0.478
+      ],
+      "colour_offset": [
+        35.51,
+        35.89,
+        38.04
+      ],
+      "psnr_known_colour": 17.007272172427356,
+      "shift_colour_gain": [
+        0.5176,
+        0.5062,
+        0.497
+      ],
+      "shift_colour_offset": [
+        33.66,
+        33.94,
+        35.81
+      ],
+      "psnr_known_shift_colour": 17.12329791218332,
+      "psnr_all": 13.656332020895373,
+      "psnr_all_colour": 16.697057460245283,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.34213,
+        "-3": 0.36889,
+        "-2": 0.3764,
+        "-1": 0.40258,
+        "0": 0.38572
+      }
+    },
+    {
+      "sample": "Town05_001104",
+      "move_type": "orbit",
+      "delta_pitch": 7.3,
+      "delta_yaw": -45.63,
+      "delta_mag": 46.21,
+      "shift_m": 9.61,
+      "known_frac": 0.5952,
+      "psnr_known": 15.882457662536897,
+      "coarse_psnr_known": 19.208645087477965,
+      "psnr_known_vs_input": 15.740422992102733,
+      "shift_dx": -1,
+      "shift_dy": 1,
+      "shift_ncc": 0.7303006770723256,
+      "ncc_unshifted": 0.7289451404984316,
+      "psnr_known_shifted": 15.937380570771209,
+      "colour_gain": [
+        0.8329,
+        0.7087,
+        0.7668
+      ],
+      "colour_offset": [
+        33.19,
+        53.73,
+        38.92
+      ],
+      "psnr_known_colour": 16.654271901992782,
+      "shift_colour_gain": [
+        0.8372,
+        0.715,
+        0.7712
+      ],
+      "shift_colour_offset": [
+        32.72,
+        53.0,
+        38.5
+      ],
+      "psnr_known_shift_colour": 16.71621880956767,
+      "psnr_all": 14.471747625148216,
+      "psnr_all_colour": 15.02199835921649,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.6557,
+        "-3": 0.68956,
+        "-2": 0.71784,
+        "-1": 0.73798,
+        "0": 0.73291
+      }
+    },
+    {
+      "sample": "Town05_001124",
+      "move_type": "inplace",
+      "delta_pitch": 5.32,
+      "delta_yaw": 40.92,
+      "delta_mag": 41.27,
+      "shift_m": 1.02,
+      "known_frac": 0.4296,
+      "psnr_known": 22.203197883485046,
+      "coarse_psnr_known": 23.44398378027236,
+      "psnr_known_vs_input": 22.783193900893174,
+      "shift_dx": -1,
+      "shift_dy": 2,
+      "shift_ncc": 0.907538688886746,
+      "ncc_unshifted": 0.8954843562896242,
+      "psnr_known_shifted": 22.8990352580975,
+      "colour_gain": [
+        0.9718,
+        0.9798,
+        0.9546
+      ],
+      "colour_offset": [
+        0.89,
+        0.6,
+        3.96
+      ],
+      "psnr_known_colour": 22.234808928000213,
+      "shift_colour_gain": [
+        0.9839,
+        0.9925,
+        0.9662
+      ],
+      "shift_colour_offset": [
+        -0.32,
+        -0.62,
+        2.89
+      ],
+      "psnr_known_shift_colour": 22.932188432791225,
+      "psnr_all": 18.402890946452015,
+      "psnr_all_colour": 18.535353352296863,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.36027,
+        "-3": 0.40334,
+        "-2": 0.42301,
+        "-1": 0.59506,
+        "0": 0.90296
+      }
+    },
+    {
+      "sample": "Town05_001150",
+      "move_type": "inplace",
+      "delta_pitch": 13.01,
+      "delta_yaw": 58.42,
+      "delta_mag": 59.85,
+      "shift_m": 2.66,
+      "known_frac": 0.1926,
+      "psnr_known": 18.382647604574135,
+      "coarse_psnr_known": 22.405705342658173,
+      "psnr_known_vs_input": 19.34009868764766,
+      "shift_dx": -2,
+      "shift_dy": 2,
+      "shift_ncc": 0.7183600953652084,
+      "ncc_unshifted": 0.6217274741567782,
+      "psnr_known_shifted": 19.58930856325075,
+      "colour_gain": [
+        0.5856,
+        0.509,
+        0.4969
+      ],
+      "colour_offset": [
+        52.15,
+        56.15,
+        60.2
+      ],
+      "psnr_known_colour": 19.431089168648466,
+      "shift_colour_gain": [
+        0.7116,
+        0.6445,
+        0.6052
+      ],
+      "shift_colour_offset": [
+        36.52,
+        40.15,
+        47.31
+      ],
+      "psnr_known_shift_colour": 20.316739991585912,
+      "psnr_all": 15.6741709372149,
+      "psnr_all_colour": 17.665957692111437,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.08139,
+        "-3": 0.08159,
+        "-2": 0.17999,
+        "-1": 0.32794,
+        "0": 0.62201
+      }
+    },
+    {
+      "sample": "Town05_001181",
+      "move_type": "orbit",
+      "delta_pitch": 6.46,
+      "delta_yaw": 62.6,
+      "delta_mag": 62.93,
+      "shift_m": 9.93,
+      "known_frac": 0.4844,
+      "psnr_known": 19.756798738598874,
+      "coarse_psnr_known": 21.2065599263937,
+      "psnr_known_vs_input": 18.935206301590423,
+      "shift_dx": 8,
+      "shift_dy": -1,
+      "shift_ncc": 0.7490633560998176,
+      "ncc_unshifted": 0.7115162211873521,
+      "psnr_known_shifted": 20.42335624891073,
+      "colour_gain": [
+        0.8611,
+        0.8559,
+        0.8451
+      ],
+      "colour_offset": [
+        26.06,
+        27.66,
+        26.31
+      ],
+      "psnr_known_colour": 20.295501844864972,
+      "shift_colour_gain": [
+        0.8905,
+        0.8902,
+        0.8824
+      ],
+      "shift_colour_offset": [
+        22.84,
+        24.12,
+        22.5
+      ],
+      "psnr_known_shift_colour": 21.118561582886333,
+      "psnr_all": 17.120598723693526,
+      "psnr_all_colour": 17.7567344251236,
+      "frame_best_offset": -2,
+      "frame_ncc": {
+        "-4": 0.68806,
+        "-3": 0.7004,
+        "-2": 0.73599,
+        "-1": 0.73498,
+        "0": 0.71581
+      }
+    },
+    {
+      "sample": "Town05_001204",
+      "move_type": "inplace",
+      "delta_pitch": 15.8,
+      "delta_yaw": 41.8,
+      "delta_mag": 44.68,
+      "shift_m": 3.54,
+      "known_frac": 0.3967,
+      "psnr_known": 13.974111091435873,
+      "coarse_psnr_known": 17.76993061162885,
+      "psnr_known_vs_input": 15.53410799328126,
+      "shift_dx": -1,
+      "shift_dy": 3,
+      "shift_ncc": 0.6021102569189484,
+      "ncc_unshifted": 0.563611376454098,
+      "psnr_known_shifted": 14.202032694499781,
+      "colour_gain": [
+        0.3031,
+        0.3051,
+        0.3125
+      ],
+      "colour_offset": [
+        112.9,
+        111.55,
+        109.58
+      ],
+      "psnr_known_colour": 17.5770232793799,
+      "shift_colour_gain": [
+        0.3362,
+        0.3426,
+        0.3487
+      ],
+      "shift_colour_offset": [
+        108.62,
+        106.88,
+        105.05
+      ],
+      "psnr_known_shift_colour": 17.736895586208345,
+      "psnr_all": 13.221258670701319,
+      "psnr_all_colour": 13.847304620626456,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.06468,
+        "-3": 0.14248,
+        "-2": 0.30126,
+        "-1": 0.44967,
+        "0": 0.56977
+      }
+    },
+    {
+      "sample": "Town05_001210",
+      "move_type": "orbit",
+      "delta_pitch": 13.68,
+      "delta_yaw": 61.15,
+      "delta_mag": 62.66,
+      "shift_m": 7.99,
+      "known_frac": 0.6472,
+      "psnr_known": 17.477177509871694,
+      "coarse_psnr_known": 22.4368068552388,
+      "psnr_known_vs_input": 18.096912182107918,
+      "shift_dx": -1,
+      "shift_dy": 0,
+      "shift_ncc": 0.6647362162562321,
+      "ncc_unshifted": 0.6630378691057573,
+      "psnr_known_shifted": 17.48260255089754,
+      "colour_gain": [
+        0.7528,
+        0.7414,
+        0.6573
+      ],
+      "colour_offset": [
+        16.44,
+        14.78,
+        20.95
+      ],
+      "psnr_known_colour": 18.807086359844764,
+      "shift_colour_gain": [
+        0.7511,
+        0.7426,
+        0.6593
+      ],
+      "shift_colour_offset": [
+        16.67,
+        14.7,
+        20.78
+      ],
+      "psnr_known_shift_colour": 18.80439056702338,
+      "psnr_all": 16.999532864134984,
+      "psnr_all_colour": 18.194655853807646,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.41685,
+        "-3": 0.46001,
+        "-2": 0.51501,
+        "-1": 0.59296,
+        "0": 0.67422
+      }
+    },
+    {
+      "sample": "Town05_001216",
+      "move_type": "inplace",
+      "delta_pitch": 3.6,
+      "delta_yaw": 58.09,
+      "delta_mag": 58.2,
+      "shift_m": 1.82,
+      "known_frac": 0.1682,
+      "psnr_known": 16.603601483952822,
+      "coarse_psnr_known": 18.649210495032467,
+      "psnr_known_vs_input": 17.836675722677725,
+      "shift_dx": 6,
+      "shift_dy": 1,
+      "shift_ncc": 0.7405483777258205,
+      "ncc_unshifted": 0.7000671978934037,
+      "psnr_known_shifted": 17.46647372225308,
+      "colour_gain": [
+        0.6031,
+        0.514,
+        0.6138
+      ],
+      "colour_offset": [
+        49.25,
+        67.39,
+        47.6
+      ],
+      "psnr_known_colour": 18.325922940185286,
+      "shift_colour_gain": [
+        0.6935,
+        0.5767,
+        0.6736
+      ],
+      "shift_colour_offset": [
+        38.62,
+        60.67,
+        41.49
+      ],
+      "psnr_known_shift_colour": 19.062418723097284,
+      "psnr_all": 18.494025588719325,
+      "psnr_all_colour": 19.00158287919585,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.33488,
+        "-3": 0.41871,
+        "-2": 0.53178,
+        "-1": 0.63352,
+        "0": 0.70806
+      }
+    },
+    {
+      "sample": "Town05_001239",
+      "move_type": "inplace",
+      "delta_pitch": 5.75,
+      "delta_yaw": 42.59,
+      "delta_mag": 42.98,
+      "shift_m": 2.66,
+      "known_frac": 0.3669,
+      "psnr_known": 16.147504023027295,
+      "coarse_psnr_known": 16.14314871101214,
+      "psnr_known_vs_input": 17.05901161642388,
+      "shift_dx": 1,
+      "shift_dy": 1,
+      "shift_ncc": 0.44251460643255053,
+      "ncc_unshifted": 0.4391591923842886,
+      "psnr_known_shifted": 16.12036916481234,
+      "colour_gain": [
+        0.7833,
+        0.6903,
+        0.6518
+      ],
+      "colour_offset": [
+        21.8,
+        33.73,
+        28.44
+      ],
+      "psnr_known_colour": 16.41000248810648,
+      "shift_colour_gain": [
+        0.7749,
+        0.6819,
+        0.6531
+      ],
+      "shift_colour_offset": [
+        22.34,
+        34.35,
+        28.22
+      ],
+      "psnr_known_shift_colour": 16.38588230552369,
+      "psnr_all": 15.94950211640177,
+      "psnr_all_colour": 15.993179302078888,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.11798,
+        "-3": 0.14071,
+        "-2": 0.23958,
+        "-1": 0.37683,
+        "0": 0.43896
+      }
+    },
+    {
+      "sample": "Town05_001262",
+      "move_type": "inplace",
+      "delta_pitch": 3.25,
+      "delta_yaw": 44.07,
+      "delta_mag": 44.19,
+      "shift_m": 3.97,
+      "known_frac": 0.3233,
+      "psnr_known": 17.69985860927754,
+      "coarse_psnr_known": 21.92482215990687,
+      "psnr_known_vs_input": 18.282503844887305,
+      "shift_dx": 0,
+      "shift_dy": 0,
+      "shift_ncc": 0.6804886273783951,
+      "ncc_unshifted": 0.6804886273783951,
+      "psnr_known_shifted": 17.69985860927754,
+      "colour_gain": [
+        0.647,
+        0.6188,
+        0.6716
+      ],
+      "colour_offset": [
+        13.92,
+        18.67,
+        12.11
+      ],
+      "psnr_known_colour": 21.651008129132777,
+      "shift_colour_gain": [
+        0.647,
+        0.6188,
+        0.6716
+      ],
+      "shift_colour_offset": [
+        13.92,
+        18.67,
+        12.11
+      ],
+      "psnr_known_shift_colour": 21.651008129132777,
+      "psnr_all": 16.17409829136532,
+      "psnr_all_colour": 16.349632180551627,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.03232,
+        "-3": 0.08553,
+        "-2": 0.17456,
+        "-1": 0.35486,
+        "0": 0.68677
+      }
+    },
+    {
+      "sample": "Town05_001264",
+      "move_type": "inplace",
+      "delta_pitch": 13.02,
+      "delta_yaw": -50.98,
+      "delta_mag": 52.62,
+      "shift_m": 1.27,
+      "known_frac": 0.2804,
+      "psnr_known": 18.23033299952785,
+      "coarse_psnr_known": 23.726351498055106,
+      "psnr_known_vs_input": 17.986421712610735,
+      "shift_dx": -2,
+      "shift_dy": 5,
+      "shift_ncc": 0.6304659106873866,
+      "ncc_unshifted": 0.5972794150828004,
+      "psnr_known_shifted": 18.55623895982911,
+      "colour_gain": [
+        0.6519,
+        0.6688,
+        0.7572
+      ],
+      "colour_offset": [
+        32.91,
+        29.89,
+        16.82
+      ],
+      "psnr_known_colour": 19.115599311261853,
+      "shift_colour_gain": [
+        0.6912,
+        0.7233,
+        0.8157
+      ],
+      "shift_colour_offset": [
+        27.31,
+        23.48,
+        10.32
+      ],
+      "psnr_known_shift_colour": 19.39526116184704,
+      "psnr_all": 17.677289149374367,
+      "psnr_all_colour": 18.239741646237803,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.33085,
+        "-3": 0.40485,
+        "-2": 0.45686,
+        "-1": 0.53139,
+        "0": 0.60635
+      }
+    },
+    {
+      "sample": "Town05_001267",
+      "move_type": "inplace",
+      "delta_pitch": 2.63,
+      "delta_yaw": 43.05,
+      "delta_mag": 43.13,
+      "shift_m": 1.93,
+      "known_frac": 0.3053,
+      "psnr_known": 20.676258513974673,
+      "coarse_psnr_known": 22.622239528102284,
+      "psnr_known_vs_input": 20.03149243688126,
+      "shift_dx": 5,
+      "shift_dy": 1,
+      "shift_ncc": 0.7858873061707973,
+      "ncc_unshifted": 0.7462438507518919,
+      "psnr_known_shifted": 21.41997254202213,
+      "colour_gain": [
+        0.6558,
+        0.6704,
+        0.7048
+      ],
+      "colour_offset": [
+        50.59,
+        44.33,
+        32.99
+      ],
+      "psnr_known_colour": 22.152028962858648,
+      "shift_colour_gain": [
+        0.7056,
+        0.7226,
+        0.7605
+      ],
+      "shift_colour_offset": [
+        42.03,
+        36.0,
+        24.44
+      ],
+      "psnr_known_shift_colour": 22.775640470185095,
+      "psnr_all": 16.60030221844112,
+      "psnr_all_colour": 16.950608414841028,
+      "frame_best_offset": -1,
+      "frame_ncc": {
+        "-4": 0.63981,
+        "-3": 0.73153,
+        "-2": 0.76454,
+        "-1": 0.77701,
+        "0": 0.74664
+      }
+    },
+    {
+      "sample": "Town05_001276",
+      "move_type": "inplace",
+      "delta_pitch": 10.04,
+      "delta_yaw": -50.19,
+      "delta_mag": 51.19,
+      "shift_m": 3.78,
+      "known_frac": 0.3039,
+      "psnr_known": 18.55797258787615,
+      "coarse_psnr_known": 20.109122740785388,
+      "psnr_known_vs_input": 21.230520700603073,
+      "shift_dx": 1,
+      "shift_dy": 0,
+      "shift_ncc": 0.8811686913460743,
+      "ncc_unshifted": 0.8808470673145391,
+      "psnr_known_shifted": 18.555649857965335,
+      "colour_gain": [
+        0.8565,
+        0.8502,
+        0.8488
+      ],
+      "colour_offset": [
+        1.2,
+        2.65,
+        3.26
+      ],
+      "psnr_known_colour": 19.652420010344564,
+      "shift_colour_gain": [
+        0.855,
+        0.8491,
+        0.8479
+      ],
+      "shift_colour_offset": [
+        1.4,
+        2.82,
+        3.44
+      ],
+      "psnr_known_shift_colour": 19.643786867870887,
+      "psnr_all": 13.47078980342566,
+      "psnr_all_colour": 15.633954904801492,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.31934,
+        "-3": 0.42514,
+        "-2": 0.55652,
+        "-1": 0.6895,
+        "0": 0.88912
+      }
+    },
+    {
+      "sample": "Town05_001285",
+      "move_type": "orbit",
+      "delta_pitch": 6.08,
+      "delta_yaw": 50.34,
+      "delta_mag": 50.71,
+      "shift_m": 6.53,
+      "known_frac": 0.3527,
+      "psnr_known": 17.622118795027795,
+      "coarse_psnr_known": 20.733664969276614,
+      "psnr_known_vs_input": 16.49988493582636,
+      "shift_dx": -1,
+      "shift_dy": 6,
+      "shift_ncc": 0.2896302099975374,
+      "ncc_unshifted": 0.23047454051564276,
+      "psnr_known_shifted": 18.022569757483282,
+      "colour_gain": [
+        0.3003,
+        0.2681,
+        0.2943
+      ],
+      "colour_offset": [
+        88.57,
+        88.49,
+        80.96
+      ],
+      "psnr_known_colour": 20.27541655455213,
+      "shift_colour_gain": [
+        0.3658,
+        0.3223,
+        0.3554
+      ],
+      "shift_colour_offset": [
+        80.91,
+        82.74,
+        74.77
+      ],
+      "psnr_known_shift_colour": 20.43976493032105,
+      "psnr_all": 15.542349430501318,
+      "psnr_all_colour": 17.07096218323629,
+      "frame_best_offset": -2,
+      "frame_ncc": {
+        "-4": 0.1704,
+        "-3": 0.22487,
+        "-2": 0.26009,
+        "-1": 0.2424,
+        "0": 0.23307
+      }
+    },
+    {
+      "sample": "Town05_001295",
+      "move_type": "inplace",
+      "delta_pitch": 16.77,
+      "delta_yaw": 55.36,
+      "delta_mag": 57.84,
+      "shift_m": 3.76,
+      "known_frac": 0.2435,
+      "psnr_known": 16.659022715712556,
+      "coarse_psnr_known": 23.48703234814613,
+      "psnr_known_vs_input": 18.439231415226757,
+      "shift_dx": 0,
+      "shift_dy": 2,
+      "shift_ncc": 0.9259469483239927,
+      "ncc_unshifted": 0.9219268941184495,
+      "psnr_known_shifted": 16.651032190675352,
+      "colour_gain": [
+        0.8644,
+        0.8587,
+        0.8384
+      ],
+      "colour_offset": [
+        -17.91,
+        -15.86,
+        -12.64
+      ],
+      "psnr_known_colour": 22.758099593650808,
+      "shift_colour_gain": [
+        0.8665,
+        0.8609,
+        0.8425
+      ],
+      "shift_colour_offset": [
+        -18.57,
+        -16.46,
+        -13.44
+      ],
+      "psnr_known_shift_colour": 23.02363357136474,
+      "psnr_all": 14.33312238028581,
+      "psnr_all_colour": 15.84379043060868,
+      "frame_best_offset": 0,
+      "frame_ncc": {
+        "-4": 0.26934,
+        "-3": 0.46015,
+        "-2": 0.57598,
+        "-1": 0.68652,
+        "0": 0.92565
+      }
+    }
+  ]
+}

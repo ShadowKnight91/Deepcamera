@@ -45,14 +45,49 @@ source activate deepcamera
 # resolved to Sol's older SYSTEM libstdc++. Give the env its own and prefer it.
 export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
 
-set +e
-mamba install -y -c conda-forge libstdcxx-ng --quiet
-pip install diffusers accelerate peft --quiet
-set -e
-
+# --- dependency gate: CHECK the env, never modify it -----------------------
+# Until 2026-10-19 every job ran `mamba install -c conda-forge libstdcxx-ng`
+# and an unpinned `pip install diffusers accelerate peft` against the SHARED
+# deepcamera env. Jobs 66072260 / 66072291 / 66072292 / 66072323, submitted
+# within two minutes of each other, all died on their first project import
+# with "No module named 'cv2'": OpenCV was gone from the env. Several jobs
+# re-solving one env at the same moment is a known way to break it, and an
+# unpinned upgrade can also move diffusers -- whose attention internals
+# GroundedAttnProcessor depends on -- between the method's run and the
+# baseline's. So jobs no longer install anything. Install a missing package
+# ONCE, from a login node, with none of your jobs running, then resubmit:
+#   module load mamba/latest && source activate deepcamera
+#   pip install opencv-python-headless        # or whatever the gate names
+# libstdcxx-ng (job 62500936, above) is already in the env; the gate checks it.
 echo "== environment check =="
-python -c "import torch; print('torch', torch.__version__, '| cuda available:', torch.cuda.is_available())"
-python -c "import diffusers, accelerate; print('diffusers', diffusers.__version__, '| accelerate', accelerate.__version__)"
+python - <<'PY'
+import importlib, os, sys
+required = ("torch", "torchvision", "numpy", "cv2", "scipy", "sklearn", "trimesh",
+            "diffusers", "accelerate", "peft")
+optional = ("lpips",)          # calibrated LPIPS columns in pipeline2_provenance
+missing, found = [], {}
+for name in required + optional:
+    try:
+        found[name] = getattr(importlib.import_module(name), "__version__", "?")
+    except Exception as e:     # ImportError, or a broken binary (OSError)
+        if name in required:
+            missing.append(f"{name}: {type(e).__name__}: {e}")
+lib = os.path.join(os.environ.get("CONDA_PREFIX", ""), "lib", "libstdc++.so.6")
+try:
+    with open(lib, "rb") as f:
+        glibcxx_ok = b"GLIBCXX_3.4.29" in f.read()
+except OSError:
+    glibcxx_ok = False
+if not glibcxx_ok:
+    missing.append(f"{lib} lacks GLIBCXX_3.4.29 -- mamba install -c conda-forge libstdcxx-ng")
+print(" | ".join(f"{k} {v}" for k, v in found.items()))
+if missing:
+    sys.exit("MISSING from the deepcamera env (see the dependency-gate note at the "
+             "top of this script):\n  - " + "\n  - ".join(missing))
+import torch
+print("cuda:", torch.cuda.is_available(),
+      torch.cuda.get_device_name(0) if torch.cuda.is_available() else "-")
+PY
 nvidia-smi
 echo "========================"
 
@@ -62,6 +97,49 @@ PERSIST_CACHE=$PROJECT_DIR/coarse_cache_v4data     # shared with the composition
                                                    # run: same renderer output, same
                                                    # tgt latents, atomic writes
 OUT_DIR=$PROJECT_DIR/checkpoints_cn_v4             # NEVER the legacy checkpoints_cn/
+
+# AMODAL FRONT-END BASELINE (2026-10-25). The compositional alift run (66434703)
+# beat ControlNet by +1.15 dB on hidden person parts, but only it had the
+# person completer, whose coarse render alone (15.19 dB) already beats both
+# refiners. This trains ControlNet on the SAME completed coarse render -- same
+# completer file, same recipe as checkpoints_cn_v4 otherwise -- so
+# alift - controlnet_alift is the method's share and controlnet_alift -
+# controlnet the completer's. The completed coarse cache (v7ac<hash>) is the
+# one the alift run already wrote to $PERSIST_CACHE, so epoch 1 should not
+# re-render. Evaluate with METHOD=compositional_parity_grounded_alift,
+# BACKENDS="controlnet_alift" (pipeline2_provenance.sbatch) and RUNS=
+# "checkpoints_cn_v4_alift" (pipeline2_amodal_eval.sbatch).
+#   sbatch --export=ALL,AMODAL_LIFT=1 pipeline2_controlnet.sbatch
+#     -> checkpoints_cn_v4_alift  (vs checkpoints_cn_v4)
+# RESULT (train 66600678: 100 epochs clean, 10.5 min/epoch on the warm cache;
+# eval_amodal 66639482, val, per person, frame-cluster CIs). Hidden person
+# parts, pooled: ControlNet 13.18 -> 15.08 with the completer; parity_grounded
+# 13.98 -> 15.74. The two effects add: the completer +0.77 [0.48, 1.07] on
+# ControlNet (+0.79 on the method; +1.77 where it painted), the method +0.38
+# [0.13, 0.63] over ControlNet with the completer on both (+0.36 without).
+# With the completer on both, the method also wins person observed +0.35,
+# unseen +0.34, vehicle observed +0.24, occluded +0.30 (vehicle unseen tie).
+# Provenance 66659655 (same front-end, so the LIFT rows are valid here):
+# alift - controlnet_alift per actor +0.22 [0.18, 0.27], people +0.24, heavily
+# occluded +0.24, VGG better in every stratum; whole image +0.05 tie. The
+# completer on ControlNet: per actor and whole image tie (its gain is on the
+# hidden parts only); percep_disocc -0.0045 (d -0.09), over a hole mask the
+# completer itself shrinks, so not quite like for like.
+AMODAL_LIFT="${AMODAL_LIFT:-0}"
+AMODAL_COMPLETER="${AMODAL_COMPLETER:-$PROJECT_DIR/amodal_completer/completer.pt}"
+AMODAL_ARGS=()
+case "$AMODAL_LIFT" in
+    0) ;;
+    1) [ -f "$AMODAL_COMPLETER" ] || {
+           echo "MISSING: $AMODAL_COMPLETER -- run pipeline2_amodal_lift.sbatch first" >&2; exit 1; }
+       for f in amodal_completer.py test_amodal_completer.py; do
+           [ -f "$PROJECT_DIR/$f" ] || { echo "MISSING: $PROJECT_DIR/$f -- rsync it to Sol" >&2; exit 1; }
+       done
+       AMODAL_ARGS=(--amodal_completer "$AMODAL_COMPLETER")
+       OUT_DIR=${OUT_DIR}_alift ;;
+    *) echo "AMODAL_LIFT must be 0 or 1, got '$AMODAL_LIFT'" >&2; exit 1 ;;
+esac
+echo "Amodal lift: $AMODAL_LIFT | args: ${AMODAL_ARGS[*]:-<none>} | checkpoints: $OUT_DIR"
 
 if [ ! -d "$PERSIST_DATA" ]; then
     echo "MISSING: $PERSIST_DATA -- copy the carla_data_v4 collection to Sol first" >&2
@@ -114,6 +192,11 @@ echo "=================================="
 # Geometry + camera-move + backend tests (CPU, < 2 min).
 echo "== geometry + backend smoke tests =="
 ( cd "$PROJECT_DIR" && python test_geometry.py && python test_backends_smoke.py ) || exit 1
+if [ "$AMODAL_LIFT" = "1" ]; then
+    # The completer on the real renderer, and ControlNet's --amodal_completer
+    # path. REQUIRE_FRONTEND: on Sol a failed import is a failure, not a skip.
+    ( cd "$PROJECT_DIR" && REQUIRE_FRONTEND=1 AMODAL_COMPLETER_DEVICE=cpu python test_amodal_completer.py ) || exit 1
+fi
 echo "===================================="
 
 # job 62707108: a checkpoint save to /scratch failed mid-write during an ASU Sol
@@ -156,14 +239,15 @@ echo "=================================="
 # first job must render (and therefore load) everything. Decided here per
 # sample, not guessed: lean only when every train+val sample is cached.
 echo "== coarse cache coverage =="
-CACHE_WARM=$(cd "$PROJECT_DIR" && python - "$PERSIST_DATA" "$PERSIST_CACHE" <<'PYEOF'
+CACHE_WARM=$(cd "$PROJECT_DIR" && python - "$PERSIST_DATA" "$PERSIST_CACHE" "${AMODAL_ARGS[1]:-}" <<'PYEOF'
 import os, sys
 from pipeline2_carla_v2 import Config, CARLADataset
 cfg = Config()
-data, cache = sys.argv[1:3]
+data, cache, completer = sys.argv[1:4]
+cfg.amodal_completer = completer or None   # the key the trainer will read (v7ac<hash>)
 names = [d.name for sp in ("train", "val")
          for d in CARLADataset(data, cfg, split=sp, lean=True).samples]
-v = cfg.coarse_cache_version
+v = cfg.coarse_cache_key()
 miss = sum(not os.path.isfile(os.path.join(cache, f"{n}_v{v}.npz")) for n in names)
 print(1 if names and miss == 0 else 0)
 print(f"coarse cache v{v}: {len(names) - miss}/{len(names)} train+val samples cached",
@@ -210,6 +294,7 @@ python pipeline2_controlnet.py train \
     --best_metric vggp_sharp \
     --mixed_precision bf16 \
     --no_compile \
+    ${AMODAL_ARGS[@]+"${AMODAL_ARGS[@]}"} \
     ${LEAN_ARGS[@]+"${LEAN_ARGS[@]}"} ${RESUME_ARGS[@]+"${RESUME_ARGS[@]}"} 2>&1 | tee "$PREFLIGHT_LOG"
 if ! grep -q "PREFLIGHT_OK" "$PREFLIGHT_LOG"; then
     echo "PRE-FLIGHT DID NOT REPORT PREFLIGHT_OK -- it ran no step, or the" >&2
@@ -329,6 +414,7 @@ python pipeline2_controlnet.py train \
     --mixed_precision bf16 \
     --cond_dropout_prob 0.1 \
     --cfg_guidance_scale 3.0 \
+    ${AMODAL_ARGS[@]+"${AMODAL_ARGS[@]}"} \
     ${LEAN_ARGS[@]+"${LEAN_ARGS[@]}"} ${RESUME_ARGS[@]+"${RESUME_ARGS[@]}"}
     # JUDGING THIS RUN, in order:
     #  (0) "Sampled eval (best.pt rule vggp_sharp ...)" every 5 epochs: the

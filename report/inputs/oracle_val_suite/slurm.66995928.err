@@ -1,0 +1,456 @@
+=====================================================================
+Loaded: mamba 2.9.0
+
+Usage example:
+$ mamba create -n myenv -c conda-forge python=3 <package_name>
+$ source activate myenv
+
+Only run "pip install" after activating an environment.
+Running pip without activating an environment is known to cause issues.
+
+To list available environments:
+$ mamba info --envs
+
+More info: docs.rc.asu.edu/python
+
+
+=====================================================================
+     
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Cross-module contracts OK (26 checked, all modules in step).
+/scratch/vshonnav/deepcamera/amodal_completer.py:786: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:822.)
+  first = float(loss) if first is None else first
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] amodal completer /tmp/tmp6_8eygx_/all.pt (hash 7694bc5345) on cpu
+[INFO] amodal completer /tmp/tmp6_8eygx_/none.pt (hash 0d0c5bc2fe) on cpu
+[INFO] Front-end: amodal person completer /tmp/tmp6_8eygx_/all.pt (hash 7694bc5345) -- from ck A
+[INFO] Front-end: amodal person completer /tmp/tmp6_8eygx_/all.pt (hash 7694bc5345) -- from ck C
+[INFO] amodal completer /tmp/tmpt9odg59t/all.pt (hash 7694bc5345) on cpu
+[INFO] amodal completer /tmp/tmpt9odg59t/none.pt (hash 0d0c5bc2fe) on cpu
+[INFO] Amodal front-end: ON | completer /tmp/tmpmrzqahqz/c.pt (hash 6defd7fbcf, val unrecorded) | coarse cache key v7ac6defd7fbcf
+[INFO] Amodal front-end: off (people lifted from their visible pixels)
+[INFO] Front-end: amodal person completer /tmp/tmpmrzqahqz/c.pt (hash 6defd7fbcf) -- from cn ck
+[INFO] Amodal front-end: ON | completer /tmp/tmpmrzqahqz/d.pt (hash d871677fca, val unrecorded) | coarse cache key v7acd871677fca
+[INFO] Amodal front-end: ON | completer /tmp/tmpmrzqahqz/c.pt (hash 6defd7fbcf, val unrecorded) | coarse cache key v7ac6defd7fbcf
+[INFO] Amodal front-end: off (people lifted from their visible pixels)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] calibrated LPIPS off (ModuleNotFoundError: No module named 'lpips'); `pip install lpips` to add it
+[INFO] Dataset [val]: 800 samples | by town {'Town02': 800}
+[INFO]   eval_amodal: 25 samples, 125 actors ...
+[INFO]   eval_amodal: 50 samples, 248 actors ...
+[INFO]   eval_amodal: 75 samples, 376 actors ...
+[INFO]   eval_amodal: 100 samples, 491 actors ...
+[INFO]   eval_amodal: 125 samples, 628 actors ...
+[INFO]   eval_amodal: 150 samples, 752 actors ...
+[INFO]   eval_amodal: 175 samples, 876 actors ...
+[INFO]   eval_amodal: 200 samples, 1005 actors ...
+[INFO]   eval_amodal: 225 samples, 1149 actors ...
+[INFO]   eval_amodal: 250 samples, 1294 actors ...
+[INFO]   eval_amodal: 275 samples, 1431 actors ...
+[INFO]   eval_amodal: 300 samples, 1555 actors ...
+[INFO]   eval_amodal: 325 samples, 1678 actors ...
+[INFO]   eval_amodal: 350 samples, 1811 actors ...
+[INFO]   eval_amodal: 375 samples, 1934 actors ...
+[INFO]   eval_amodal: 400 samples, 2065 actors ...
+[INFO]   eval_amodal: 425 samples, 2205 actors ...
+[INFO]   eval_amodal: 450 samples, 2331 actors ...
+[INFO]   eval_amodal: 475 samples, 2460 actors ...
+[INFO]   eval_amodal: 500 samples, 2562 actors ...
+[INFO]   eval_amodal: 525 samples, 2688 actors ...
+[INFO]   eval_amodal: 550 samples, 2813 actors ...
+[INFO]   eval_amodal: 575 samples, 2957 actors ...
+[INFO]   eval_amodal: 600 samples, 3083 actors ...
+[INFO]   eval_amodal: 625 samples, 3172 actors ...
+[INFO]   eval_amodal: 650 samples, 3259 actors ...
+[INFO]   eval_amodal: 675 samples, 3366 actors ...
+[INFO]   eval_amodal: 700 samples, 3448 actors ...
+[INFO]   eval_amodal: 725 samples, 3528 actors ...
+[INFO]   eval_amodal: 750 samples, 3602 actors ...
+[INFO]   eval_amodal: 775 samples, 3704 actors ...
+[INFO]   eval_amodal: 800 samples, 3781 actors ...
+[INFO] 
+[INFO] ============================================================================================
+[INFO] AMODAL EVALUATION  coarse render only, no completer
+[INFO]   each actor's target-view pixels, split by what the SOURCE photo showed of them
+[INFO] ============================================================================================
+[INFO] stratum     part       actors       px  PSNR mdl  PSNR crs    LIFT  VGG mdl  VGG crs  P-LIFT
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] all         observed     3745  7134787     18.47     18.47    0.00   0.6290   0.6290  0.0000
+[INFO] all         occluded      777   150415     13.02     13.02    0.00   1.2570   1.2570  0.0000
+[INFO] all         unseen       1946  3023196     11.40     11.40    0.00   1.2700   1.2700  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] person      observed     2024   798119     20.08     20.08    0.00   0.5650   0.5650  0.0000
+[INFO] person      occluded      256    29117     12.67     12.67    0.00   1.2330   1.2330  0.0000
+[INFO] person      unseen        690    95014     12.89     12.89    0.00   1.2270   1.2270  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] vehicle     observed     1721  6336668     18.30     18.30    0.00   0.7020   0.7020  0.0000
+[INFO] vehicle     occluded      521   121298     13.10     13.10    0.00   1.2640   1.2640  0.0000
+[INFO] vehicle     unseen       1256  2928182     11.37     11.37    0.00   1.2770   1.2770  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] turn_ge_40  observed      793  1472573     16.88     16.88    0.00   0.7600   0.7600  0.0000
+[INFO] turn_ge_40  occluded      179    41738     11.88     11.88    0.00   1.3020   1.3020  0.0000
+[INFO] turn_ge_40  unseen        499   920356     11.24     11.24    0.00   1.3260   1.3260  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] observed = the photo showed it; occluded = it was there, behind something
+[INFO]   (amodal supervision's target); unseen = far side / out of frame (a control:
+[INFO]   pure invention for every method). PSNR pooled over pixels; VGG is the
+[INFO]   uncalibrated masked feature distance (lower = better). LIFT = model minus
+[INFO]   coarse, sign set so positive = the model wins.
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] THE FRONT-END on each part: share of its pixels the coarse render covered (not a
+[INFO] hole), the amodal completion painted, and the target-view labels gave the
+[INFO] actor's own class
+[INFO]   person  observed   covered   99.7%   completed    0.0%   labelled   93.0%
+[INFO]   person  occluded   covered   89.8%   completed    0.0%   labelled   46.7%
+[INFO]   person  unseen     covered   57.0%   completed    0.0%   labelled   38.4%
+[INFO]   vehicle observed   covered   99.0%   completed    0.0%   labelled   98.1%
+[INFO]   vehicle occluded   covered   70.9%   completed    0.0%   labelled   64.5%
+[INFO]   vehicle unseen     covered   52.0%   completed    0.0%   labelled   47.0%
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] HIDDEN-PART METRICS (2026-10-30, amodal_strategy.md F), person: the outline band (amodal ground truth, nothing nearer in the photo) is 28.0% of the occluded px
+[INFO]                                  actors  PSNR mdl  PSNR crs   LF mdl   LF crs  VGG mdl
+[INFO]   occluded (as reported so far)     256     12.67     12.67    15.70    15.70   1.2330
+[INFO]   occluded_strict (band out)        166     12.35     12.35    15.24    15.24   1.2560
+[INFO]     ... people >= 20% hidden        119     12.19     12.19    14.89    14.89   1.2510
+[INFO]   LF = PSNR after a Gaussian blur (sigma 3 px) of both images: colour and shape, not texture
+[INFO] ============================================================================================
+[INFO] Wrote /scratch/vshonnav/deepcamera/amodal_completer/oracle_val_suite/coarse_val_none.json
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Front-end: amodal person completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt (hash f452519c34) -- from --amodal_completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt
+[INFO] calibrated LPIPS off (ModuleNotFoundError: No module named 'lpips'); `pip install lpips` to add it
+[INFO] Dataset [val]: 800 samples | by town {'Town02': 800}
+[INFO] amodal completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt (hash f452519c34) on cuda | val hidden IoU 0.6906
+[INFO]   eval_amodal: 25 samples, 125 actors ...
+[INFO]   eval_amodal: 50 samples, 248 actors ...
+[INFO]   eval_amodal: 75 samples, 376 actors ...
+[INFO]   eval_amodal: 100 samples, 491 actors ...
+[INFO]   eval_amodal: 125 samples, 628 actors ...
+[INFO]   eval_amodal: 150 samples, 752 actors ...
+[INFO]   eval_amodal: 175 samples, 876 actors ...
+[INFO]   eval_amodal: 200 samples, 1005 actors ...
+[INFO]   eval_amodal: 225 samples, 1149 actors ...
+[INFO]   eval_amodal: 250 samples, 1294 actors ...
+[INFO]   eval_amodal: 275 samples, 1431 actors ...
+[INFO]   eval_amodal: 300 samples, 1555 actors ...
+[INFO]   eval_amodal: 325 samples, 1678 actors ...
+[INFO]   eval_amodal: 350 samples, 1811 actors ...
+[INFO]   eval_amodal: 375 samples, 1934 actors ...
+[INFO]   eval_amodal: 400 samples, 2065 actors ...
+[INFO]   eval_amodal: 425 samples, 2205 actors ...
+[INFO]   eval_amodal: 450 samples, 2331 actors ...
+[INFO]   eval_amodal: 475 samples, 2460 actors ...
+[INFO]   eval_amodal: 500 samples, 2562 actors ...
+[INFO]   eval_amodal: 525 samples, 2688 actors ...
+[INFO]   eval_amodal: 550 samples, 2813 actors ...
+[INFO]   eval_amodal: 575 samples, 2957 actors ...
+[INFO]   eval_amodal: 600 samples, 3083 actors ...
+[INFO]   eval_amodal: 625 samples, 3172 actors ...
+[INFO]   eval_amodal: 650 samples, 3259 actors ...
+[INFO]   eval_amodal: 675 samples, 3366 actors ...
+[INFO]   eval_amodal: 700 samples, 3448 actors ...
+[INFO]   eval_amodal: 725 samples, 3528 actors ...
+[INFO]   eval_amodal: 750 samples, 3602 actors ...
+[INFO]   eval_amodal: 775 samples, 3704 actors ...
+[INFO]   eval_amodal: 800 samples, 3781 actors ...
+[INFO] 
+[INFO] ============================================================================================
+[INFO] AMODAL EVALUATION  coarse render only, completer f452519c34
+[INFO]   each actor's target-view pixels, split by what the SOURCE photo showed of them
+[INFO] ============================================================================================
+[INFO] stratum     part       actors       px  PSNR mdl  PSNR crs    LIFT  VGG mdl  VGG crs  P-LIFT
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] all         observed     3745  7134787     18.47     18.47    0.00   0.6280   0.6280  0.0000
+[INFO] all         occluded      777   150415     13.38     13.38    0.00   1.2320   1.2320  0.0000
+[INFO] all         unseen       1946  3023196     11.40     11.40    0.00   1.2700   1.2700  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] person      observed     2024   798119     20.08     20.08    0.00   0.5640   0.5640  0.0000
+[INFO] person      occluded      256    29117     15.19     15.19    0.00   1.1220   1.1220  0.0000
+[INFO] person      unseen        690    95014     12.90     12.90    0.00   1.2260   1.2260  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] vehicle     observed     1721  6336668     18.30     18.30    0.00   0.7020   0.7020  0.0000
+[INFO] vehicle     occluded      521   121298     13.10     13.10    0.00   1.2640   1.2640  0.0000
+[INFO] vehicle     unseen       1256  2928182     11.37     11.37    0.00   1.2770   1.2770  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] turn_ge_40  observed      793  1472573     16.88     16.88    0.00   0.7600   0.7600  0.0000
+[INFO] turn_ge_40  occluded      179    41738     12.33     12.33    0.00   1.2820   1.2820  0.0000
+[INFO] turn_ge_40  unseen        499   920356     11.24     11.24    0.00   1.3260   1.3260  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] observed = the photo showed it; occluded = it was there, behind something
+[INFO]   (amodal supervision's target); unseen = far side / out of frame (a control:
+[INFO]   pure invention for every method). PSNR pooled over pixels; VGG is the
+[INFO]   uncalibrated masked feature distance (lower = better). LIFT = model minus
+[INFO]   coarse, sign set so positive = the model wins.
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] THE FRONT-END on each part: share of its pixels the coarse render covered (not a
+[INFO] hole), the amodal completion painted, and the target-view labels gave the
+[INFO] actor's own class
+[INFO]   person  observed   covered   99.7%   completed    0.0%   labelled   93.0%
+[INFO]   person  occluded   covered   95.8%   completed   21.1%   labelled   67.4%
+[INFO]   person  unseen     covered   57.1%   completed    0.3%   labelled   38.7%
+[INFO]   vehicle observed   covered   99.0%   completed    0.0%   labelled   98.1%
+[INFO]   vehicle occluded   covered   70.9%   completed    0.0%   labelled   64.5%
+[INFO]   vehicle unseen     covered   52.0%   completed    0.0%   labelled   47.0%
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] HIDDEN-PART METRICS (2026-10-30, amodal_strategy.md F), person: the outline band (amodal ground truth, nothing nearer in the photo) is 28.0% of the occluded px
+[INFO]                                  actors  PSNR mdl  PSNR crs   LF mdl   LF crs  VGG mdl
+[INFO]   occluded (as reported so far)     256     15.19     15.19    18.68    18.68   1.1220
+[INFO]   occluded_strict (band out)        166     15.21     15.21    18.49    18.49   1.1280
+[INFO]     ... people >= 20% hidden        119     15.12     15.12    18.22    18.22   1.1240
+[INFO]   LF = PSNR after a Gaussian blur (sigma 3 px) of both images: colour and shape, not texture
+[INFO] ============================================================================================
+[INFO] Wrote /scratch/vshonnav/deepcamera/amodal_completer/oracle_val_suite/coarse_val_completer.json
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Front-end: amodal person completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt (hash f452519c34) -- from --amodal_completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt
+[INFO] calibrated LPIPS off (ModuleNotFoundError: No module named 'lpips'); `pip install lpips` to add it
+[INFO] Dataset [val]: 800 samples | by town {'Town02': 800}
+[INFO] amodal completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt (hash f452519c34) on cuda | val hidden IoU 0.6906
+[INFO]   eval_amodal: 25 samples, 125 actors ...
+[INFO]   eval_amodal: 50 samples, 248 actors ...
+[INFO]   eval_amodal: 75 samples, 376 actors ...
+[INFO]   eval_amodal: 100 samples, 491 actors ...
+[INFO]   eval_amodal: 125 samples, 628 actors ...
+[INFO]   eval_amodal: 150 samples, 752 actors ...
+[INFO]   eval_amodal: 175 samples, 876 actors ...
+[INFO]   eval_amodal: 200 samples, 1005 actors ...
+[INFO]   eval_amodal: 225 samples, 1149 actors ...
+[INFO]   eval_amodal: 250 samples, 1294 actors ...
+[INFO]   eval_amodal: 275 samples, 1431 actors ...
+[INFO]   eval_amodal: 300 samples, 1555 actors ...
+[INFO]   eval_amodal: 325 samples, 1678 actors ...
+[INFO]   eval_amodal: 350 samples, 1811 actors ...
+[INFO]   eval_amodal: 375 samples, 1934 actors ...
+[INFO]   eval_amodal: 400 samples, 2065 actors ...
+[INFO]   eval_amodal: 425 samples, 2205 actors ...
+[INFO]   eval_amodal: 450 samples, 2331 actors ...
+[INFO]   eval_amodal: 475 samples, 2460 actors ...
+[INFO]   eval_amodal: 500 samples, 2562 actors ...
+[INFO]   eval_amodal: 525 samples, 2688 actors ...
+[INFO]   eval_amodal: 550 samples, 2813 actors ...
+[INFO]   eval_amodal: 575 samples, 2957 actors ...
+[INFO]   eval_amodal: 600 samples, 3083 actors ...
+[INFO]   eval_amodal: 625 samples, 3172 actors ...
+[INFO]   eval_amodal: 650 samples, 3259 actors ...
+[INFO]   eval_amodal: 675 samples, 3366 actors ...
+[INFO]   eval_amodal: 700 samples, 3448 actors ...
+[INFO]   eval_amodal: 725 samples, 3528 actors ...
+[INFO]   eval_amodal: 750 samples, 3602 actors ...
+[INFO]   eval_amodal: 775 samples, 3704 actors ...
+[INFO]   eval_amodal: 800 samples, 3781 actors ...
+[INFO] 
+[INFO] ============================================================================================
+[INFO] AMODAL EVALUATION  coarse render only, completer f452519c34, ORACLE mask
+[INFO]   each actor's target-view pixels, split by what the SOURCE photo showed of them
+[INFO] ============================================================================================
+[INFO] stratum     part       actors       px  PSNR mdl  PSNR crs    LIFT  VGG mdl  VGG crs  P-LIFT
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] all         observed     3745  7134787     18.47     18.47    0.00   0.6280   0.6280  0.0000
+[INFO] all         occluded      777   150415     13.38     13.38    0.00   1.2280   1.2280  0.0000
+[INFO] all         unseen       1946  3023196     11.40     11.40    0.00   1.2700   1.2700  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] person      observed     2024   798119     20.08     20.08    0.00   0.5640   0.5640  0.0000
+[INFO] person      occluded      256    29117     15.18     15.18    0.00   1.1020   1.1020  0.0000
+[INFO] person      unseen        690    95014     12.90     12.90    0.00   1.2260   1.2260  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] vehicle     observed     1721  6336668     18.30     18.30    0.00   0.7020   0.7020  0.0000
+[INFO] vehicle     occluded      521   121298     13.10     13.10    0.00   1.2640   1.2640  0.0000
+[INFO] vehicle     unseen       1256  2928182     11.37     11.37    0.00   1.2770   1.2770  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] turn_ge_40  observed      793  1472573     16.88     16.88    0.00   0.7600   0.7600  0.0000
+[INFO] turn_ge_40  occluded      179    41738     12.33     12.33    0.00   1.2800   1.2800  0.0000
+[INFO] turn_ge_40  unseen        499   920356     11.24     11.24    0.00   1.3260   1.3260  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] observed = the photo showed it; occluded = it was there, behind something
+[INFO]   (amodal supervision's target); unseen = far side / out of frame (a control:
+[INFO]   pure invention for every method). PSNR pooled over pixels; VGG is the
+[INFO]   uncalibrated masked feature distance (lower = better). LIFT = model minus
+[INFO]   coarse, sign set so positive = the model wins.
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] THE FRONT-END on each part: share of its pixels the coarse render covered (not a
+[INFO] hole), the amodal completion painted, and the target-view labels gave the
+[INFO] actor's own class
+[INFO]   person  observed   covered   99.7%   completed    0.0%   labelled   93.0%
+[INFO]   person  occluded   covered   96.8%   completed   22.3%   labelled   68.5%
+[INFO]   person  unseen     covered   57.0%   completed    0.2%   labelled   38.6%
+[INFO]   vehicle observed   covered   99.0%   completed    0.0%   labelled   98.1%
+[INFO]   vehicle occluded   covered   70.9%   completed    0.0%   labelled   64.5%
+[INFO]   vehicle unseen     covered   52.0%   completed    0.0%   labelled   47.0%
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] HIDDEN-PART METRICS (2026-10-30, amodal_strategy.md F), person: the outline band (amodal ground truth, nothing nearer in the photo) is 28.0% of the occluded px
+[INFO]                                  actors  PSNR mdl  PSNR crs   LF mdl   LF crs  VGG mdl
+[INFO]   occluded (as reported so far)     256     15.18     15.18    18.73    18.73   1.1020
+[INFO]   occluded_strict (band out)        166     15.20     15.20    18.54    18.54   1.1070
+[INFO]     ... people >= 20% hidden        119     15.11     15.11    18.28    18.28   1.1020
+[INFO]   LF = PSNR after a Gaussian blur (sigma 3 px) of both images: colour and shape, not texture
+[INFO] ============================================================================================
+[INFO] ORACLE 'mask' -- source view, the 2330 people with usable ground truth (500 of 2830 without it kept the completer's completion):
+[INFO]   ground-truth hidden pixels 67944: 60% inside `allowed` (something nearer in the photo), 60% also inside the window, 59% added by the oracle
+[INFO]   the completer itself added 41259 px for these people: recall 49% of the hidden pixels, precision 81%
+[INFO]   the 27141 hidden px OUTSIDE `allowed`, by what the photo shows there: something nearer by less than the margin 10%, at the person's own depth 10%, behind them 79%; within 2 px of the visible part 98%
+[INFO]     ... the same person 0%, another person 12%, a vehicle 0%, anything else 87%
+[INFO]   a smaller margin would let in: max(0.25 m, 2.5%) 63%, max(0.1 m, 1%) 64%, anything nearer 64% of the hidden px (today 60%); the window holds 100%
+[INFO] Wrote /scratch/vshonnav/deepcamera/amodal_completer/oracle_val_suite/coarse_val_mask.json
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Front-end: amodal person completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt (hash f452519c34) -- from --amodal_completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt
+[INFO] calibrated LPIPS off (ModuleNotFoundError: No module named 'lpips'); `pip install lpips` to add it
+[INFO] Dataset [val]: 800 samples | by town {'Town02': 800}
+[INFO] amodal completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt (hash f452519c34) on cuda | val hidden IoU 0.6906
+[INFO]   eval_amodal: 25 samples, 125 actors ...
+[INFO]   eval_amodal: 50 samples, 248 actors ...
+[INFO]   eval_amodal: 75 samples, 376 actors ...
+[INFO]   eval_amodal: 100 samples, 491 actors ...
+[INFO]   eval_amodal: 125 samples, 628 actors ...
+[INFO]   eval_amodal: 150 samples, 752 actors ...
+[INFO]   eval_amodal: 175 samples, 876 actors ...
+[INFO]   eval_amodal: 200 samples, 1005 actors ...
+[INFO]   eval_amodal: 225 samples, 1149 actors ...
+[INFO]   eval_amodal: 250 samples, 1294 actors ...
+[INFO]   eval_amodal: 275 samples, 1431 actors ...
+[INFO]   eval_amodal: 300 samples, 1555 actors ...
+[INFO]   eval_amodal: 325 samples, 1678 actors ...
+[INFO]   eval_amodal: 350 samples, 1811 actors ...
+[INFO]   eval_amodal: 375 samples, 1934 actors ...
+[INFO]   eval_amodal: 400 samples, 2065 actors ...
+[INFO]   eval_amodal: 425 samples, 2205 actors ...
+[INFO]   eval_amodal: 450 samples, 2331 actors ...
+[INFO]   eval_amodal: 475 samples, 2460 actors ...
+[INFO]   eval_amodal: 500 samples, 2562 actors ...
+[INFO]   eval_amodal: 525 samples, 2688 actors ...
+[INFO]   eval_amodal: 550 samples, 2813 actors ...
+[INFO]   eval_amodal: 575 samples, 2957 actors ...
+[INFO]   eval_amodal: 600 samples, 3083 actors ...
+[INFO]   eval_amodal: 625 samples, 3172 actors ...
+[INFO]   eval_amodal: 650 samples, 3259 actors ...
+[INFO]   eval_amodal: 675 samples, 3366 actors ...
+[INFO]   eval_amodal: 700 samples, 3448 actors ...
+[INFO]   eval_amodal: 725 samples, 3528 actors ...
+[INFO]   eval_amodal: 750 samples, 3602 actors ...
+[INFO]   eval_amodal: 775 samples, 3704 actors ...
+[INFO]   eval_amodal: 800 samples, 3781 actors ...
+[INFO] 
+[INFO] ============================================================================================
+[INFO] AMODAL EVALUATION  coarse render only, completer f452519c34, ORACLE mask_rgb
+[INFO]   each actor's target-view pixels, split by what the SOURCE photo showed of them
+[INFO] ============================================================================================
+[INFO] stratum     part       actors       px  PSNR mdl  PSNR crs    LIFT  VGG mdl  VGG crs  P-LIFT
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] all         observed     3745  7134787     18.47     18.47    0.00   0.6280   0.6280  0.0000
+[INFO] all         occluded      777   150415     13.39     13.39    0.00   1.2090   1.2090  0.0000
+[INFO] all         unseen       1946  3023196     11.40     11.40    0.00   1.2700   1.2700  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] person      observed     2024   798119     20.08     20.08    0.00   0.5630   0.5630  0.0000
+[INFO] person      occluded      256    29117     15.28     15.28    0.00   1.0160   1.0160  0.0000
+[INFO] person      unseen        690    95014     12.90     12.90    0.00   1.2260   1.2260  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] vehicle     observed     1721  6336668     18.30     18.30    0.00   0.7020   0.7020  0.0000
+[INFO] vehicle     occluded      521   121298     13.10     13.10    0.00   1.2640   1.2640  0.0000
+[INFO] vehicle     unseen       1256  2928182     11.37     11.37    0.00   1.2770   1.2770  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] turn_ge_40  observed      793  1472573     16.88     16.88    0.00   0.7600   0.7600  0.0000
+[INFO] turn_ge_40  occluded      179    41738     12.33     12.33    0.00   1.2640   1.2640  0.0000
+[INFO] turn_ge_40  unseen        499   920356     11.24     11.24    0.00   1.3260   1.3260  0.0000
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] observed = the photo showed it; occluded = it was there, behind something
+[INFO]   (amodal supervision's target); unseen = far side / out of frame (a control:
+[INFO]   pure invention for every method). PSNR pooled over pixels; VGG is the
+[INFO]   uncalibrated masked feature distance (lower = better). LIFT = model minus
+[INFO]   coarse, sign set so positive = the model wins.
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] THE FRONT-END on each part: share of its pixels the coarse render covered (not a
+[INFO] hole), the amodal completion painted, and the target-view labels gave the
+[INFO] actor's own class
+[INFO]   person  observed   covered   99.7%   completed    0.0%   labelled   93.0%
+[INFO]   person  occluded   covered   96.8%   completed   22.3%   labelled   68.5%
+[INFO]   person  unseen     covered   57.0%   completed    0.2%   labelled   38.6%
+[INFO]   vehicle observed   covered   99.0%   completed    0.0%   labelled   98.1%
+[INFO]   vehicle occluded   covered   70.9%   completed    0.0%   labelled   64.5%
+[INFO]   vehicle unseen     covered   52.0%   completed    0.0%   labelled   47.0%
+[INFO] --------------------------------------------------------------------------------------------
+[INFO] HIDDEN-PART METRICS (2026-10-30, amodal_strategy.md F), person: the outline band (amodal ground truth, nothing nearer in the photo) is 28.0% of the occluded px
+[INFO]                                  actors  PSNR mdl  PSNR crs   LF mdl   LF crs  VGG mdl
+[INFO]   occluded (as reported so far)     256     15.28     15.28    18.89    18.89   1.0160
+[INFO]   occluded_strict (band out)        166     15.32     15.32    18.72    18.72   1.0120
+[INFO]     ... people >= 20% hidden        119     15.24     15.24    18.46    18.46   1.0060
+[INFO]   LF = PSNR after a Gaussian blur (sigma 3 px) of both images: colour and shape, not texture
+[INFO] ============================================================================================
+[INFO] ORACLE 'mask_rgb' -- source view, the 2330 people with usable ground truth (500 of 2830 without it kept the completer's completion):
+[INFO]   ground-truth hidden pixels 67944: 60% inside `allowed` (something nearer in the photo), 60% also inside the window, 59% added by the oracle
+[INFO]   the completer itself added 41259 px for these people: recall 49% of the hidden pixels, precision 81%
+[INFO]   the 27141 hidden px OUTSIDE `allowed`, by what the photo shows there: something nearer by less than the margin 10%, at the person's own depth 10%, behind them 79%; within 2 px of the visible part 98%
+[INFO]     ... the same person 0%, another person 12%, a vehicle 0%, anything else 87%
+[INFO]   a smaller margin would let in: max(0.25 m, 2.5%) 63%, max(0.1 m, 1%) 64%, anything nearer 64% of the hidden px (today 60%); the window holds 100%
+[INFO] Wrote /scratch/vshonnav/deepcamera/amodal_completer/oracle_val_suite/coarse_val_mask_rgb.json
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] compare_amodal: 3781 actors present in all 2 runs
+[INFO]   coarse_val_completer.json - coarse_val_none.json | all     observed PSNR +0.002 [+0.001, +0.003]* (n=3745, 778 frames) | VGG gain +0.001 [+0.000, +0.001] (n=3608) | LF +0.009 [+0.004, +0.016]*
+[INFO]   coarse_val_completer.json - coarse_val_none.json | all     occluded PSNR +0.379 [+0.281, +0.481]* (n=777, 474 frames) | VGG gain +0.025 [+0.017, +0.033] (n=386) | LF +0.297 [+0.172, +0.430]*
+[INFO]   coarse_val_completer.json - coarse_val_none.json | all     unseen   PSNR +0.008 [+0.000, +0.016]* (n=1946, 745 frames) | VGG gain +0.000 [-0.000, +0.000] (n=1022) | LF +0.038 [+0.017, +0.062]*
+[INFO]   coarse_val_completer.json - coarse_val_none.json | all     occluded_strict PSNR +0.475 [+0.355, +0.606]* (n=622, 386 frames) | VGG gain +0.027 [+0.019, +0.036] (n=360) | LF +0.362 [+0.205, +0.535]*
+[INFO]   coarse_val_completer.json - coarse_val_none.json | person  observed PSNR +0.003 [+0.001, +0.005]* (n=2024, 690 frames) | VGG gain +0.001 [+0.001, +0.001] (n=1927) | LF +0.018 [+0.007, +0.029]*
+[INFO]   coarse_val_completer.json - coarse_val_none.json | person  occluded PSNR +1.150 [+0.886, +1.428]* (n=256, 207 frames) | VGG gain +0.111 [+0.086, +0.139] (n=86) | LF +0.902 [+0.547, +1.291]*
+[INFO]   coarse_val_completer.json - coarse_val_none.json | person  unseen   PSNR +0.022 [+0.002, +0.044]* (n=690, 428 frames) | VGG gain +0.001 [-0.001, +0.003] (n=144) | LF +0.107 [+0.046, +0.172]*
+[INFO]   coarse_val_completer.json - coarse_val_none.json | person  occluded_strict PSNR +1.782 [+1.372, +2.219]* (n=166, 144 frames) | VGG gain +0.128 [+0.099, +0.157] (n=77) | LF +1.357 [+0.771, +1.950]*
+[INFO]   coarse_val_completer.json - coarse_val_none.json | vehicle observed PSNR -0.000 [-0.000, +0.000]  (n=1721, 625 frames) | VGG gain +0.000 [+0.000, +0.000] (n=1681) | LF -0.000 [-0.000, +0.000] 
+[INFO]   coarse_val_completer.json - coarse_val_none.json | vehicle occluded PSNR -0.000 [-0.001, +0.000]  (n=521, 344 frames) | VGG gain +0.000 [+0.000, +0.000] (n=300) | LF +0.000 [-0.000, +0.001] 
+[INFO]   coarse_val_completer.json - coarse_val_none.json | vehicle unseen   PSNR -0.000 [-0.001, +0.000]  (n=1256, 602 frames) | VGG gain -0.000 [-0.000, +0.000] (n=878) | LF -0.000 [-0.003, +0.002] 
+[INFO]   coarse_val_completer.json - coarse_val_none.json | vehicle occluded_strict PSNR -0.000 [-0.001, +0.000]  (n=456, 298 frames) | VGG gain +0.000 [+0.000, +0.000] (n=283) | LF +0.000 [-0.000, +0.001] 
+[INFO]   coarse_val_completer.json - coarse_val_none.json | person_hid20 observed PSNR +0.027 [+0.005, +0.056]* (n=145, 123 frames) | VGG gain +0.012 [+0.008, +0.017] (n=127) | LF +0.184 [+0.061, +0.325]*
+[INFO]   coarse_val_completer.json - coarse_val_none.json | person_hid20 occluded PSNR +1.904 [+1.430, +2.406]* (n=121, 107 frames) | VGG gain +0.123 [+0.095, +0.153] (n=73) | LF +1.878 [+1.281, +2.531]*
+[INFO]   coarse_val_completer.json - coarse_val_none.json | person_hid20 unseen   PSNR +0.298 [-0.019, +0.649]  (n=44, 41 frames) | VGG gain +0.012 [-0.048, +0.086] (n=4) | LF +1.258 [+0.563, +2.064]*
+[INFO]   coarse_val_completer.json - coarse_val_none.json | person_hid20 occluded_strict PSNR +1.949 [+1.452, +2.454]* (n=119, 105 frames) | VGG gain +0.127 [+0.099, +0.157] (n=72) | LF +1.902 [+1.281, +2.538]*
+[INFO] Wrote /scratch/vshonnav/deepcamera/amodal_completer/oracle_val_suite/compare_completer.json
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] compare_amodal: 3781 actors present in all 3 runs
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | all     observed PSNR -0.000 [-0.001, +0.000]  (n=3745, 778 frames) | VGG gain +0.000 [-0.000, +0.000] (n=3608) | LF +0.001 [-0.001, +0.002] 
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | all     occluded PSNR +0.004 [-0.021, +0.027]  (n=777, 474 frames) | VGG gain +0.004 [+0.002, +0.007] (n=386) | LF +0.021 [-0.012, +0.054] 
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | all     unseen   PSNR -0.003 [-0.009, +0.003]  (n=1946, 745 frames) | VGG gain +0.000 [-0.000, +0.000] (n=1022) | LF +0.000 [-0.008, +0.008] 
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | all     occluded_strict PSNR +0.004 [-0.027, +0.034]  (n=622, 386 frames) | VGG gain +0.005 [+0.002, +0.008] (n=360) | LF +0.026 [-0.016, +0.068] 
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | person  observed PSNR -0.001 [-0.002, +0.000]  (n=2024, 690 frames) | VGG gain +0.000 [-0.000, +0.000] (n=1927) | LF +0.002 [-0.001, +0.005] 
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | person  occluded PSNR +0.011 [-0.064, +0.081]  (n=256, 207 frames) | VGG gain +0.019 [+0.010, +0.030] (n=86) | LF +0.063 [-0.036, +0.161] 
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | person  unseen   PSNR -0.008 [-0.025, +0.009]  (n=690, 428 frames) | VGG gain +0.000 [-0.001, +0.002] (n=144) | LF -0.000 [-0.022, +0.020] 
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | person  occluded_strict PSNR +0.014 [-0.105, +0.128]  (n=166, 144 frames) | VGG gain +0.022 [+0.010, +0.033] (n=77) | LF +0.098 [-0.054, +0.257] 
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | vehicle observed PSNR -0.000 [-0.000, +0.000]  (n=1721, 625 frames) | VGG gain +0.000 [+0.000, +0.000] (n=1681) | LF -0.000 [-0.000, +0.000] 
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | vehicle occluded PSNR +0.000 [+0.000, +0.001]  (n=521, 344 frames) | VGG gain +0.000 [-0.000, +0.000] (n=300) | LF +0.000 [-0.000, +0.000] 
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | vehicle unseen   PSNR +0.000 [-0.000, +0.001]  (n=1256, 602 frames) | VGG gain +0.000 [-0.000, +0.000] (n=878) | LF +0.000 [-0.000, +0.001] 
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | vehicle occluded_strict PSNR +0.000 [+0.000, +0.001]  (n=456, 298 frames) | VGG gain +0.000 [-0.000, +0.000] (n=283) | LF +0.000 [-0.000, +0.001] 
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | person_hid20 observed PSNR -0.003 [-0.010, +0.000]  (n=145, 123 frames) | VGG gain +0.001 [+0.000, +0.002] (n=127) | LF +0.024 [-0.008, +0.059] 
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | person_hid20 occluded PSNR +0.059 [-0.064, +0.179]  (n=121, 107 frames) | VGG gain +0.022 [+0.010, +0.034] (n=73) | LF +0.169 [+0.005, +0.361]*
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | person_hid20 unseen   PSNR -0.081 [-0.356, +0.186]  (n=44, 41 frames) | VGG gain +0.028 [+0.001, +0.060] (n=4) | LF -0.001 [-0.327, +0.308] 
+[INFO]   coarse_val_mask.json - coarse_val_completer.json | person_hid20 occluded_strict PSNR +0.061 [-0.060, +0.181]  (n=119, 105 frames) | VGG gain +0.022 [+0.010, +0.034] (n=72) | LF +0.173 [-0.002, +0.370] 
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | all     observed PSNR -0.000 [-0.001, +0.000]  (n=3745, 778 frames) | VGG gain +0.000 [+0.000, +0.000] (n=3608) | LF +0.004 [+0.002, +0.006]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | all     occluded PSNR +0.048 [+0.012, +0.083]* (n=777, 474 frames) | VGG gain +0.024 [+0.017, +0.031] (n=386) | LF +0.097 [+0.044, +0.152]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | all     unseen   PSNR -0.002 [-0.009, +0.004]  (n=1946, 745 frames) | VGG gain +0.000 [-0.000, +0.000] (n=1022) | LF +0.004 [-0.006, +0.014] 
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | all     occluded_strict PSNR +0.062 [+0.017, +0.105]* (n=622, 386 frames) | VGG gain +0.025 [+0.018, +0.033] (n=360) | LF +0.128 [+0.058, +0.200]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | person  observed PSNR -0.001 [-0.002, +0.000]  (n=2024, 690 frames) | VGG gain +0.000 [+0.000, +0.001] (n=1927) | LF +0.008 [+0.004, +0.012]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | person  occluded PSNR +0.144 [+0.038, +0.246]* (n=256, 207 frames) | VGG gain +0.105 [+0.082, +0.130] (n=86) | LF +0.295 [+0.141, +0.457]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | person  unseen   PSNR -0.007 [-0.024, +0.012]  (n=690, 428 frames) | VGG gain +0.001 [-0.000, +0.002] (n=144) | LF +0.013 [-0.015, +0.040] 
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | person  occluded_strict PSNR +0.231 [+0.061, +0.396]* (n=166, 144 frames) | VGG gain +0.116 [+0.089, +0.144] (n=77) | LF +0.480 [+0.230, +0.735]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | vehicle observed PSNR -0.000 [-0.000, +0.000]  (n=1721, 625 frames) | VGG gain +0.000 [-0.000, +0.000] (n=1681) | LF -0.000 [-0.000, +0.000] 
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | vehicle occluded PSNR +0.000 [+0.000, +0.001]  (n=521, 344 frames) | VGG gain +0.000 [+0.000, +0.000] (n=300) | LF +0.000 [-0.000, +0.000] 
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | vehicle unseen   PSNR +0.000 [-0.000, +0.001]  (n=1256, 602 frames) | VGG gain +0.000 [+0.000, +0.000] (n=878) | LF -0.000 [-0.001, +0.001] 
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | vehicle occluded_strict PSNR +0.000 [+0.000, +0.001]  (n=456, 298 frames) | VGG gain +0.000 [+0.000, +0.000] (n=283) | LF +0.000 [-0.000, +0.000] 
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | person_hid20 observed PSNR -0.001 [-0.009, +0.004]  (n=145, 123 frames) | VGG gain +0.006 [+0.003, +0.010] (n=127) | LF +0.099 [+0.054, +0.149]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | person_hid20 occluded PSNR +0.318 [+0.139, +0.491]* (n=121, 107 frames) | VGG gain +0.114 [+0.088, +0.142] (n=73) | LF +0.625 [+0.338, +0.925]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | person_hid20 unseen   PSNR -0.071 [-0.356, +0.212]  (n=44, 41 frames) | VGG gain +0.030 [+0.001, +0.060] (n=4) | LF +0.168 [-0.246, +0.543] 
+[INFO]   coarse_val_mask_rgb.json - coarse_val_completer.json | person_hid20 occluded_strict PSNR +0.338 [+0.165, +0.508]* (n=119, 105 frames) | VGG gain +0.118 [+0.091, +0.146] (n=72) | LF +0.667 [+0.344, +0.984]*
+[INFO] Wrote /scratch/vshonnav/deepcamera/amodal_completer/oracle_val_suite/compare_oracle.json
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] compare_amodal: 3781 actors present in all 2 runs
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | all     observed PSNR +0.000 [-0.000, +0.000]  (n=3745, 778 frames) | VGG gain +0.000 [+0.000, +0.000] (n=3608) | LF +0.003 [+0.002, +0.005]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | all     occluded PSNR +0.044 [+0.020, +0.068]* (n=777, 474 frames) | VGG gain +0.019 [+0.014, +0.025] (n=386) | LF +0.077 [+0.037, +0.116]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | all     unseen   PSNR +0.001 [-0.001, +0.002]  (n=1946, 745 frames) | VGG gain +0.000 [+0.000, +0.000] (n=1022) | LF +0.004 [-0.001, +0.010] 
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | all     occluded_strict PSNR +0.058 [+0.027, +0.089]* (n=622, 386 frames) | VGG gain +0.020 [+0.014, +0.027] (n=360) | LF +0.102 [+0.052, +0.155]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | person  observed PSNR +0.000 [-0.000, +0.000]  (n=2024, 690 frames) | VGG gain +0.000 [+0.000, +0.001] (n=1927) | LF +0.006 [+0.003, +0.009]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | person  occluded PSNR +0.134 [+0.062, +0.205]* (n=256, 207 frames) | VGG gain +0.086 [+0.066, +0.107] (n=86) | LF +0.233 [+0.118, +0.349]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | person  unseen   PSNR +0.001 [-0.002, +0.005]  (n=690, 428 frames) | VGG gain +0.000 [-0.000, +0.000] (n=144) | LF +0.013 [-0.001, +0.030] 
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | person  occluded_strict PSNR +0.217 [+0.103, +0.333]* (n=166, 144 frames) | VGG gain +0.095 [+0.072, +0.118] (n=77) | LF +0.382 [+0.198, +0.565]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | vehicle observed PSNR +0.000 [+0.000, +0.000]  (n=1721, 625 frames) | VGG gain +0.000 [-0.000, +0.000] (n=1681) | LF -0.000 [-0.000, +0.000] 
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | vehicle occluded PSNR -0.000 [-0.000, +0.000]  (n=521, 344 frames) | VGG gain +0.000 [+0.000, +0.000] (n=300) | LF -0.000 [-0.000, +0.000] 
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | vehicle unseen   PSNR +0.000 [+0.000, +0.000]  (n=1256, 602 frames) | VGG gain +0.000 [+0.000, +0.000] (n=878) | LF -0.000 [-0.001, -0.000]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | vehicle occluded_strict PSNR -0.000 [-0.000, +0.000]  (n=456, 298 frames) | VGG gain +0.000 [+0.000, +0.000] (n=283) | LF -0.000 [-0.000, +0.000] 
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | person_hid20 observed PSNR +0.002 [+0.000, +0.006]* (n=145, 123 frames) | VGG gain +0.005 [+0.003, +0.008] (n=127) | LF +0.076 [+0.038, +0.121]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | person_hid20 occluded PSNR +0.258 [+0.145, +0.374]* (n=121, 107 frames) | VGG gain +0.093 [+0.071, +0.116] (n=73) | LF +0.456 [+0.234, +0.671]*
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | person_hid20 unseen   PSNR +0.010 [-0.042, +0.058]  (n=44, 41 frames) | VGG gain +0.003 [-0.002, +0.010] (n=4) | LF +0.168 [-0.053, +0.401] 
+[INFO]   coarse_val_mask_rgb.json - coarse_val_mask.json | person_hid20 occluded_strict PSNR +0.277 [+0.157, +0.396]* (n=119, 105 frames) | VGG gain +0.096 [+0.073, +0.120] (n=72) | LF +0.494 [+0.250, +0.735]*
+[INFO] Wrote /scratch/vshonnav/deepcamera/amodal_completer/oracle_val_suite/compare_colour.json

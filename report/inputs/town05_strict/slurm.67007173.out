@@ -1,0 +1,118 @@
+== amodal tests (CPU, ~1 min) ==
+amodal_capture.selftest (geometry + format)
+  skip  carla not importable: get_matrix cross-check
+  PASS  world<->camera round trip
+  PASS  project/backproject round trip
+  PASS  optical axis -> principal point
+  PASS  OBB contains
+  PASS  ray hits box, entry before centre
+  PASS  ray away from box misses
+  PASS  ray_dirs parameter is camera z
+  PASS  entry point lies on the box surface
+  PASS  assign_layers: conflict-free
+  PASS  candidate_ids finds both
+  PASS  match_ids: person->its walker, car->vehicle
+  PASS  front_pixels finds the pole, not the walker
+  PASS  objects_containing picks the pole only
+  PASS  save/load: crops survive
+  PASS  save/load: absent view is None
+  PASS  save/load: meta + index_of
+  PASS  encoder_target shapes
+  PASS  target_view_composite pastes the amodal pixels
+  PASS  tag tables match pipeline2_carla_v2
+
+ALL PASS
+
+occlusion_cue (pose[6])
+  PASS  free-standing actor -> 0
+  PASS  cut by a nearer object -> > 0.15
+  PASS  adjacent but farther -> 0
+  PASS  cut by the frame -> > 0.2
+  PASS  mirror-invariant (flip_aug leaves pose[6] alone)
+
+rank_to_front / blank_actor_in_cond
+  PASS  moved actor -> 0
+  PASS  those in front of it pushed back one, others unchanged
+  PASS  still a permutation of 0..n-1
+  PASS  pad slots untouched
+  PASS  region: rgb 0, hole 1, one-hot person
+  PASS  outside the region unchanged
+
+extract_actor_assets: inst_id join + cue switch
+  PASS  inst_id joins slots to instance ids (nearest first), -1 pads
+  PASS  cue off: pose[6] stays 0 (every earlier model)
+  PASS  cue on: occluded person > free vehicle
+  PASS  cue on: nothing else in the assets changes
+
+_amodal_targets / amod_enc / amod_tgt
+  PASS  record read
+  PASS  both actors get an encoder target
+  PASS  encoder target: hidden part = bottom half of the person
+  PASS  encoder target: geom = visible box inside the amodal box + log aspect
+  PASS  target-view decoding targets for both actors (enc['tv'])
+  PASS  one target-view actor chosen
+  PASS  its depth rank is moved to the front
+  PASS  its region is a hole in the conditioning
+  PASS  composite = target with the amodal pixels pasted
+  PASS  target 'hidden' = amodal minus visible in the real target
+  PASS  amod_enc: finite scalar
+  PASS  amod_enc: gradient reaches AmodalAssetEncoder
+  PASS  amod_enc: fits two targets (0.981 -> 0.033)
+  PASS  amod_enc view part: adds a target-view term when given the move
+  PASS  amodal_view_weight=0 -> source view only
+  PASS  amod_tgt: finite, differentiable
+  PASS  amod_tgt: the target's depth ranks reach the composer
+  PASS  amod_tgt: gradient only inside the actor's (dilated) region
+
+extra-data control (amodal_plain): same stream and pixels, no hidden parts
+  PASS  off by default
+  PASS  record read
+  PASS  no amod_enc targets in either view (the arm has them)
+  PASS  same sample, same actor region, same hidden weights as the arm
+  PASS  target = the REAL target view, nothing pasted (the arm pastes)
+  PASS  conditioning untouched, no blanked hole (the arm blanks)
+  PASS  depth ranks untouched
+  PASS  amod_enc: no loss and no decoder needed
+  PASS  plain amod_tgt: finite, differentiable
+  PASS  plain amod_tgt: the target's depth ranks reach the composer
+  PASS  plain amod_tgt: gradient only inside the actor's (dilated) region
+
+classify_actor_pixels (pipeline2_provenance.eval_amodal)
+        observed 18  occluded 12  unseen 20 px
+  PASS  labels cover exactly the actor's target pixels
+  PASS  all three kinds present
+  PASS  occluded = below the observed part (behind the low wall)
+  PASS  without amodal data nothing can be called occluded
+
+context_crop / amodal_crop (occlusion-aware encoder input)
+  PASS  5 channels, in [-1, 1]
+  PASS  visible-mask channel covers the middle
+  PASS  occluder channel sees the car JUST BELOW the visible box
+  PASS  outside the frame counts as occluded
+  PASS  downsizing works too (cv2 area resize takes <= 4 channels)
+  PASS  extract_actor_assets: (A, 5, R, R) crops under amodal_crop
+  PASS  SceneComposer runs on 5-channel crops
+  PASS  plain config keeps 3 channels (every earlier checkpoint)
+
+probe_amodal: composer width from a checkpoint, both token layouts
+  PASS  plain tokens: width 64 recovered
+  PASS  plain tokens: the rebuilt composer loads the checkpoint strictly
+  PASS  plain tokens: and without type_embed (the head-based fallback)
+  PASS  2x2 token grid: width 64 recovered
+  PASS  2x2 token grid: the rebuilt composer loads the checkpoint strictly
+  PASS  2x2 token grid: and without type_embed (the head-based fallback)
+
+probe_amodal machinery (EMA extraction, fit + score on synthetic codes)
+  PASS  EMA composer block located (applied (composer block at shadow[2]))
+  PASS  refuses when the block is not there
+        hidden L1: code 17.795 vs no code 62.895
+  PASS  a code that carries the hidden colour reads out far better than no code
+  PASS  visible part is easy for both (it is constant grey)
+
+ALL PASS
+== checkpoints_cn_v4_alift: /scratch/vshonnav/deepcamera/checkpoints_cn_v4_alift/checkpoint_epoch0100.pt ==
+== checkpoints_comp_v4_parity_grounded_alift: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift/checkpoint_epoch0100.pt ==
+== checkpoints_cn_v4: /scratch/vshonnav/deepcamera/checkpoints_cn_v4/checkpoint_epoch0100.pt ==
+== checkpoints_comp_v4_parity_grounded: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded/checkpoint_epoch0100.pt ==
+== paired comparison (vs /scratch/vshonnav/deepcamera/amodal_results/eval_test_checkpoints_cn_v4_alift.json) ==
+Results in /scratch/vshonnav/deepcamera/amodal_results: Fri Oct 30 16:48:59 MST 2026

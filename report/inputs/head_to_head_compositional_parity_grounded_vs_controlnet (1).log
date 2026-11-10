@@ -1,0 +1,286 @@
+[WARNING] Compute device: CPU -- no usable CUDA/ROCm GPU found. `collect` is fine; `train`/`eval` will be far too slow.
+[INFO] 
+[INFO] ========================================================================================
+[INFO] PAIRED HEAD-TO-HEAD: compositional_parity_grounded (ep 100) MINUS controlnet (ep 100)
+[INFO] 1280 matched samples (1280 / 1280 scored; unmatched dropped)
+[INFO] weights: A ema=applied (1067 tensors, decay=0.9995) | B ema=applied (985/985 keys)
+[INFO] produced by: A job=66669833+66669873+66669875 (2026-10-27T10:22:58) | B job=66669833+66669873+66669875 (2026-10-27T10:23:03)
+[INFO] sampling: A guidance=3.0 actor_guidance=None seeds=[0, 1, 2] | B guidance=3.0 actor_guidance=None seeds=[0, 1, 2]
+[INFO] seed-aware intervals: re-read seeds [0, 1, 2] from paper_results_v4/test, paper_results_v4/test_seed1, paper_results_v4/test_seed2
+[INFO] ========================================================================================
+[INFO] metric        mean diff               95% CI win rate       d    median   verdict
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_all        +0.1711   [+0.1227, +0.2204]    57.0%   +0.19   +0.1006    A wins  <-- seed-aware: tie
+[INFO] psnr_disocc     +0.1963   [+0.1310, +0.2635]    56.8%   +0.16   +0.1410    A wins  <-- seed-aware: tie
+[INFO] D-LIFT          +0.1963   [+0.1310, +0.2635]    56.8%   +0.16   +0.1410    A wins  <-- seed-aware: tie
+[INFO] P-LIFT          +0.0045   [+0.0023, +0.0067]    54.2%   +0.11   +0.0027    A wins  <-- seed-aware: tie
+[INFO] KEPT            +0.0940   [+0.0670, +0.1222]    55.3%   +0.18   +0.0383    A wins
+[INFO] P-LIFT_out      +0.0047   [+0.0022, +0.0073]    54.4%   +0.10   +0.0035    A wins  <-- seed-aware: tie
+[INFO] P-LIFT_in       +0.0049   [+0.0024, +0.0074]    54.9%   +0.11   +0.0030    A wins
+[INFO] percep_disocc    +0.0045   [+0.0023, +0.0067]    54.2%   +0.11   +0.0027    A wins  <-- seed-aware: tie
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] 
+[INFO] metric        MDE at this n    MDE80   observed   n to halve the CI
+[INFO] psnr_all             0.0500   0.0714    +0.1711                 438
+[INFO] psnr_disocc          0.0665   0.0951    +0.1963                 589
+[INFO] D-LIFT               0.0665   0.0951    +0.1963                 589
+[INFO] P-LIFT               0.0022   0.0032    +0.0045                1272
+[INFO] KEPT                 0.0279   0.0399    +0.0940                 452
+[INFO] P-LIFT_out           0.0025   0.0036    +0.0047                1485
+[INFO] P-LIFT_in            0.0025   0.0035    +0.0049                1306
+[INFO] percep_disocc         0.0022   0.0032    +0.0045                1272
+[INFO] MDE = smallest paired difference resolvable at 95% with this n.
+[INFO] MDE80 = the difference this n detects with 80% power (2.8 SD/sqrt(n)).
+[INFO]   Plan n against MDE80: an effect AT the MDE is a coin flip.
+[INFO]   A 'tie' on a metric whose MDE exceeds any plausible effect is
+[INFO]   an underpowered test, not a null result. Conversely, where the
+[INFO]   observed effect is several times the MDE, n can be cut for
+[INFO]   iteration and spent on more settings instead.
+[INFO] 
+[INFO] Paired: the same sample scored by both, so per-sample noise cancels.
+[INFO] 
+[INFO] READ d BEFORE 'verdict'. With 500 matched pairs a 95% CI excludes zero at
+[INFO]   effect sizes far too small to matter, so 'A wins' means detectable, NOT
+[INFO]   important. d is the standardised effect (0.2 small / 0.5 medium / 0.8
+[INFO]   large). A significant metric with d ~ 0.15 and a win rate near 50% is a
+[INFO]   real but marginal difference carried by a minority of samples -- say so
+[INFO]   in the paper rather than quoting the mean alone.
+[INFO] WIN RATE and d should roughly agree (win rate ~ Phi(d)). Where they do not,
+[INFO]   the per-sample differences are skewed and MEDIAN is the honest summary.
+[INFO] ========================================================================================
+[INFO] 
+[INFO] ========================================================================================
+[INFO] PAIRED STRATA  (the provenance table's strata, A minus B; verdicts Holm-corrected per metric)
+[INFO] ========================================================================================
+[INFO] metric      stratum           n  mean diff               95% CI      d      p  p Holm  verdict
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_all    small_delta     427    +0.1212   [+0.0470, +0.1952]  +0.15  0.000   0.002   A wins
+[INFO] psnr_all    mid_delta       427    +0.1409   [+0.0618, +0.2191]  +0.17  0.000   0.002   A wins
+[INFO] psnr_all    large_delta     426    +0.2512   [+0.1490, +0.3579]  +0.23  0.000   0.000   A wins
+[INFO] psnr_all    move_inplace    377    +0.1456   [+0.0491, +0.2409]  +0.15  0.004   0.008   A wins
+[INFO] psnr_all    move_lateral    266    +0.1189   [+0.0168, +0.2248]  +0.14  0.023   0.023   A wins
+[INFO] psnr_all    move_orbit      637    +0.2079   [+0.1381, +0.2772]  +0.23  0.000   0.000   A wins
+[INFO] psnr_all    turn_00_20      601    +0.1231   [+0.0608, +0.1883]  +0.15  0.000   0.000   A wins
+[INFO] psnr_all    turn_20_40      381    +0.1572   [+0.0677, +0.2444]  +0.18  0.000   0.000   A wins
+[INFO] psnr_all    turn_40_60      286    +0.2770   [+0.1480, +0.4045]  +0.25  0.000   0.000   A wins
+[INFO] psnr_all    turn_60_up       12    +0.4881                   --     --     --      --       --   <-- n<30, not interpretable
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] D-LIFT      small_delta     427    +0.2151   [+0.0975, +0.3320]  +0.17  0.000   0.000   A wins
+[INFO] D-LIFT      mid_delta       427    +0.1397   [+0.0251, +0.2516]  +0.12  0.014   0.042   A wins
+[INFO] D-LIFT      large_delta     426    +0.2344   [+0.1202, +0.3553]  +0.19  0.000   0.002   A wins
+[INFO] D-LIFT      move_inplace    377    +0.2168   [+0.0938, +0.3388]  +0.18  0.000   0.002   A wins
+[INFO] D-LIFT      move_lateral    266    +0.1720   [+0.0166, +0.3295]  +0.13  0.032   0.047   A wins
+[INFO] D-LIFT      move_orbit      637    +0.1944   [+0.1049, +0.2838]  +0.17  0.000   0.000   A wins
+[INFO] D-LIFT      turn_00_20      601    +0.1958   [+0.0955, +0.2959]  +0.16  0.000   0.000   A wins
+[INFO] D-LIFT      turn_20_40      381    +0.1313   [+0.0148, +0.2466]  +0.11  0.024   0.047   A wins
+[INFO] D-LIFT      turn_40_60      286    +0.2760   [+0.1347, +0.4187]  +0.22  0.000   0.002   A wins
+[INFO] D-LIFT      turn_60_up       12    +0.3918                   --     --     --      --       --   <-- n<30, not interpretable
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] P-LIFT      small_delta     427    +0.0073   [+0.0038, +0.0107]  +0.20  0.000   0.000   A wins
+[INFO] P-LIFT      mid_delta       427    +0.0022   [-0.0012, +0.0054]  +0.06  0.199   0.528      tie
+[INFO] P-LIFT      large_delta     426    +0.0041   [-0.0005, +0.0089]  +0.08  0.086   0.342      tie
+[INFO] P-LIFT      move_inplace    377    +0.0051   [+0.0004, +0.0098]  +0.11  0.034   0.170      tie
+[INFO] P-LIFT      move_lateral    266    +0.0057   [+0.0014, +0.0101]  +0.16  0.010   0.073      tie
+[INFO] P-LIFT      move_orbit      637    +0.0036   [+0.0005, +0.0067]  +0.09  0.021   0.127      tie
+[INFO] P-LIFT      turn_00_20      601    +0.0060   [+0.0032, +0.0089]  +0.17  0.000   0.003   A wins
+[INFO] P-LIFT      turn_20_40      381    +0.0025   [-0.0013, +0.0062]  +0.07  0.198   0.528      tie
+[INFO] P-LIFT      turn_40_60      286    +0.0043   [-0.0020, +0.0104]  +0.08  0.176   0.528      tie
+[INFO] P-LIFT      turn_60_up       12    -0.0005                   --     --     --      --       --   <-- n<30, not interpretable
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] P-LIFT_out  small_delta     427    +0.0079   [+0.0036, +0.0123]  +0.17  0.000   0.000   A wins
+[INFO] P-LIFT_out  mid_delta       427    +0.0022   [-0.0016, +0.0060]  +0.06  0.248   0.745      tie
+[INFO] P-LIFT_out  large_delta     426    +0.0040   [-0.0009, +0.0089]  +0.08  0.106   0.424      tie
+[INFO] P-LIFT_out  move_inplace    377    +0.0057   [+0.0005, +0.0109]  +0.11  0.032   0.194      tie
+[INFO] P-LIFT_out  move_lateral    266    +0.0066   [+0.0014, +0.0120]  +0.15  0.013   0.090      tie
+[INFO] P-LIFT_out  move_orbit      637    +0.0033   [-0.0002, +0.0068]  +0.08  0.062   0.312      tie
+[INFO] P-LIFT_out  turn_00_20      601    +0.0068   [+0.0033, +0.0104]  +0.16  0.000   0.000   A wins
+[INFO] P-LIFT_out  turn_20_40      381    +0.0024   [-0.0020, +0.0067]  +0.06  0.278   0.745      tie
+[INFO] P-LIFT_out  turn_40_60      286    +0.0037   [-0.0027, +0.0100]  +0.07  0.259   0.745      tie
+[INFO] P-LIFT_out  turn_60_up       12    -0.0004                   --     --     --      --       --   <-- n<30, not interpretable
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] KEPT        small_delta     427    +0.0350   [-0.0009, +0.0719]  +0.09  0.055   0.119      tie
+[INFO] KEPT        mid_delta       427    +0.0599   [+0.0164, +0.1070]  +0.13  0.007   0.034   A wins
+[INFO] KEPT        large_delta     426    +0.1872   [+0.1305, +0.2489]  +0.30  0.000   0.000   A wins
+[INFO] KEPT        move_inplace    377    +0.0529   [+0.0115, +0.0965]  +0.13  0.009   0.035   A wins
+[INFO] KEPT        move_lateral    266    +0.0255   [-0.0181, +0.0704]  +0.07  0.256   0.256      tie
+[INFO] KEPT        move_orbit      637    +0.1468   [+0.1008, +0.1952]  +0.25  0.000   0.000   A wins
+[INFO] KEPT        turn_00_20      601    +0.0306   [+0.0015, +0.0602]  +0.08  0.040   0.119      tie
+[INFO] KEPT        turn_20_40      381    +0.1215   [+0.0611, +0.1861]  +0.20  0.000   0.000   A wins
+[INFO] KEPT        turn_40_60      286    +0.1688   [+0.1058, +0.2361]  +0.30  0.000   0.000   A wins
+[INFO] KEPT        turn_60_up       12    +0.6077                   --     --     --      --       --   <-- n<30, not interpretable
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] Holm-adjusted within each metric; p is the two-sided bootstrap p from the
+[INFO]   same draws as the CI (outer order statistics, so CI excludes 0 iff
+[INFO]   p < 0.05). One stratum winning while the rest tie is a
+[INFO]   hypothesis for the next PRE-DECLARED run, not a finding of this one.
+[INFO] ========================================================================================
+[INFO] 
+[INFO] ========================================================================================
+[INFO] LIFT vs CAMERA DELTA  (OLS slope per 10 deg, bootstrap 95% CI)
+[INFO] ========================================================================================
+[INFO] metric        backend            slope/10deg                  95% CI
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_all      compositional_parity_grounded       -1.2977      [-1.3861, -1.2086]   SIGNIFICANT
+[INFO] psnr_all      controlnet             -1.3364      [-1.4245, -1.2536]   SIGNIFICANT
+[INFO] psnr_all      difference             +0.0386      [+0.0057, +0.0742]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] psnr_disocc   compositional_parity_grounded       -1.0687      [-1.1782, -0.9663]   SIGNIFICANT
+[INFO] psnr_disocc   controlnet             -1.0784      [-1.1835, -0.9778]   SIGNIFICANT
+[INFO] psnr_disocc   difference             +0.0097      [-0.0340, +0.0535]   n.s.
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] D-LIFT        compositional_parity_grounded       -0.9460      [-1.0269, -0.8642]   SIGNIFICANT
+[INFO] D-LIFT        controlnet             -0.9557      [-1.0379, -0.8739]   SIGNIFICANT
+[INFO] D-LIFT        difference             +0.0097      [-0.0340, +0.0535]   n.s.
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] P-LIFT        compositional_parity_grounded       -0.0531      [-0.0564, -0.0498]   SIGNIFICANT
+[INFO] P-LIFT        controlnet             -0.0524      [-0.0556, -0.0490]   SIGNIFICANT
+[INFO] P-LIFT        difference             -0.0007      [-0.0023, +0.0009]   n.s.
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] KEPT          compositional_parity_grounded       +0.2395      [+0.1641, +0.3165]   SIGNIFICANT
+[INFO] KEPT          controlnet             +0.1934      [+0.1185, +0.2732]   SIGNIFICANT
+[INFO] KEPT          difference             +0.0460      [+0.0280, +0.0653]   SIGNIFICANT
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] P-LIFT_out    compositional_parity_grounded       -0.0451      [-0.0490, -0.0410]   SIGNIFICANT
+[INFO] P-LIFT_out    controlnet             -0.0442      [-0.0481, -0.0402]   SIGNIFICANT
+[INFO] P-LIFT_out    difference             -0.0009      [-0.0027, +0.0009]   n.s.
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] P-LIFT_in     compositional_parity_grounded       -0.0107      [-0.0171, -0.0042]   SIGNIFICANT
+[INFO] P-LIFT_in     controlnet             -0.0122      [-0.0187, -0.0058]   SIGNIFICANT
+[INFO] P-LIFT_in     difference             +0.0015      [-0.0003, +0.0033]   n.s.
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] percep_disocc compositional_parity_grounded       -0.0519      [-0.0570, -0.0470]   SIGNIFICANT
+[INFO] percep_disocc controlnet             -0.0511      [-0.0563, -0.0463]   SIGNIFICANT
+[INFO] percep_disocc difference             -0.0007      [-0.0023, +0.0009]   n.s.
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] ONLY quote a slope marked SIGNIFICANT. Tercile means are not a trend:
+[INFO]   job 63636572's P-LIFT terciles read 0.082 / 0.089 / 0.092 and looked like
+[INFO]   a clean rise, but the fitted slope is +0.0072/10deg with a CI that
+[INFO]   includes zero. Three ordered numbers will look like a trend roughly one
+[INFO]   time in six by chance alone. This test exists to stop that.
+[INFO] A SIGNIFICANT positive slope means the advantage genuinely GROWS with
+[INFO]   camera delta -- the differentiation claim, since reconstruction methods
+[INFO]   degrade off-trajectory. Quote the slope and its CI, never the terciles.
+[INFO] The claim 'A's ADVANTAGE grows with delta' is the 'difference' row (A - B
+[INFO]   per sample, regressed on delta). One backend's slope significant and the
+[INFO]   other's not is NOT evidence for it; the difference row must be SIGNIFICANT.
+[INFO] ========================================================================================
+[INFO] 
+[INFO] ================================================================================================================================
+[INFO] PER-ACTOR PAIRED HEAD-TO-HEAD  (3196 actors matched by (sample, instance_id); 3196 / 3196 available)
+[INFO] ================================================================================================================================
+[INFO] metric      stratum                n frames mean diff      cluster 95% CI          iid 95% CI  deff   win     d   median verdict
+[INFO] --------------------------------------------------------------------------------------------------------------------------------
+[INFO] psnr_lift   all                 3196   1253   +0.1841  [+0.1487, +0.2198]  [+0.1519, +0.2176]  1.23   60% +0.19  +0.1298  A wins
+[INFO] psnr_lift   person              1071    666   +0.1549  [+0.1045, +0.2024]  [+0.1058, +0.1991]  1.12   59% +0.20  +0.1176  A wins
+[INFO] psnr_lift   vehicle             2125   1021   +0.1989  [+0.1521, +0.2477]  [+0.1559, +0.2433]  1.16   60% +0.19  +0.1335  A wins
+[INFO] psnr_lift   heavily_occluded    1599    834   +0.1784  [+0.1284, +0.2252]  [+0.1333, +0.2213]  1.26   59% +0.20  +0.1103  A wins
+[INFO] psnr_lift   mostly_visible      1597   1043   +0.1898  [+0.1401, +0.2453]  [+0.1422, +0.2422]  1.09   61% +0.19  +0.1424  A wins
+[INFO] psnr_lift   src_occluded        1599    839   +0.2322  [+0.1815, +0.2882]  [+0.1833, +0.2849]  1.12   62% +0.22  +0.1461  A wins
+[INFO] psnr_lift   src_visible         1597    941   +0.1360  [+0.0907, +0.1783]  [+0.0944, +0.1752]  1.16   58% +0.16  +0.1120  A wins
+[INFO] psnr_lift   move_inplace         817    354   +0.2077  [+0.1290, +0.2963]  [+0.1377, +0.2921]  1.13   59% +0.18  +0.1227  A wins
+[INFO] psnr_lift   move_lateral         686    264   +0.1315  [+0.0589, +0.2009]  [+0.0658, +0.1947]  1.25   58% +0.15  +0.0832  A wins
+[INFO] psnr_lift   move_orbit          1693    635   +0.1941  [+0.1471, +0.2381]  [+0.1507, +0.2351]  1.19   61% +0.22  +0.1550  A wins
+[INFO] psnr_lift   person&move_orbit    618    377   +0.1569  [+0.0778, +0.2266]  [+0.0804, +0.2237]  1.10   60% +0.17  +0.1220  A wins
+[INFO] psnr_lift   person&src_visible   914    602   +0.1681  [+0.1140, +0.2187]  [+0.1154, +0.2168]  1.09   60% +0.22  +0.1318  A wins
+[INFO] --------------------------------------------------------------------------------------------------------------------------------
+[INFO] percep_lift all                 3196   1253   +0.0082  [+0.0065, +0.0099]  [+0.0066, +0.0098]  1.21   58% +0.18  +0.0059  A wins
+[INFO] percep_lift person              1071    666   +0.0068  [+0.0042, +0.0094]  [+0.0044, +0.0093]  1.10   59% +0.16  +0.0065  A wins
+[INFO] percep_lift vehicle             2125   1021   +0.0089  [+0.0067, +0.0111]  [+0.0068, +0.0109]  1.12   58% +0.18  +0.0056  A wins
+[INFO] percep_lift heavily_occluded    1599    834   +0.0091  [+0.0065, +0.0117]  [+0.0067, +0.0114]  1.18   59% +0.19  +0.0071  A wins
+[INFO] percep_lift mostly_visible      1597   1043   +0.0072  [+0.0050, +0.0097]  [+0.0052, +0.0095]  1.13   58% +0.16  +0.0048  A wins
+[INFO] percep_lift src_occluded        1599    839   +0.0098  [+0.0073, +0.0125]  [+0.0074, +0.0124]  1.11   58% +0.19  +0.0061  A wins
+[INFO] percep_lift src_visible         1597    941   +0.0065  [+0.0045, +0.0086]  [+0.0045, +0.0085]  1.08   59% +0.16  +0.0056  A wins
+[INFO] percep_lift move_inplace         817    354   +0.0083  [+0.0047, +0.0124]  [+0.0048, +0.0123]  1.05   58% +0.15  +0.0052  A wins
+[INFO] percep_lift move_lateral         686    264   +0.0044  [+0.0008, +0.0078]  [+0.0012, +0.0077]  1.20   54% +0.10  +0.0026  A wins
+[INFO] percep_lift move_orbit          1693    635   +0.0097  [+0.0073, +0.0119]  [+0.0076, +0.0117]  1.29   60% +0.22  +0.0075  A wins
+[INFO] percep_lift person&move_orbit    618    377   +0.0075  [+0.0035, +0.0112]  [+0.0037, +0.0111]  1.10   59% +0.16  +0.0078  A wins
+[INFO] percep_lift person&src_visible   914    602   +0.0079  [+0.0051, +0.0105]  [+0.0054, +0.0104]  1.14   61% +0.20  +0.0074  A wins
+[INFO] --------------------------------------------------------------------------------------------------------------------------------
+[INFO] psnr_model  all                 3196   1253   +0.1841  [+0.1487, +0.2198]  [+0.1519, +0.2176]  1.23   60% +0.19  +0.1298  A wins
+[INFO] psnr_model  person              1071    666   +0.1549  [+0.1045, +0.2024]  [+0.1058, +0.1991]  1.12   59% +0.20  +0.1176  A wins
+[INFO] psnr_model  vehicle             2125   1021   +0.1989  [+0.1521, +0.2477]  [+0.1559, +0.2433]  1.16   60% +0.19  +0.1335  A wins
+[INFO] psnr_model  heavily_occluded    1599    834   +0.1784  [+0.1284, +0.2252]  [+0.1333, +0.2213]  1.26   59% +0.20  +0.1103  A wins
+[INFO] psnr_model  mostly_visible      1597   1043   +0.1898  [+0.1401, +0.2453]  [+0.1422, +0.2422]  1.09   61% +0.19  +0.1424  A wins
+[INFO] psnr_model  src_occluded        1599    839   +0.2322  [+0.1815, +0.2882]  [+0.1833, +0.2849]  1.12   62% +0.22  +0.1461  A wins
+[INFO] psnr_model  src_visible         1597    941   +0.1360  [+0.0907, +0.1783]  [+0.0944, +0.1752]  1.16   58% +0.16  +0.1120  A wins
+[INFO] psnr_model  move_inplace         817    354   +0.2077  [+0.1290, +0.2963]  [+0.1377, +0.2921]  1.13   59% +0.18  +0.1227  A wins
+[INFO] psnr_model  move_lateral         686    264   +0.1315  [+0.0589, +0.2009]  [+0.0658, +0.1947]  1.25   58% +0.15  +0.0832  A wins
+[INFO] psnr_model  move_orbit          1693    635   +0.1941  [+0.1471, +0.2381]  [+0.1507, +0.2351]  1.19   61% +0.22  +0.1550  A wins
+[INFO] psnr_model  person&move_orbit    618    377   +0.1569  [+0.0778, +0.2266]  [+0.0804, +0.2237]  1.10   60% +0.17  +0.1220  A wins
+[INFO] psnr_model  person&src_visible   914    602   +0.1681  [+0.1140, +0.2187]  [+0.1154, +0.2168]  1.09   60% +0.22  +0.1318  A wins
+[INFO] --------------------------------------------------------------------------------------------------------------------------------
+[INFO] percep_modelall                 3196   1253   +0.0082  [+0.0065, +0.0099]  [+0.0066, +0.0098]  1.21   58% +0.18  +0.0059  A wins
+[INFO] percep_modelperson              1071    666   +0.0068  [+0.0042, +0.0094]  [+0.0044, +0.0093]  1.10   59% +0.16  +0.0065  A wins
+[INFO] percep_modelvehicle             2125   1021   +0.0089  [+0.0067, +0.0111]  [+0.0068, +0.0109]  1.12   58% +0.18  +0.0056  A wins
+[INFO] percep_modelheavily_occluded    1599    834   +0.0091  [+0.0065, +0.0117]  [+0.0067, +0.0114]  1.18   59% +0.19  +0.0071  A wins
+[INFO] percep_modelmostly_visible      1597   1043   +0.0072  [+0.0050, +0.0097]  [+0.0052, +0.0095]  1.13   58% +0.16  +0.0048  A wins
+[INFO] percep_modelsrc_occluded        1599    839   +0.0098  [+0.0073, +0.0125]  [+0.0074, +0.0124]  1.11   58% +0.19  +0.0061  A wins
+[INFO] percep_modelsrc_visible         1597    941   +0.0065  [+0.0045, +0.0086]  [+0.0045, +0.0085]  1.08   59% +0.16  +0.0056  A wins
+[INFO] percep_modelmove_inplace         817    354   +0.0083  [+0.0047, +0.0124]  [+0.0048, +0.0123]  1.05   58% +0.15  +0.0052  A wins
+[INFO] percep_modelmove_lateral         686    264   +0.0044  [+0.0008, +0.0078]  [+0.0012, +0.0077]  1.20   54% +0.10  +0.0026  A wins
+[INFO] percep_modelmove_orbit          1693    635   +0.0097  [+0.0073, +0.0119]  [+0.0076, +0.0117]  1.29   60% +0.22  +0.0075  A wins
+[INFO] percep_modelperson&move_orbit    618    377   +0.0075  [+0.0035, +0.0112]  [+0.0037, +0.0111]  1.10   59% +0.16  +0.0078  A wins
+[INFO] percep_modelperson&src_visible   914    602   +0.0079  [+0.0051, +0.0105]  [+0.0054, +0.0104]  1.14   61% +0.20  +0.0074  A wins
+[INFO] --------------------------------------------------------------------------------------------------------------------------------
+[INFO] Matched per ACTOR, not per image, so an image with eight actors
+[INFO]   contributes eight paired observations -- but not eight INDEPENDENT
+[INFO]   ones: they share the frame's camera move, coarse render and noise draw.
+[INFO]   So the VERDICT comes from the cluster CI, which resamples whole frames
+[INFO]   ('frames' = how many; under 30 frames there is no cluster CI and no
+[INFO]   verdict). 'iid 95% CI' is the old per-actor CI, kept for
+[INFO]   comparison; deff = var(cluster)/var(iid) says how far it overstated the
+[INFO]   precision. per_actor in the JSON is unchanged (i.i.d.); actor_cluster
+[INFO]   holds the cluster numbers and verdicts.
+[INFO] 
+[INFO] A SKEWED flag means the mean is not the typical actor: the win rate
+[INFO]   disagrees with what the effect size predicts, so a minority with
+[INFO]   large gains is carrying it. Quote the MEDIAN for those rows, or
+[INFO]   say plainly that the method helps some actors a lot and most a
+[INFO]   little less. 'heavily_occluded' is the row to check first --
+[INFO]   it is the crowded-scene claim and it is the one most likely to
+[INFO]   be skewed, because occlusion severity itself is long-tailed.
+[INFO] 
+[INFO] MULTIPLE COMPARISONS: this command runs 8 headline, 45 strata (Holm-corrected) and 48 per-actor (cluster) tests.
+[INFO]   The per-actor strata overlap (all = person + vehicle = heavy + mostly)
+[INFO]   and are NOT multiplicity-corrected: at alpha=0.05 roughly one isolated
+[INFO]   'wins' is expected by chance. Trust a metric that is significant ACROSS
+[INFO]   strata, not a single cell.
+[INFO] ================================================================================================================================
+[INFO] 
+[INFO] ================================================================================================================================
+[INFO] SEED-AWARE INTERVALS  (merged root: each of seeds [0, 1, 2] re-read from its own pass; A minus B)
+[INFO] ================================================================================================================================
+[INFO] row                                mean  per-seed means              seed SD image SE seed share     df      seed-aware 95% CI  verdict
+[INFO] --------------------------------------------------------------------------------------------------------------------------------
+[INFO] psnr_all                        +0.1711  +0.3208 +0.0898 +0.1027      0.1298   0.0253        90%    2.5     [-0.1130, +0.4552]      tie
+[INFO] psnr_disocc                     +0.1963  +0.3519 +0.1102 +0.1270      0.1349   0.0338        84%    2.8     [-0.0837, +0.4764]      tie
+[INFO] D-LIFT                          +0.1963  +0.3519 +0.1102 +0.1270      0.1349   0.0338        84%    2.8     [-0.0837, +0.4764]      tie
+[INFO] P-LIFT                          +0.0045  +0.0100 +0.0007 +0.0028      0.0049   0.0011        86%    2.7     [-0.0058, +0.0148]      tie
+[INFO] KEPT                            +0.0940  +0.1384 +0.0739 +0.0696      0.0385   0.0142        71%    4.0     [+0.0204, +0.1675]   A wins
+[INFO] P-LIFT_out                      +0.0047  +0.0109 +0.0003 +0.0029      0.0055   0.0013        86%    2.7     [-0.0068, +0.0163]      tie
+[INFO] P-LIFT_in                       +0.0049  +0.0069 +0.0040 +0.0037      0.0018   0.0012        40%   12.7     [+0.0014, +0.0084]   A wins
+[INFO] percep_disocc                   +0.0045  +0.0100 +0.0007 +0.0028      0.0049   0.0011        86%    2.7     [-0.0058, +0.0148]      tie
+[INFO] actor psnr_model all            +0.1841  +0.1993 +0.1756 +0.1775      0.0131   0.0185        14%   95.6     [+0.1445, +0.2238]   A wins
+[INFO] actor psnr_model person         +0.1549  +0.1680 +0.1660 +0.1307      0.0210   0.0251        19%   56.0     [+0.0990, +0.2108]   A wins
+[INFO] actor psnr_model vehicle        +0.1989  +0.2150 +0.1804 +0.2011      0.0174   0.0242        15%   91.9     [+0.1468, +0.2509]   A wins
+[INFO] actor psnr_model heavily_occluded  +0.1784  +0.1904 +0.1703 +0.1745      0.0106   0.0251         6%  631.7     [+0.1277, +0.2292]   A wins
+[INFO] actor psnr_model mostly_visible  +0.1898  +0.2081 +0.1809 +0.1806      0.0158   0.0261        11%  168.6     [+0.1352, +0.2445]   A wins
+[INFO] actor psnr_model src_occluded   +0.2322  +0.2411 +0.2177 +0.2379      0.0127   0.0271         7%  437.3     [+0.1770, +0.2875]   A wins
+[INFO] actor psnr_model src_visible    +0.1360  +0.1574 +0.1334 +0.1171      0.0203   0.0224        21%   43.6     [+0.0850, +0.1870]   A wins
+[INFO] actor percep_model all          +0.0082  +0.0090 +0.0080 +0.0075      0.0007   0.0009        19%   57.4     [+0.0062, +0.0102]   A wins
+[INFO] actor percep_model person       +0.0068  +0.0073 +0.0073 +0.0058      0.0009   0.0013        12%  133.4     [+0.0040, +0.0096]   A wins
+[INFO] actor percep_model vehicle      +0.0089  +0.0099 +0.0083 +0.0084      0.0009   0.0011        16%   76.2     [+0.0064, +0.0113]   A wins
+[INFO] actor percep_model heavily_occluded  +0.0091  +0.0099 +0.0094 +0.0081      0.0009   0.0013        14%   97.2     [+0.0063, +0.0119]   A wins
+[INFO] actor percep_model mostly_visible  +0.0072  +0.0081 +0.0066 +0.0070      0.0008   0.0012        13%  122.3     [+0.0047, +0.0098]   A wins
+[INFO] actor percep_model src_occluded  +0.0098  +0.0106 +0.0093 +0.0095      0.0007   0.0013         8%  299.8     [+0.0071, +0.0126]   A wins
+[INFO] actor percep_model src_visible  +0.0065  +0.0074 +0.0066 +0.0056      0.0009   0.0010        20%   51.0     [+0.0042, +0.0089]   A wins
+[INFO] --------------------------------------------------------------------------------------------------------------------------------
+[INFO] Every image in one pass starts from the SAME noise latent, so a seed moves the
+[INFO]   whole table at once and the image bootstrap in the tables above cannot see it.
+[INFO]   Here var(mean) = image SE^2 + seed SD^2 / K, with a t quantile at the
+[INFO]   Welch-Satterthwaite df. 'seed share' is the seed part of that variance. For a
+[INFO]   merged root, quote THESE intervals; a verdict they change is flagged
+[INFO]   '<-- seed-aware' above. The JSON holds every row under 'seed_aware'. The paired
+[INFO]   strata and the slope tests stay image-level only.
+[INFO] ================================================================================================================================
+[INFO] Wrote paper_results_v4/test_seeds3/head_to_head_compositional_parity_grounded_vs_controlnet.json

@@ -345,6 +345,45 @@ class Config:
     # either way; translations (orbit, lateral) need the right scale.
     # None = the depth model's own scale. CLI: --camera_height.
     real_camera_height_m: Optional[float] = None
+    # Two more ways to the photo's scale when its camera height is unknown
+    # (2026-10-31, plan Week 2 C; CARLA's source camera sits 2-5 m above the
+    # road, and on 200 val views the model's own scale was 1.44x too far,
+    # 1.11-1.90x p10-p90). SceneParser.calibrate_depth tries the camera
+    # height first, then:
+    #   real_depth_ruler_m  people as rulers: per image, the factor that makes
+    #       the median standing person the estimators found this tall
+    #       (ruler_heights says who qualifies; ~1.7 m, or the value
+    #       inspect_geometry --fit_split train fits);
+    #   real_depth_global_scale  one factor for every image: predicted depth
+    #       is DIVIDED by it -- the model's median bias on this camera, fitted
+    #       on the training towns (inspect_geometry --fit_split train).
+    # Each falls through to the next when it finds nothing to measure.
+    # CLI: --depth_ruler, --depth_global_scale.
+    real_depth_ruler_m: Optional[float] = None
+    real_depth_global_scale: Optional[float] = None
+    # Depth edges (2026-11-01, plan Week 2 C). A predicted depth map is smooth
+    # across an occlusion edge, so the pixels there lift to points BETWEEN the
+    # two surfaces, and a moved camera smears them across the gap the edge
+    # opens (job 3801: at the true scale the depth's shape still cost 2.6 dB of
+    # coarse PSNR, and inspect_variants.png shows the streaks). With this set,
+    # the pixels whose inverse depth spans more than this many 1/m within a
+    # (2 DEPTH_EDGE_RADIUS + 1)^2 window (depth_edges) are not lifted: the
+    # renderer leaves a hole there, as at a ground-truth edge, an actor's proxy
+    # covers its own, and actors take their depth from the rest of their mask
+    # (actor_depth). Predicted depth only; None = off. CLI: --depth_edge_tau.
+    real_depth_edge_tau: Optional[float] = None
+    # A fine-tuned depth model, cross-fitted by town (2026-11-10, plan Week 2
+    # C (d): job 855731 put more than 1 dB in the depth's shape both at the
+    # scale of regions and at edges, which no calibration or point filter
+    # reaches). A folder finetune_depth.py fills: holdout_<Town>/ per training
+    # town (trained on the others) and all/ (trained on every training town).
+    # Estimated geometry for a CARLA frame then takes its depth from the model
+    # that never saw the frame's town: holdout_<its town>/ for a training
+    # town, all/ for any other (crossfit_depth_model). Frames are named by
+    # their sample (pipeline2_provenance._estimated_parse); a photo without a
+    # town keeps depth_model_id. None = depth_model_id for every frame.
+    # CLI: --depth_crossfit.
+    depth_crossfit_dir: Optional[str] = None
 
     # Stock CARLA's instance camera emits Unreal Engine object IDs, while
     # actors.json contains Python carla.Actor.id values. They are different
@@ -378,6 +417,19 @@ class Config:
     # carla_data_v4 pairs 49% of that "sky" was road or building in the
     # ground-truth target (57% for turns >= 20 deg), 12-18% of every frame.
     coarse_cache_version: int = 6
+
+    # AMODAL FRONT-END (2026-10-21, amodal_completer.py). A trained person
+    # completer, or None (every run before it). With one, each person is lifted
+    # as a billboard over their WHOLE body -- the part another object hid in the
+    # photo included -- instead of only the pixels the photo shows, so a move
+    # that uncovers the hidden part draws it and labels it "person". Completed
+    # pixels only ever lie behind something nearer or beyond the frame, so a
+    # zero move renders exactly as without it. The tag is the file's hash: it
+    # names the cache (coarse_cache_key) and is saved with the run, and
+    # apply_saved_frontend makes every evaluation render with the completer
+    # its checkpoint was trained on.
+    amodal_completer: Optional[str] = None
+    amodal_completer_tag: str = ""
 
     # Vehicle categories tracked (matching CARLA actor blueprints)
     vehicle_categories: List[str] = field(default_factory=lambda: [
@@ -668,6 +720,90 @@ class Config:
     def cy(self) -> float:
         return self.image_h / 2.0
 
+    def coarse_cache_key(self) -> str:
+        """What names a cached coarse render (and its VAE latents): the
+        renderer version, plus the completer's hash when the amodal front-end
+        is on -- "6" for every run before it, "7ac<hash>" with it."""
+        if not self.amodal_completer:
+            return str(self.coarse_cache_version)
+        if not self.amodal_completer_tag:
+            from amodal_completer import file_tag
+            self.amodal_completer_tag = file_tag(self.amodal_completer)
+        return f"{AMODAL_LIFT_CACHE_VERSION}ac{self.amodal_completer_tag}"
+
+
+# The coarse-cache version of renders made WITH a person completer (v6's
+# renderer + completed billboards). Without one, Config.coarse_cache_version.
+AMODAL_LIFT_CACHE_VERSION = 7
+
+
+def apply_saved_frontend(cfg: Config, saved: Optional[dict], source: str = "checkpoint") -> None:
+    """Make `cfg` render the way a checkpoint was trained: its saved Config
+    (ck["cfg"] / ck["config"]) names the person completer, or none. The file
+    must still be there with the same hash -- a completer retrained under the
+    same name would draw different people from the ones the run learned on.
+    One cfg serves one front-end: loading a second checkpoint with a different
+    one into the same cfg (eps_by_t, actor_gallery) is refused rather than
+    letting the last load decide how the first is rendered."""
+    saved = saved or {}
+    path, tag = saved.get("amodal_completer"), saved.get("amodal_completer_tag") or ""
+    want = (path, tag) if path else (None, "")
+    have = getattr(cfg, "_frontend_from", None)
+    if have is not None and have[1] != want:
+        raise SystemExit(f"{source} was trained with amodal completer {want[0] or 'none'} "
+                         f"(hash {want[1] or '-'}), but {have[0]} in this same process "
+                         f"with {have[1][0] or 'none'}: evaluate them in separate runs.")
+    if path:
+        if not Path(path).is_file():
+            raise SystemExit(f"{source} was trained with the amodal completer {path}, "
+                             f"which is not there. Restore it (hash {tag}).")
+        from amodal_completer import file_tag
+        now = file_tag(path)
+        if tag and now != tag:
+            raise SystemExit(f"{source} was trained with amodal completer {path} at hash "
+                             f"{tag}; the file now has hash {now}. Restore the original, "
+                             f"or retrain the run on the new completer.")
+        tag = tag or now
+    cfg.amodal_completer, cfg.amodal_completer_tag = (path, tag) if path else (None, "")
+    cfg._frontend_from = (source, want)
+    if path:
+        log.info(f"Front-end: amodal person completer {path} (hash {tag}) -- from {source}")
+
+
+def enable_amodal_completer(cfg: Config, path: Optional[str]) -> None:
+    """--amodal_completer for a TRAINING run (both backends): check the file
+    loads as a completer and record its absolute path and hash in `cfg`, which
+    the checkpoint saves. Before the trainer is built -- the coarse and latent
+    caches are keyed by it (coarse_cache_key). None = the front-end off."""
+    if not path:
+        log.info("Amodal front-end: off (people lifted from their visible pixels)")
+        return
+    from amodal_completer import AmodalCompleter
+    path = str(Path(path).absolute())
+    if not Path(path).is_file():
+        raise SystemExit(f"--amodal_completer {path}: no such file "
+                         f"(train one with amodal_completer.py train)")
+    comp = AmodalCompleter(path, device=torch.device("cpu"))   # format + geometry check
+    cfg.amodal_completer, cfg.amodal_completer_tag = path, comp.tag
+    log.info(f"Amodal front-end: ON | completer {path} (hash {comp.tag}, val "
+             f"{json.dumps(comp.val) if comp.val else 'unrecorded'}) | coarse cache "
+             f"key v{cfg.coarse_cache_key()}")
+
+
+def check_resume_frontend(cfg: Config, saved: Optional[dict], path: str) -> None:
+    """The amodal front-end changes every coarse render: a resume may not add,
+    drop or swap the completer. `saved` is the checkpoint's Config dict."""
+    saved = saved or {}
+    was_c = saved.get("amodal_completer_tag") or ""
+    now_c = getattr(cfg, "amodal_completer_tag", "") or ""
+    if was_c != now_c:
+        raise SystemExit(f"{path} was trained with amodal completer "
+                         f"{saved.get('amodal_completer') or 'none'} (hash "
+                         f"{was_c or '-'}), this run has "
+                         f"{getattr(cfg, 'amodal_completer', None) or 'none'} (hash "
+                         f"{now_c or '-'}): resume with the same --amodal_completer, or "
+                         f"start a fresh run.")
+
 
 CFG = Config()
 
@@ -786,6 +922,51 @@ def sample_town(sample_name: str) -> Optional[str]:
     """'Town05_000123' -> 'Town05'; legacy '000123' -> None."""
     m = _TOWN_RE.match(sample_name)
     return m.group(1) if m else None
+
+
+# Config.depth_crossfit_dir's layout (2026-11-10): what finetune_depth.py
+# writes. A fold is finished once its finetune.json is in: it is written last.
+CROSSFIT_ALL = "all"
+CROSSFIT_PREFIX = "holdout_"
+CROSSFIT_RECORD = "finetune.json"
+
+
+def crossfit_depth_model(crossfit_dir: str, town: str) -> str:
+    """The checkpoint folder a frame from `town` takes its depth from:
+    holdout_<town>/ when there is one (a training town: that model never saw
+    it), else all/. Refuses a town all/ trained on that has no finished
+    holdout_<town>/ -- its frames would get depth fitted on themselves."""
+    root = Path(crossfit_dir)
+    fold = root / f"{CROSSFIT_PREFIX}{town}"
+    if (fold / CROSSFIT_RECORD).exists():
+        return str(fold)
+    rec = root / CROSSFIT_ALL / CROSSFIT_RECORD
+    if not rec.exists():
+        raise FileNotFoundError(f"{rec} is missing: finetune_depth.py has not finished the "
+                                f"'{CROSSFIT_ALL}' fold of {root}")
+    if town in json.loads(rec.read_text()).get("train_towns", []):
+        raise ValueError(f"{town} is one of {root / CROSSFIT_ALL}'s training towns but "
+                         f"{fold} is not finished: its frames would get depth from a model "
+                         f"trained on them. Run finetune_depth.py --fold {fold.name}.")
+    return str(root / CROSSFIT_ALL)
+
+
+def crossfit_signature(crossfit_dir: str) -> dict:
+    """What a cross-fit folder's depth depends on: the base model and each
+    finished fold's weights (sha256, 12 hex). Keys the estimator cache, so
+    retraining a fold re-runs the estimators. Refuses a folder without all/."""
+    root = Path(crossfit_dir)
+    folds, bases = {}, set()
+    for rec in sorted(root.glob(f"*/{CROSSFIT_RECORD}")):
+        r = json.loads(rec.read_text())
+        folds[rec.parent.name] = str(r["weights_sha256"])[:12]
+        bases.add(r.get("base_model"))
+    if CROSSFIT_ALL not in folds:
+        raise FileNotFoundError(f"{root / CROSSFIT_ALL / CROSSFIT_RECORD} is missing: "
+                                f"not a finished cross-fit folder")
+    if len(bases) != 1:
+        raise ValueError(f"{root}: folds fine-tuned from different base models {sorted(map(str, bases))}")
+    return {"base": bases.pop(), "folds": folds}
 
 
 def reserved_sample_ids(output_dir: Path, town: str) -> Tuple[set, int]:
@@ -2181,6 +2362,10 @@ class SceneParser:
         self.cfg = cfg
         self._depth_model = None
         self._seg_model   = None
+        # Other depth checkpoints a parse asked for by name (parse's
+        # depth_model, 2026-11-10: the cross-fitted fine-tunes), each loaded
+        # once. _depth_model stays Config.depth_model_id's.
+        self._depth_models: Dict[str, object] = {}
 
     def _model_unavailable(self, what: str, err: Exception) -> str:
         """Dummy estimators only on explicit opt-in: a silent placeholder
@@ -2195,28 +2380,38 @@ class SceneParser:
                     f"placeholder (allow_dummy_parsers=True).")
         return "dummy"
 
-    def _lazy_load_depth_model(self):
-        """Load the metric depth model on first use."""
-        if self._depth_model is not None:
-            return
+    def _lazy_load_depth_model(self, model_id: Optional[str] = None):
+        """Load a metric depth model on first use: Config.depth_model_id, or
+        `model_id` (an HF id or a local checkpoint folder) when given and
+        different. Returns it."""
+        own = model_id is None or model_id == self.cfg.depth_model_id
+        name = self.cfg.depth_model_id if own else model_id
+        have = self._depth_model if own else self._depth_models.get(name)
+        if have is not None:
+            return have
         try:
             from transformers import pipeline as hf_pipeline
-            self._depth_model = hf_pipeline(
+            model = hf_pipeline(
                 task="depth-estimation",
-                model=self.cfg.depth_model_id,
+                model=name,
                 device=0 if self.cfg.device == "cuda" else -1
             )
         except Exception as e:
-            self._depth_model = self._model_unavailable("depth", e)
-            return
-        kind = getattr(self._depth_model.model.config, "depth_estimation_type", None)
-        if kind != "metric":
-            raise ValueError(
-                f"{self.cfg.depth_model_id} predicts {kind or 'relative'} depth, "
-                f"not metres. The coarse renderer back-projects depth as metric "
-                f"Z, so use a metric checkpoint (e.g. "
-                f"depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf).")
-        log.info(f"Loaded metric depth model {self.cfg.depth_model_id}")
+            model = self._model_unavailable("depth", e)
+        if not isinstance(model, str):              # "dummy" (allow_dummy_parsers)
+            kind = getattr(model.model.config, "depth_estimation_type", None)
+            if kind != "metric":
+                raise ValueError(
+                    f"{name} predicts {kind or 'relative'} depth, "
+                    f"not metres. The coarse renderer back-projects depth as metric "
+                    f"Z, so use a metric checkpoint (e.g. "
+                    f"depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf).")
+            log.info(f"Loaded metric depth model {name}")
+        if own:
+            self._depth_model = model
+        else:
+            self._depth_models[name] = model
+        return model
 
     def _lazy_load_seg_model(self):
         """Load Mask2Former on first use."""
@@ -2253,19 +2448,20 @@ class SceneParser:
             out[int(k)] = cls.CITYSCAPES_NAME_TO_SIMPLE.get(norm, 0)
         return out
 
-    def estimate_depth(self, image_np: np.ndarray) -> np.ndarray:
+    def estimate_depth(self, image_np: np.ndarray, model_id: Optional[str] = None) -> np.ndarray:
         """
         Metric depth (planar Z, metres) for a HxWx3 RGB image, HxW float32.
+        model_id: another checkpoint than Config.depth_model_id (2026-11-10).
         """
-        self._lazy_load_depth_model()
+        model = self._lazy_load_depth_model(model_id)
         h, w = image_np.shape[:2]
 
-        if self._depth_model == "dummy":
+        if isinstance(model, str) and model == "dummy":
             y_coords = np.linspace(1.0, 50.0, h)[:, None]
             return np.tile(y_coords, (1, w)).astype(np.float32)
 
         from PIL import Image as PILImage
-        result = self._depth_model(PILImage.fromarray(image_np))
+        result = model(PILImage.fromarray(image_np))
         pred = result["predicted_depth"]
         pred = (pred.detach().float().cpu().numpy() if torch.is_tensor(pred)
                 else np.asarray(pred, dtype=np.float32))
@@ -2291,19 +2487,13 @@ class SceneParser:
         Returns (depth, {"depth_scale", "camera_height_est_m"}).
         """
         info = {"depth_scale": 1.0, "camera_height_est_m": None}
-        h, w = depth_map.shape
-        f = (w / 2.0) / math.tan(math.radians(self.cfg.fov_deg / 2.0))
-        ys, xs = np.nonzero(np.isin(label_map, SIMPLE_GROUND_LABELS))
-        z = depth_map[ys, xs].astype(np.float64)
-        pts = np.column_stack([(xs - w / 2.0) * z / f, (ys - h / 2.0) * z / f, z])
-        plane = fit_ground_plane({"point_cloud": pts, "labels": label_map[ys, xs]})
-        if plane is None:
+        est = self.ground_height(depth_map, label_map)
+        if est is None:
             log.warning(f"camera-height calibration: no plausible ground plane "
-                        f"({len(ys)} road/sidewalk px, or the camera is tilted "
-                        f"> ~17 deg) -- depth left at the model's scale")
+                        f"({int(np.isin(label_map, SIMPLE_GROUND_LABELS).sum())} road/sidewalk "
+                        f"px, or the camera is tilted > ~17 deg) -- depth left at the "
+                        f"model's scale")
             return depth_map, info
-        a, b, c = plane
-        est = float(c / math.sqrt(1.0 + a * a + b * b))
         scale = height_m / est
         info["camera_height_est_m"] = round(est, 3)
         if not 0.25 <= scale <= 4.0:
@@ -2315,6 +2505,56 @@ class SceneParser:
         log.info(f"camera-height calibration: ground {est:.2f} m below the camera in "
                  f"the predicted depth -> depth x{scale:.3f} for {height_m} m")
         return np.clip(depth_map * scale, 0.1, 100.0).astype(np.float32), info
+
+    def ground_height(self, depth_map: np.ndarray, label_map: np.ndarray) -> Optional[float]:
+        """The ground plane's distance below the camera, in the depth map's
+        metres: fit_ground_plane on the back-projected road/sidewalk pixels.
+        None when there is no plausible ground. On ground-truth depth this is
+        the camera's true height (inspect_geometry's 'known height' oracle)."""
+        h, w = depth_map.shape
+        f = (w / 2.0) / math.tan(math.radians(self.cfg.fov_deg / 2.0))
+        ys, xs = np.nonzero(np.isin(label_map, SIMPLE_GROUND_LABELS))
+        z = depth_map[ys, xs].astype(np.float64)
+        pts = np.column_stack([(xs - w / 2.0) * z / f, (ys - h / 2.0) * z / f, z])
+        plane = fit_ground_plane({"point_cloud": pts, "labels": label_map[ys, xs]})
+        if plane is None:
+            return None
+        a, b, c = plane
+        return float(c / math.sqrt(1.0 + a * a + b * b))
+
+    def calibrate_depth(self, depth_map: np.ndarray, label_map: np.ndarray,
+                        instance_map: Optional[np.ndarray] = None) -> Tuple[np.ndarray, dict]:
+        """
+        PREDICTED depth at the photo's scale, by the first configured method
+        that finds something to measure (Config.real_camera_height_m, then
+        real_depth_ruler_m, then real_depth_global_scale). With none
+        configured the depth is returned as it is.
+        Returns (depth, {"depth_scale": the factor applied, "camera_height_est_m",
+        "depth_calibration": none / height / ruler / global, "ruler_people":
+        how many people the ruler measured}).
+        """
+        cfg = self.cfg
+        info = {"depth_scale": 1.0, "camera_height_est_m": None,
+                "depth_calibration": "none", "ruler_people": 0}
+        if cfg.real_camera_height_m:
+            out, h = self.scale_to_camera_height(depth_map, label_map, cfg.real_camera_height_m)
+            info.update(h)
+            if out is not depth_map:             # a new array only when it rescaled
+                info["depth_calibration"] = "height"
+                return out, info
+        if cfg.real_depth_ruler_m and instance_map is not None:
+            hs = ruler_heights(depth_map, label_map, instance_map, cfg.focal_length)
+            info["ruler_people"] = len(hs)
+            if hs:
+                scale = float(cfg.real_depth_ruler_m) / float(np.median(hs))
+                if 0.25 <= scale <= 4.0:
+                    info.update(depth_scale=round(scale, 4), depth_calibration="ruler")
+                    return np.clip(depth_map * scale, 0.1, 100.0).astype(np.float32), info
+        if cfg.real_depth_global_scale:
+            scale = 1.0 / float(cfg.real_depth_global_scale)
+            info.update(depth_scale=round(scale, 4), depth_calibration="global")
+            return np.clip(depth_map * scale, 0.1, 100.0).astype(np.float32), info
+        return depth_map, info
 
     def segment(self, image_np: np.ndarray
                 ) -> Tuple[np.ndarray, np.ndarray]:
@@ -2366,7 +2606,9 @@ class SceneParser:
               gt_depth:    Optional[np.ndarray] = None,
               gt_seg:      Optional[np.ndarray] = None,
               gt_instance: Optional[np.ndarray] = None,
-              gt_seg_is_simple: bool = False
+              gt_seg_is_simple: bool = False,
+              calibrate: bool = True,
+              depth_model: Optional[str] = None
               ) -> dict:
         """
         Full scene parsing.
@@ -2383,6 +2625,12 @@ class SceneParser:
           gt_seg_is_simple: True if gt_seg is ALREADY in the simple 0-7
             scheme (anything out of a CARLADataset batch is); False means raw
             CARLA semantic tags, remapped with carla_tags_to_simple.
+          calibrate: False returns predicted depth at the model's own scale
+            and no depth_edges -- the raw maps pipeline2_provenance caches
+            and calibrates on load (2026-11-01).
+          depth_model: the depth checkpoint to predict with instead of
+            Config.depth_model_id (2026-11-10: a cross-fitted fine-tune,
+            crossfit_depth_model). Predicted depth only.
 
         Returns dict with keys:
           depth_map:    (H, W) float32  metric depth in metres
@@ -2397,8 +2645,10 @@ class SceneParser:
         # Depth
         if gt_depth is not None:
             depth_map = gt_depth.astype(np.float32)
-        else:
+        elif depth_model is None:
             depth_map = self.estimate_depth(image_np)
+        else:
+            depth_map = self.estimate_depth(image_np, depth_model)
 
         # Segmentation
         if gt_seg is not None:
@@ -2425,11 +2675,11 @@ class SceneParser:
             label_map, instance_map = self.segment(image_np)
 
         # Predicted depth only: put it at the photo's scale (see
-        # Config.real_camera_height_m). Needs the labels, so it runs here.
+        # Config.real_camera_height_m and calibrate_depth). Needs the labels,
+        # so it runs here.
         calib = {"depth_scale": 1.0, "camera_height_est_m": None}
-        if gt_depth is None and self.cfg.real_camera_height_m:
-            depth_map, calib = self.scale_to_camera_height(
-                depth_map, label_map, self.cfg.real_camera_height_m)
+        if gt_depth is None and calibrate:
+            depth_map, calib = self.calibrate_depth(depth_map, label_map, instance_map)
 
         # Confidence: lower at depth discontinuities
         depth_grad = np.gradient(depth_map)
@@ -2437,13 +2687,18 @@ class SceneParser:
         confidence = 1.0 / (1.0 + grad_mag / (depth_map + 1e-6))
         confidence = confidence.astype(np.float32)
 
-        return {
+        out = {
             "depth_map":    depth_map,
             "label_map":    label_map,
             "instance_map": instance_map,
             "confidence":   confidence,
             **calib,
         }
+        # Predicted depth only: the pixels left out of the lift (see
+        # Config.real_depth_edge_tau), found on the calibrated depth.
+        if gt_depth is None and calibrate and self.cfg.real_depth_edge_tau:
+            out["depth_edges"] = depth_edges(depth_map, self.cfg.real_depth_edge_tau)
+        return out
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -2503,9 +2758,8 @@ class PersonModule:
             y_min, y_max = ys.min(), ys.max()
             x_min, x_max = xs.min(), xs.max()
 
-            # Depth: median of confident depth values inside mask
-            depth_vals   = depth_map[mask]
-            median_depth = float(np.median(depth_vals))
+            # Depth: median over the mask, off any depth edge (actor_depth)
+            median_depth = actor_depth(depth_map, mask, parsed.get("depth_edges"))
 
             # Estimate 3D position of person centroid
             u_c = (x_min + x_max) / 2.0
@@ -2539,6 +2793,21 @@ class PersonModule:
                 "type":        "person",
             })
 
+        if persons and getattr(self.cfg, "amodal_completer", None):
+            # The amodal front-end (Config.amodal_completer): each person the
+            # completer finds partly hidden gets person["amodal"] -- the whole
+            # body's box, texture and mask -- which build_3d_proxy spans the
+            # billboard over. All of this frame's people in one forward pass.
+            from amodal_completer import get_completer
+            comp = get_completer(self.cfg.amodal_completer,
+                                 getattr(self.cfg, "amodal_completer_tag", "") or None)
+            done = comp.complete(image_np, depth_map,
+                                 [(p["mask"], p["depth_m"]) for p in persons],
+                                 self.cfg.focal_length)
+            for p, a in zip(persons, done):
+                if a is not None:
+                    p["amodal"] = a
+
         return persons
 
     def build_3d_proxy(self, person: dict) -> dict:
@@ -2556,8 +2825,20 @@ class PersonModule:
         included -- resized to 64x128, so even a zero move distorted people.
         (height_m / width_m remain on the person dict as size estimates.)
         In production: replace with an SMPL mesh (4DHumans).
+
+        With the amodal front-end (person["amodal"], set by extract_instances
+        under Config.amodal_completer) the rectangle spans the WHOLE body's box
+        instead, textured with the photo where visible and the completion where
+        hidden, and cut out by the whole-body mask; "completed" (texture space)
+        marks the hidden part for the renderer's provenance map. Same depth,
+        same pixel convention, so the visible pixels land exactly as before.
         """
-        x0, y0, x1, y1 = (int(v) for v in person["bbox"])
+        am = person.get("amodal")
+        if am is not None:
+            ax0, ay0, ax1, ay1 = (int(v) for v in am["box"])      # exclusive
+            x0, y0, x1, y1 = ax0, ay0, ax1 - 1, ay1 - 1           # this function's inclusive box
+        else:
+            x0, y0, x1, y1 = (int(v) for v in person["bbox"])
         d = float(person["depth_m"])
         f, cx, cy = self.cfg.focal_length, self.cfg.cx, self.cfg.cy
 
@@ -2580,11 +2861,16 @@ class PersonModule:
             [0.0, 0.0],
         ], dtype=np.float32)
 
-        texture = person["crop"]
-        alpha = person["mask"][y0:y1 + 1, x0:x1 + 1].astype(np.uint8)
+        completed = None
+        if am is not None:
+            texture, alpha, completed = am["texture"], am["alpha"], am["hidden"]
+        else:
+            texture = person["crop"]
+            alpha = person["mask"][y0:y1 + 1, x0:x1 + 1].astype(np.uint8)
         if texture.size == 0 or alpha.shape != texture.shape[:2]:
             texture = np.zeros((1, 1, 3), dtype=np.uint8)
             alpha = np.zeros((1, 1), dtype=np.uint8)
+            completed = None
 
         return {
             "vertices":    vertices,
@@ -2592,6 +2878,7 @@ class PersonModule:
             "uvs":         uvs,
             "texture":     texture,
             "alpha":       alpha,
+            "completed":   completed,
             "type":        "person_billboard",
             "instance_id": person["instance_id"],
             "depth_m":     person["depth_m"],
@@ -2994,7 +3281,8 @@ class VehicleModule:
     def _align_mesh(self, mesh: dict, mask: np.ndarray,
                     depth_map: np.ndarray,
                     ground_plane: Optional[np.ndarray],
-                    gt_dims_hwl: Optional[Tuple[float, float, float]] = None
+                    gt_dims_hwl: Optional[Tuple[float, float, float]] = None,
+                    edges: Optional[np.ndarray] = None
                     ) -> Tuple[dict, float]:
         """
         Optimise mesh pose (translation + uniform scale) to fit the visible
@@ -3015,6 +3303,8 @@ class VehicleModule:
             world pose threaded through several more call sites, which
             felt like scope creep beyond what was asked for — noting it
             here in case that's worth doing later).
+          edges: the parse's depth_edges, if any -- the depth is then taken
+            off them (actor_depth).
 
         Returns (aligned_mesh_dict, alignment_score).
         """
@@ -3023,8 +3313,7 @@ class VehicleModule:
             return mesh, 0.0
 
         # ── 1. Estimate 3D centroid of the vehicle ────────────────────────
-        depth_vals   = depth_map[ys, xs]
-        median_depth = float(np.median(depth_vals))
+        median_depth = actor_depth(depth_map, mask, edges)
         u_c = float(xs.mean())
         v_c = float(ys.mean())
 
@@ -3232,6 +3521,7 @@ class VehicleModule:
         label_map    = parsed["label_map"]
         instance_map = parsed["instance_map"]
         depth_map    = parsed["depth_map"]
+        edges        = parsed.get("depth_edges")
 
         ground_plane = self._estimate_ground_plane(depth_map, label_map)
 
@@ -3263,7 +3553,8 @@ class VehicleModule:
             best_mesh, best_score = None, -1.0
             for cand in candidates:
                 aligned, score = self._align_mesh(
-                    cand, mask, depth_map, ground_plane, gt_dims_hwl=gt_dims_hwl
+                    cand, mask, depth_map, ground_plane, gt_dims_hwl=gt_dims_hwl,
+                    edges=edges
                 )
                 if score > best_score:
                     best_mesh, best_score = aligned, score
@@ -3282,8 +3573,7 @@ class VehicleModule:
             best_mesh["type"]          = "vehicle"
 
             ys, xs = np.where(mask)
-            depth_vals   = depth_map[mask]
-            median_depth = float(np.median(depth_vals))
+            median_depth = actor_depth(depth_map, mask, edges)
             u_c = float(xs.mean())
             v_c = float(ys.mean())
             X_c = (u_c - self.cfg.cx) * median_depth / self.cfg.focal_length
@@ -3325,6 +3615,33 @@ class BackgroundModule:
         Z  = ds
         return np.column_stack([X, Y, Z]).astype(np.float32)
 
+    @staticmethod
+    def lift_mask(parsed: dict, lift_actor_points: bool) -> Tuple[np.ndarray, np.ndarray]:
+        """(lift, sky): the pixels the background point cloud is built from,
+        and the source sky its colour fill is sampled from. Every non-sky
+        pixel is lifted (actors' own pixels too with lift_actor_points).
+        parsed["valid"], when present, marks the pixels the photo covers: a
+        letterboxed real photo (pipeline2_provenance.real_photo, 2026-10-28)
+        has nothing above and below its rows, and those are neither lifted
+        nor read as sky. Absent = every pixel, as before.
+        parsed["depth_edges"], when present (predicted depth under
+        Config.real_depth_edge_tau, 2026-11-01), marks pixels on a depth
+        edge: not lifted, so they leave a hole instead of a smear."""
+        label_map = parsed["label_map"]
+        sky = (label_map == 7)
+        lift = ~sky
+        if not lift_actor_points:
+            lift &= (label_map != 1) & (label_map != 2)
+        valid = parsed.get("valid")
+        if valid is not None:
+            valid = np.asarray(valid, dtype=bool)
+            lift &= valid
+            sky &= valid
+        edges = parsed.get("depth_edges")
+        if edges is not None:
+            lift &= ~np.asarray(edges, dtype=bool)
+        return lift, sky
+
     def build(self, parsed: dict, image_np: np.ndarray) -> dict:
         """
         Lift every non-sky pixel into one coloured, labelled point cloud.
@@ -3348,10 +3665,7 @@ class BackgroundModule:
         label_map = parsed["label_map"]
         inst_map  = parsed.get("instance_map")
 
-        sky_mask = (label_map == 7)
-        lift = ~sky_mask
-        if not self.cfg.lift_actor_points:
-            lift &= (label_map != 1) & (label_map != 2)
+        lift, sky_mask = self.lift_mask(parsed, self.cfg.lift_actor_points)
 
         pts  = self._backproject_pixels(depth_map, lift)
         cols = image_np[lift].astype(np.float32) / 255.0
@@ -3550,7 +3864,9 @@ class CoarseRenderer:
                         alpha: Optional[np.ndarray] = None,
                         seg: Optional[np.ndarray] = None, label: int = 0,
                         inst: Optional[np.ndarray] = None, inst_id: int = 0,
-                        own_points: Optional[np.ndarray] = None) -> None:
+                        own_points: Optional[np.ndarray] = None,
+                        flag_tex: Optional[np.ndarray] = None,
+                        flag_out: Optional[np.ndarray] = None) -> None:
         """
         Rasterise one triangle with vectorised barycentric interpolation and a
         z-test. Modifies render/z_buf/filled (and seg/inst when given) in
@@ -3562,6 +3878,10 @@ class CoarseRenderer:
         point cloud: this proxy never draws over pixels where its OWN
         observed points landed, whatever the depths say -- the observed
         surface is exact, the proxy is a guess about the unseen side.
+        flag_out, when given, is a per-pixel bool map set from the texture-
+        space flag_tex (a billboard's "completed" texels) wherever this
+        triangle draws, and cleared where it draws without one -- so after
+        the z-test it says which visible pixels the amodal completion painted.
         """
         u0, v0 = pts_2d[0]; u1, v1 = pts_2d[1]; u2, v2 = pts_2d[2]
         z0, z1, z2 = z_verts
@@ -3600,6 +3920,7 @@ class CoarseRenderer:
         if not np.any(closer):
             return
 
+        flag = None
         if vertex_colors is not None:
             vc0, vc1, vc2 = vertex_colors
             col = (w0[..., None] * vc0 + w1[..., None] * vc1
@@ -3616,6 +3937,8 @@ class CoarseRenderer:
                 closer &= alpha[tv, tu] > 0
                 if not np.any(closer):
                     return
+            if flag_tex is not None:
+                flag = flag_tex[tv, tu].astype(bool)
         else:
             col = np.full(pu.shape + (3,), 0.5, dtype=np.float64)
 
@@ -3626,6 +3949,8 @@ class CoarseRenderer:
             seg[win][closer] = label
         if inst is not None:
             inst[win][closer] = inst_id
+        if flag_out is not None:
+            flag_out[win][closer] = flag[closer] if flag is not None else False
 
     def render(self, persons: list, vehicles: list,
                background: dict, scene_graph: Optional[SceneGraph],
@@ -3636,7 +3961,8 @@ class CoarseRenderer:
                return_sky_mask: bool = False,
                return_seg: bool = False,
                return_depth: bool = False,
-               return_outside: bool = False) -> tuple:
+               return_outside: bool = False,
+               return_completed: bool = False) -> tuple:
         """
         Render the scene from the target camera.
 
@@ -3663,6 +3989,10 @@ class CoarseRenderer:
                                  camera's frustum: never observed from any
                                  angle, pure extrapolation rather than
                                  disocclusion. Dominant for large turns.
+          completed (H,W) uint8: pixels painted by the amodal completion of a
+                                 person (Config.amodal_completer): a body part
+                                 the photo showed something in front of. All
+                                 zero without a completer.
 
         coarse (H,W,3) uint8 RGB. hole (H,W) uint8, 1 where no observed
         geometry and no proxy landed -- snapshotted BEFORE the placeholder
@@ -3751,6 +4081,7 @@ class CoarseRenderer:
             inst.reshape(-1)[p]      = ids[k]
 
         own_points = inst.copy()   # which actor's OBSERVED points own a pixel
+        completed = np.zeros((H, W), dtype=bool) if return_completed else None
 
         # ── 2. Actor proxies (vectorised per triangle, z-tested) ───────────
         actors = ([(o, 1) for o in persons] + [(o, 2) for o in vehicles])
@@ -3796,7 +4127,8 @@ class CoarseRenderer:
                                      W, H, vertex_colors=face_vertex_colors,
                                      uvs=face_uvs, texture=texture, alpha=alpha,
                                      seg=seg, label=lab, inst=inst,
-                                     inst_id=int(inst_id), own_points=own_points)
+                                     inst_id=int(inst_id), own_points=own_points,
+                                     flag_tex=obj.get("completed"), flag_out=completed)
 
         # ── 3. Hole mask: snapshot BEFORE the placeholder fill ─────────────
         hole_mask = (~filled).astype(np.uint8)
@@ -3863,6 +4195,8 @@ class CoarseRenderer:
             out.append(np.where(filled, z_buf, 0.0).astype(np.float32))
         if return_outside:
             out.append(outside.astype(np.uint8))
+        if return_completed:
+            out.append(completed.astype(np.uint8))
         return tuple(out)
 
 
@@ -3880,6 +4214,83 @@ class CoarseRenderer:
 SIMPLE_GROUND_LABELS = (3, 4)          # road, sidewalk
 LIFTED_GROUND_LABEL = 3
 LIFTED_STRUCTURE_LABEL = 5
+# People as rulers (SceneParser.calibrate_depth, Config.real_depth_ruler_m).
+RULER_MIN_PX = 100                     # PersonModule's floor for a person
+RULER_MIN_ASPECT = 1.5                 # standing: this many times taller than wide
+RULER_FEET_LABELS = (3, 4, 6)          # road, sidewalk, vegetation / terrain
+
+
+def ruler_heights(depth_map: np.ndarray, label_map: np.ndarray, instance_map: np.ndarray,
+                  focal_length: float, border_px: int = 2) -> List[float]:
+    """
+    Heights, in the depth map's metres, of the people a parse found who can
+    serve as rulers: at least RULER_MIN_PX pixels; the box clear of the frame
+    edge (a body the frame cuts is shorter than it is); standing-shaped,
+    RULER_MIN_ASPECT times taller than wide (not a fragment); and on their
+    feet -- at least half of the three rows just below the mask's lowest
+    pixels is ground, so no car or crowd hides the legs. Each is lifted as
+    PersonModule lifts it: pixel height times the median depth over the
+    mask, over the focal length.
+    """
+    h, w = label_map.shape
+    person = label_map == 1
+    out = []
+    for iid in np.unique(instance_map[person]):
+        if iid <= 0:
+            continue
+        m = (instance_map == iid) & person
+        if int(m.sum()) < RULER_MIN_PX:
+            continue
+        ys, xs = np.nonzero(m)
+        y0, y1, x0, x1 = int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())
+        if y0 < border_px or x0 < border_px or y1 >= h - border_px or x1 >= w - border_px:
+            continue
+        if (y1 - y0 + 1) < RULER_MIN_ASPECT * (x1 - x0 + 1):
+            continue
+        below = label_map[y1 + 1:y1 + 4][:, np.unique(xs[ys >= y1 - 1])]
+        if not below.size or float(np.isin(below, RULER_FEET_LABELS).mean()) < 0.5:
+            continue
+        out.append(float((y1 - y0) * float(np.median(depth_map[m])) / focal_length))
+    return out
+
+
+# Depth edges (Config.real_depth_edge_tau).
+DEPTH_EDGE_RADIUS = 2                  # depth_edges' window: 5 x 5 pixels
+ACTOR_DEPTH_MIN_KEEP = 0.25            # actor_depth: share of a mask that must be off the edges
+
+
+def depth_edges(depth_map: np.ndarray, tau: float,
+                radius: int = DEPTH_EDGE_RADIUS) -> np.ndarray:
+    """
+    (H, W) bool: the pixels on a depth edge -- where inverse depth spans more
+    than `tau` (1/m) within the (2 radius + 1)^2 window around the pixel.
+
+    Inverse depth because a plane's is linear in the pixel position: a road
+    seen from 2.3 m changes by 1 / (f h) = 0.0012 1/m per row (f = 366 px), so
+    0.005 across the window, while a person 20 m in front of a wall 40 m away
+    spans 0.025 however wide the model's ramp between them. And because a
+    camera move of b metres puts f b times two points' inverse-depth difference
+    in pixels between them: an edge `tau` lets through can smear at most f tau
+    pixels per metre moved (3.7 px at tau = 0.01).
+    """
+    disp = 1.0 / np.clip(np.asarray(depth_map, np.float32), 0.1, None)
+    k = 2 * radius + 1
+    return (ndimage.maximum_filter(disp, size=k, mode="nearest")
+            - ndimage.minimum_filter(disp, size=k, mode="nearest")) > tau
+
+
+def actor_depth(depth_map: np.ndarray, mask: np.ndarray,
+                edges: Optional[np.ndarray] = None) -> float:
+    """An actor's depth: the median over its mask, leaving out the pixels on a
+    depth edge (depth_edges) when at least ACTOR_DEPTH_MIN_KEEP of the mask is
+    off them. A predicted map ramps toward the background over an actor's rim,
+    which pulls the median back (job 3801: people 8% too far at the true
+    scale). Without `edges`, the plain median as before."""
+    if edges is not None:
+        keep = mask & ~edges
+        if keep.any() and keep.sum() >= ACTOR_DEPTH_MIN_KEEP * mask.sum():
+            return float(np.median(depth_map[keep]))
+    return float(np.median(depth_map[mask]))
 
 
 def fit_ground_plane(background: dict, max_range_m: float = 60.0,
@@ -4563,15 +4974,15 @@ class CoarseBatchBuilder:
         """One-line summary for a startup log message."""
         if not self.use_cache:
             return "DISABLED (--no_coarse_cache) — recomputing every sample every epoch"
-        n_cached = len(list(self.cache_dir.glob(f"*_v{self.cfg.coarse_cache_version}.npz")))
-        return f"ENABLED at {self.cache_dir} (v{self.cfg.coarse_cache_version}, {n_cached} already cached)"
+        n_cached = len(list(self.cache_dir.glob(f"*_v{self.cfg.coarse_cache_key()}.npz")))
+        return f"ENABLED at {self.cache_dir} (v{self.cfg.coarse_cache_key()}, {n_cached} already cached)"
 
     def _load_cache(self, sample_name: str
                      ) -> Optional[Tuple[np.ndarray, np.ndarray, np.ndarray]]:
         """Read a cached (coarse, hole, target seg), or None on a miss/corrupt file."""
         if not self.use_cache:
             return None
-        path = self.cache_dir / f"{sample_name}_v{self.cfg.coarse_cache_version}.npz"
+        path = self.cache_dir / f"{sample_name}_v{self.cfg.coarse_cache_key()}.npz"
         if not path.exists():
             return None
         try:
@@ -4593,7 +5004,7 @@ class CoarseBatchBuilder:
         """
         if not self.use_cache:
             return
-        path = self.cache_dir / f"{sample_name}_v{self.cfg.coarse_cache_version}.npz"
+        path = self.cache_dir / f"{sample_name}_v{self.cfg.coarse_cache_key()}.npz"
         tmp_path = path.with_suffix(unique_tmp_suffix(".npz"))
         try:
             np.savez_compressed(tmp_path, coarse=coarse, hole=hole,
@@ -4650,7 +5061,7 @@ class CoarseBatchBuilder:
                 f"maps were deliberately not loaded, so there is nothing to render "
                 f"from. Warm the cache first (one epoch without --lean_data), or "
                 f"check --coarse_cache_dir and Config.coarse_cache_version "
-                f"(v{self.cfg.coarse_cache_version}).")
+                f"(v{self.cfg.coarse_cache_key()}).")
 
         src_np = ((batch["src_rgb"][index].permute(1, 2, 0).numpy()
                    + 1.0) / 2.0 * 255).astype(np.uint8)

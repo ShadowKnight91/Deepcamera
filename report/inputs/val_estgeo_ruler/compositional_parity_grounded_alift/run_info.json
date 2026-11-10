@@ -1,0 +1,29 @@
+{
+  "slurm_job_id": "40438",
+  "evaluated_at": "2026-10-30T22:20:42",
+  "source_checkpoint": "/scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift/checkpoint_epoch0100.pt",
+  "snapshot_path": "/tmp/eval_ckpt.40438.compositional_parity_grounded_alift.pt",
+  "epoch": 100,
+  "backend": "compositional",
+  "best_metric": "psnr",
+  "best_psnr": null,
+  "trained_cond_dropout": null,
+  "unet_lora_rank": null,
+  "hole_pixel_weight": null,
+  "best_sampled": 1.9349377751350403,
+  "has_ema_shadow": true,
+  "recipe": {
+    "has_sampled_eval": true,
+    "lr_schedule": "cn",
+    "ema_decay": 0.9995,
+    "flip_aug_p": 0.5,
+    "w_pixel": 0.0,
+    "w_percep": 0.0,
+    "w_compose": 0.0,
+    "ema_decay_slc": 0.9995,
+    "sample_guidance": 3.0
+  },
+  "selection": "latest",
+  "actor_guidance": null,
+  "eval_seed": 0
+}

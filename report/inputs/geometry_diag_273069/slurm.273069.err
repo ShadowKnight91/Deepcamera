@@ -1,0 +1,84 @@
+=====================================================================
+Loaded: mamba 2.9.0
+
+Usage example:
+$ mamba create -n myenv -c conda-forge python=3 <package_name>
+$ source activate myenv
+
+Only run "pip install" after activating an environment.
+Running pip without activating an environment is known to cause issues.
+
+To list available environments:
+$ mamba info --envs
+
+More info: docs.rc.asu.edu/python
+
+
+=====================================================================
+     
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Cross-module contracts OK (28 checked, all modules in step).
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] 2 un-prefixed legacy sample dirs -> town 'Town10HD' (Config.legacy_town)
+[INFO] Dataset [train]: 3 samples | by town {'Town10HD': 2, 'Town01': 1}
+[INFO] 2 un-prefixed legacy sample dirs -> town 'Town10HD' (Config.legacy_town)
+[INFO] Dataset [val]: 1 samples | by town {'Town02': 1}
+[INFO] 2 un-prefixed legacy sample dirs -> town 'Town10HD' (Config.legacy_town)
+[INFO] Dataset [test]: 1 samples | by town {'Town05': 1}
+[INFO] 2 un-prefixed legacy sample dirs -> town 'Town10HD' (Config.legacy_town)
+[INFO] Dataset [train]: 3 samples | by town {'Town10HD': 2, 'Town01': 1}
+[INFO] 2 un-prefixed legacy sample dirs -> town 'Town10HD' (Config.legacy_town)
+[INFO] Dataset [train]: 3 samples | by town {'Town10HD': 2, 'Town01': 1}
+[INFO] Dataset [val]: 1 samples (legacy split)
+[WARNING] LEGACY single-town split: these samples share camera locations with the training set. Use for debugging, not for held-out numbers.
+[INFO] 2 un-prefixed legacy sample dirs -> town 'Town10HD' (Config.legacy_town)
+[INFO] Dataset [test]: 1 samples | by town {'Town05': 1}
+[INFO] Dataset [train]: 1 samples | by town {'Town01': 1}
+[INFO] Dataset [train]: 1 samples | by town {'Town01': 1}
+[INFO] Dataset [train]: 1 samples | by town {'Town01': 1}
+[INFO] camera-height calibration: ground 2.10 m below the camera in the predicted depth -> depth x0.714 for 1.5 m
+[INFO] camera-height calibration: ground 2.10 m below the camera in the predicted depth -> depth x0.714 for 1.5 m
+[WARNING] camera-height calibration: no plausible ground plane (0 road/sidewalk px, or the camera is tilted > ~17 deg) -- depth left at the model's scale
+[INFO] camera-height calibration: ground 2.10 m below the camera in the predicted depth -> depth x0.714 for 1.5 m
+[INFO] camera-height calibration: ground 4.20 m below the camera in the predicted depth -> depth x0.714 for 3.0 m
+[WARNING] camera-height calibration: no plausible ground plane (0 road/sidewalk px, or the camera is tilted > ~17 deg) -- depth left at the model's scale
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] HTTP Request: GET https://huggingface.co/api/agent-harnesses "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/fd2c22027eaf20374204f14099b8341e1925ad39/config.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/facebook/mask2former-swin-small-cityscapes-panoptic/a87607429f7474fd1e2d1d55d6a4ce18a893a526/config.json "HTTP/1.1 200 OK"
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Dataset [train]: 12973 samples | by town {'Town01': 3252, 'Town03': 3246, 'Town04': 3253, 'Town10HD': 3222}
+[INFO] Dataset [train]: 12973 samples | by town {'Town01': 3252, 'Town03': 3246, 'Town04': 3253, 'Town10HD': 3222}
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] 
+[INFO] ========================================================================================
+[INFO] INSPECT GEOMETRY  estimated vs ground truth, 200 val samples
+[INFO] ========================================================================================
+[INFO] depth   scale (est / GT, median) 1.439  IQR 1.231/1.677 | AbsRel 0.542, after the scale 0.141 | delta<1.25 0.185
+[INFO] labels  IoU person 0.524, vehicle 0.563, road 0.691, building 0.807, sky 0.929
+[INFO] persons 279/488 found (recall 0.572, precision 0.460) | depth error median 6.54 m (|.| 6.54 m, relative 0.599) | 3D position error median 7.05 m
+[INFO] vehicles292/531 found (recall 0.550, precision 0.526) | depth error median 6.94 m (|.| 7.46 m, relative 0.474) | 3D position error median 8.22 m
+[INFO] coarse  holes GT 0.425 vs estimated 0.400 | PSNR vs the target where both render: GT 20.34 dB, estimated 16.18 dB
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] FIT on 300 train frames: global scale 1.327 | ruler person 2.033 m (172 frames with a ruler) | camera height median 3.96 m
+[INFO]   scale error left there (|log|, median / p90): none 0.283/0.560 (n=300), global 0.142/0.335 (n=300), ruler 0.115/0.376 (n=172), height_fixed 0.177/0.443 (n=287), height_true 0.103/0.316 (n=284)
+[INFO] ----------------------------------------------------------------------------------------
+[INFO] VARIANTS: one thing from the ground truth, or one calibration (see GEO_VARIANTS);
+[INFO]   constants: global scale 1.327 (fit on train), ruler 2.033 m (fit on train), camera height 3.96 m (fit on train)
+[INFO]   coarse PSNR on the pixels every variant renders; vs est = paired per frame, 95% CI
+[INFO]   variant            holes   PSNR people vehic.        vs est [95% CI]   gap |log s|   p90 ppl rel   |.| veh |.| fallbk
+[INFO]   est                0.400  15.96  12.60  11.74   0.00 [0.00, 0.00]  0.00   0.364 0.641    0.60  0.60    0.48      0
+[INFO]   scale_oracle       0.405  17.23  14.96  13.61   1.29 [1.11, 1.48]  0.31   0.000 0.000    0.08  0.10    0.11      0
+[INFO]   scale_global       0.399  16.51  13.58  12.27   0.54 [0.41, 0.66]  0.13   0.169 0.359    0.21  0.22    0.20      0
+[INFO]   scale_ruler        0.403  16.50  14.44  12.50   0.57 [0.38, 0.76]  0.13   0.119 0.414    0.10  0.13    0.18     53
+[INFO]   scale_height       0.397  16.23  13.16  11.94   0.29 [0.20, 0.37]  0.07   0.242 0.617    0.39  0.39    0.29     12
+[INFO]   scale_height_true  0.400  16.50  13.31  12.80   0.50 [0.36, 0.65]  0.13   0.155 0.437    0.27  0.27    0.18     13
+[INFO]   labels_gt          0.405  17.42  14.94  13.98   1.43 [1.23, 1.63]  0.36   0.000 0.000    0.09  0.12    0.12      0
+[INFO]   depth_gt           0.423  19.77  20.15  16.20   4.20 [3.88, 4.51]  0.94      --    --    0.00  0.00    0.00      0
+[INFO]   gt                 0.425  20.01  20.30  16.84   4.32 [4.00, 4.65]  1.00      --    --    0.00  0.00    0.00      0
+[INFO]   gap = share of the est -> gt PSNR gap closed; |log s| = scale error left; ppl rel = people's signed relative depth error (+ = too far)
+[INFO] Wrote /scratch/vshonnav/deepcamera/paper_results_v4/geometry_diag/default/inspect_geometry.json

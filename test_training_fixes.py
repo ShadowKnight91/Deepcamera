@@ -760,8 +760,13 @@ def test_sbatch():
     block = block[:block.index(")")]
     check("RECIPE=parity turns on --mask_pad_tokens and --clip_heads_separately",
           "--mask_pad_tokens" in block and "--clip_heads_separately" in block)
+    # The required-files list is a multi-line `for f in ... ; do`: read the
+    # whole list rather than one line of it (job 66430715 failed this check
+    # when two files were appended and `; do` moved to the next line).
+    req = src[src.index("== required source files present"):]
+    req = req[req.index("for f in"):req.index("; do")]
     check("this test file is required and runs in the pre-flight",
-          ("test_training_fixes.py; do" in src) and ("python test_training_fixes.py" in src))
+          ("test_training_fixes.py" in req.split()) and ("python test_training_fixes.py" in src))
 
 
 if __name__ == "__main__":

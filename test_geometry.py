@@ -936,12 +936,231 @@ def test_camera_height_calibration():
           np.array_equal(gt["depth_map"], true_depth * 3.0) and gt["depth_scale"] == 1.0)
 
 
+def test_depth_ruler_and_global():
+    """Config.real_depth_ruler_m / real_depth_global_scale (2026-10-31): people
+    as rulers, one global factor, and calibrate_depth's order and fallbacks."""
+    print("\n== depth calibration without a known camera height: ruler, global factor ==")
+    cfg = p.Config()
+    n, f, cam_h = cfg.image_w, cfg.focal_length, 3.0
+    true_depth, labels = flat_street(cfg, cam_h, 0.0, size=n)
+    inst = np.zeros_like(labels)
+
+    def stand(iid, z, xc, height=1.75, width=0.5, at_edge=False):
+        """A person `height` m tall at depth z, feet on the road; returns the
+        height ruler_heights should measure at the true scale."""
+        feet = int(round(n / 2 + f * cam_h / z))           # the road's row at depth z
+        y0 = int(round(feet - f * height / z))
+        x0 = 0 if at_edge else int(round(xc - f * width / z / 2))
+        x1 = int(round(xc + f * width / z / 2))
+        labels[y0:feet, x0:x1], inst[y0:feet, x0:x1], true_depth[y0:feet, x0:x1] = 1, iid, z
+        return (feet - 1 - y0) * z / f, feet, x0, x1
+
+    meas = [stand(1, 8.0, 150)[0], stand(2, 12.0, 260)[0], stand(3, 16.0, 380)[0]]
+    _h, feet, x0, x1 = stand(4, 10.0, 440)                 # legs behind a car
+    labels[feet:feet + 3, x0:x1] = 2
+    stand(5, 9.0, 0, at_edge=True)                         # cut by the frame
+    stand(6, 14.0, 330, height=0.6, width=1.2)             # a fragment, wider than tall
+    stand(7, 22.0, 60, height=0.3, width=0.2)              # under RULER_MIN_PX
+    pred = true_depth * 1.4                                # the model's scale error
+    hs = p.ruler_heights(pred, labels, inst, f)
+    check("ruler_heights measures the three standing people, not the hidden-legs, "
+          "frame-cut, fragment or tiny ones",
+          len(hs) == 3 and abs(np.median(hs) / np.median(meas) - 1.4) < 1e-6,
+          f"{len(hs)} people, median {np.median(hs) if hs else 0:.3f} vs {1.4 * np.median(meas):.3f}")
+
+    parser = p.SceneParser(cfg)
+    cfg.real_depth_ruler_m = float(np.median(meas))
+    out, info = parser.calibrate_depth(pred, labels, inst)
+    err = float(np.median(np.abs(out / true_depth - 1.0)))
+    check("real_depth_ruler_m: the median person is made that tall -> depth at the true scale",
+          err < 1e-4 and info["depth_calibration"] == "ruler" and info["ruler_people"] == 3
+          and abs(info["depth_scale"] - 1 / 1.4) < 1e-3, f"{err:.5f} {info}")
+
+    nobody = np.where(labels == 1, 3, labels)
+    out, info = parser.calibrate_depth(pred, nobody, inst)
+    check("...nobody to measure and no global factor: depth left as it is",
+          out is pred and info["depth_calibration"] == "none" and info["ruler_people"] == 0)
+    cfg.real_depth_global_scale = 1.4
+    out, info = parser.calibrate_depth(pred, nobody, inst)
+    check("...nobody to measure: falls through to real_depth_global_scale (depth / 1.4)",
+          np.allclose(out, np.clip(pred / 1.4, 0.1, 100.0)) and info["depth_calibration"] == "global"
+          and abs(info["depth_scale"] - 1 / 1.4) < 1e-3, str(info))
+
+    cfg.real_camera_height_m = cam_h
+    out, info = parser.calibrate_depth(pred, labels, inst)
+    check("a camera height, when the ground fits, wins over the ruler and the global factor",
+          info["depth_calibration"] == "height"
+          and float(np.median(np.abs(out / true_depth - 1.0))) < 0.01, str(info))
+    facade = np.full((n, n), 30.0, np.float32)
+    walls = np.full((n, n), 5, np.int32)
+    out, info = parser.calibrate_depth(facade, walls, np.zeros_like(walls))
+    check("...no ground and nobody to measure: on to the global factor",
+          info["depth_calibration"] == "global" and np.allclose(out, facade / 1.4), str(info))
+
+    cfg.real_camera_height_m = None
+    cfg.real_depth_global_scale = None
+    parser.estimate_depth = lambda image: pred.copy()
+    parser.segment = lambda image: (labels.copy(), inst.copy())
+    on = parser.parse(np.zeros((n, n, 3), np.uint8))
+    check("parse(): predicted depth goes through calibrate_depth (the ruler here)",
+          float(np.median(np.abs(on["depth_map"] / true_depth - 1.0))) < 1e-4
+          and on["depth_calibration"] == "ruler", str({k: on[k] for k in ("depth_scale",
+                                                                          "depth_calibration")}))
+    gt = parser.parse(np.zeros((n, n, 3), np.uint8), gt_depth=pred, gt_seg=labels,
+                      gt_seg_is_simple=True, gt_instance=inst)
+    check("...and ground-truth depth never does", np.array_equal(gt["depth_map"], pred)
+          and gt["depth_scale"] == 1.0)
+
+
+def test_depth_edges():
+    """Config.real_depth_edge_tau (2026-11-01): depth_edges finds the ramp a
+    predicted depth map puts across an occlusion edge, and no plane; the lift
+    leaves those pixels out, so a move opens a hole there instead of a smear;
+    actors take their depth off them; ground-truth depth is never filtered."""
+    print("\n== depth edges: the smear a smooth depth map makes, and the filter ==")
+    import scipy.ndimage as ndi
+    cfg = p.Config()
+    n, f = cfg.image_w, cfg.focal_length
+    for cam_h in (2.3, 5.0):
+        d, _lab = flat_street(cfg, cam_h, 0.0, size=n)
+        e = p.depth_edges(d, 0.005)
+        check(f"a street seen from {cam_h:g} m has no depth edge, even at tau 0.005",
+              not e.any(), f"{e.mean():.4f}")
+
+    d, lab = flat_street(cfg, 3.0, 0.0, size=n)
+    inst = np.zeros_like(lab)
+    feet = int(round(n / 2 + f * 3.0 / 10.0))              # a person 10 m away, on the road
+    y0, x0 = int(round(feet - f * 1.8 / 10.0)), 200
+    x1 = x0 + int(round(f * 0.6 / 10.0))
+    d[y0:feet, x0:x1], lab[y0:feet, x0:x1], inst[y0:feet, x0:x1] = 10.0, 1, 7
+    pred = (1.0 / ndi.gaussian_filter(1.0 / d, 1.5)).astype(np.float32)   # the model's smooth edge
+    e = p.depth_edges(pred, 0.01)
+    person = inst > 0
+    band = ndi.binary_dilation(person, iterations=5) & ~ndi.binary_erosion(person, iterations=5)
+    ring = ndi.binary_dilation(person) & ~ndi.binary_erosion(person)
+    check("round a person 10 m in front of a wall 25 m away, the edges are the ramp at the rim "
+          "and nothing else", e.any() and not (e & ~band).any() and e[ring].mean() > 0.7,
+          f"{int(e.sum())} px, {e[ring].mean():.2f} of the rim")
+
+    rng = np.random.default_rng(0)
+    img = rng.integers(0, 255, (n, n, 3)).astype(np.uint8)
+    parts = p.Pipeline2(refinement_model=None, cfg=cfg, device="cpu")
+    move = p.CameraMove(tx=2.0, move_type="lateral")
+
+    def holes(depth, edges=None):
+        parsed = {"depth_map": depth, "label_map": lab, "instance_map": inst,
+                  "confidence": np.ones_like(depth)}
+        if edges is not None:
+            parsed["depth_edges"] = edges
+        people = [parts.person_mod.build_3d_proxy(q)
+                  for q in parts.person_mod.extract_instances(parsed, img)]
+        return parts.renderer.render(people, [], parts.bg_mod.build(parsed, img), None,
+                                     move=move)[1]
+    hg = holes(d)
+    smear = lambda h: int(((h == 0) & (hg > 0)).sum())
+    s_raw, s_cut = smear(holes(pred)), smear(holes(pred, e))
+    check("a 2 m lateral move: the smooth edge smears over the hole the true edge opens; "
+          "left out of the lift, it does not", s_raw > 200 and s_cut < s_raw / 10,
+          f"{s_raw} -> {s_cut} px")
+
+    lift, _sky = p.BackgroundModule.lift_mask({"label_map": lab, "depth_edges": e}, True)
+    check("BackgroundModule.lift_mask leaves the edges out, and only them",
+          not (lift & e).any() and np.array_equal(lift | e, lab != 7))
+
+    m = np.zeros((1, 10), bool)
+    m[0, :] = True
+    dm = np.array([[10.0] * 4 + [15.0] * 6], np.float32)
+    rim = np.array([[False] * 4 + [True] * 6])
+    check("actor_depth: the median off the edges when a quarter of the mask is left, else of "
+          "the whole mask",
+          p.actor_depth(dm, m) == 15.0 and p.actor_depth(dm, m, rim) == 10.0
+          and p.actor_depth(dm, m, np.ones_like(m)) == 15.0)
+
+    parser = p.SceneParser(cfg)
+    parser.estimate_depth = lambda image: pred.copy()
+    parser.segment = lambda image: (lab.copy(), inst.copy())
+    off = parser.parse(img)
+    cfg.real_depth_edge_tau = 0.01
+    on = parser.parse(img)
+    gt = parser.parse(img, gt_depth=pred, gt_seg=lab, gt_seg_is_simple=True, gt_instance=inst)
+    check("parse(): depth_edges only with real_depth_edge_tau, only for predicted depth",
+          "depth_edges" not in off and np.array_equal(on["depth_edges"], e)
+          and "depth_edges" not in gt)
+
+
+def _crossfit_folder(root: Path, folds: dict) -> Path:
+    """A finished cross-fit folder as finetune_depth.py leaves it, records only:
+    {fold: training towns}."""
+    for k, (fold, towns) in enumerate(folds.items()):
+        (root / fold).mkdir(parents=True, exist_ok=True)
+        (root / fold / p.CROSSFIT_RECORD).write_text(json.dumps({
+            "fold": fold, "train_towns": list(towns), "base_model": p.Config().depth_model_id,
+            "weights_sha256": f"{k + 1:x}" * 64}))
+    return root
+
+
+def test_crossfit_depth():
+    """Config.depth_crossfit_dir (2026-11-10, plan Week 2 C (d)): a frame takes
+    its depth from the fine-tune that never saw its town; parse() predicts with
+    the checkpoint it is given and leaves Config.depth_model_id's alone."""
+    print("\n== cross-fitted depth: each frame from the fold that never saw its town ==")
+    root = Path(tempfile.mkdtemp(prefix="crossfit_test_"))
+    try:
+        xf = _crossfit_folder(root / "depth_ft", {
+            "holdout_Town01": ["Town03", "Town04"], "holdout_Town03": ["Town01", "Town04"],
+            "holdout_Town04": ["Town01", "Town03"], "all": ["Town01", "Town03", "Town04"]})
+        pick = lambda town: Path(p.crossfit_depth_model(str(xf), town)).name
+        check("a training town's frames: the fold that held that town out",
+              [pick(t) for t in ("Town01", "Town03", "Town04")]
+              == ["holdout_Town01", "holdout_Town03", "holdout_Town04"])
+        check("val, test and a fresh town: all/", {pick(t) for t in ("Town02", "Town05", "Town07")}
+              == {"all"})
+        rec = xf / "holdout_Town03" / p.CROSSFIT_RECORD
+        rec.rename(rec.with_suffix(".pending"))
+        try:
+            pick("Town03")
+            refused = False
+        except ValueError:
+            refused = True
+        check("an unfinished fold (no finetune.json yet) is refused for its town, not replaced "
+              "by all/, which trained on it", refused)
+        rec.with_suffix(".pending").rename(rec)
+        sig = p.crossfit_signature(str(xf))
+        check("the signature: the base model and each finished fold's weights, by name",
+              sig["base"] == p.Config().depth_model_id and len(sig["folds"]) == 4
+              and sig["folds"]["all"] == "4" * 12, sig)
+        (xf / "all" / p.CROSSFIT_RECORD).unlink()
+        try:
+            p.crossfit_signature(str(xf))
+            no_all = False
+        except FileNotFoundError:
+            no_all = True
+        check("a folder without a finished all/ is refused", no_all)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+    sp = p.SceneParser(p.Config())
+    sp._depth_model = lambda img: {"predicted_depth": torch.full((1, 40, 50), 7.5)}
+    sp._depth_models["ft/holdout_Town01"] = lambda img: {"predicted_depth": torch.full((1, 40, 50), 3.0)}
+    img = np.zeros((30, 12, 3), np.uint8)
+    seg = np.full((30, 12), 3, np.int32)
+    own = sp.parse(img, gt_seg=seg, gt_seg_is_simple=True, calibrate=False)
+    ft = sp.parse(img, gt_seg=seg, gt_seg_is_simple=True, calibrate=False,
+                  depth_model="ft/holdout_Town01")
+    check("parse(depth_model=...) predicts with that checkpoint; without it, with "
+          "Config.depth_model_id's", np.allclose(ft["depth_map"], 3.0)
+          and np.allclose(own["depth_map"], 7.5))
+    check("...and naming Config.depth_model_id itself is the default model",
+          np.allclose(sp.estimate_depth(img, p.Config().depth_model_id), 7.5))
+
+
 if __name__ == "__main__":
     for fn in (test_camera_move, test_against_carla_matrices, test_renderer_identity,
                test_renderer_vs_analytic, test_fov_resample, test_labels, test_dataset,
                test_refinement_unet, test_move_paths, test_move_profiles,
                test_grow_scene, test_parse_is_deterministic, test_lean_cache,
-               test_blocked_camera_and_quarantine, test_camera_height_calibration):
+               test_blocked_camera_and_quarantine, test_camera_height_calibration,
+               test_depth_ruler_and_global, test_depth_edges, test_crossfit_depth):
         try:
             fn()
         except Exception as e:                                  # noqa: BLE001

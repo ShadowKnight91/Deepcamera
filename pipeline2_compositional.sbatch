@@ -36,15 +36,50 @@ source activate deepcamera
 # (job 62500936) for the full story. Same fix.
 export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
 
-set +e
-mamba install -y -c conda-forge libstdcxx-ng --quiet
-pip install diffusers accelerate peft --quiet   # nothing NEW vs the ControlNet backend
-set -e
-
-# --- fail fast instead of quietly training on CPU ------------------------
+# --- dependency gate: CHECK the env, never modify it -----------------------
+# Until 2026-10-19 every job ran `mamba install -c conda-forge libstdcxx-ng`
+# and an unpinned `pip install diffusers accelerate peft` against the SHARED
+# deepcamera env. Jobs 66072260 / 66072291 / 66072292 / 66072323, submitted
+# within two minutes of each other, all died on their first project import
+# with "No module named 'cv2'": OpenCV was gone from the env. Several jobs
+# re-solving one env at the same moment is a known way to break it, and an
+# unpinned upgrade can also move diffusers -- whose attention internals
+# GroundedAttnProcessor depends on -- between the method's run and the
+# baseline's. So jobs no longer install anything. Install a missing package
+# ONCE, from a login node, with none of your jobs running, then resubmit:
+#   module load mamba/latest && source activate deepcamera
+#   pip install opencv-python-headless        # or whatever the gate names
+# libstdcxx-ng (job 62500936: Pillow's libLerc needs GLIBCXX_3.4.29, newer
+# than Sol's system libstdc++) is already in the env; the gate checks it.
 echo "== environment check =="
-python -c "import torch; print('torch', torch.__version__, '| cuda:', torch.cuda.is_available())"
-python -c "import diffusers, accelerate, peft; print('diffusers', diffusers.__version__, '| accelerate', accelerate.__version__, '| peft', peft.__version__)"
+python - <<'PY'
+import importlib, os, sys
+required = ("torch", "torchvision", "numpy", "cv2", "scipy", "sklearn", "trimesh",
+            "diffusers", "accelerate", "peft")
+optional = ("lpips",)          # calibrated LPIPS columns in pipeline2_provenance
+missing, found = [], {}
+for name in required + optional:
+    try:
+        found[name] = getattr(importlib.import_module(name), "__version__", "?")
+    except Exception as e:     # ImportError, or a broken binary (OSError)
+        if name in required:
+            missing.append(f"{name}: {type(e).__name__}: {e}")
+lib = os.path.join(os.environ.get("CONDA_PREFIX", ""), "lib", "libstdc++.so.6")
+try:
+    with open(lib, "rb") as f:
+        glibcxx_ok = b"GLIBCXX_3.4.29" in f.read()
+except OSError:
+    glibcxx_ok = False
+if not glibcxx_ok:
+    missing.append(f"{lib} lacks GLIBCXX_3.4.29 -- mamba install -c conda-forge libstdcxx-ng")
+print(" | ".join(f"{k} {v}" for k, v in found.items()))
+if missing:
+    sys.exit("MISSING from the deepcamera env (see the dependency-gate note at the "
+             "top of this script):\n  - " + "\n  - ".join(missing))
+import torch
+print("cuda:", torch.cuda.is_available(),
+      torch.cuda.get_device_name(0) if torch.cuda.is_available() else "-")
+PY
 nvidia-smi
 echo "========================"
 
@@ -64,7 +99,8 @@ for f in pipeline2_carla_v2.py pipeline2_controlnet.py pipeline2_compositional.p
          selfcall_check.py test_compositional.py test_geometry.py test_backends_smoke.py \
          check_geometry.py carla_data_v4_quarantine.tsv \
          amodal_data.py amodal_capture.py test_amodal.py test_parity_grounding.py \
-         test_training_fixes.py; do
+         test_actor_guidance.py test_training_fixes.py \
+         amodal_completer.py test_amodal_completer.py; do
     if [ ! -f "$PROJECT_DIR/$f" ]; then
         echo "MISSING: $PROJECT_DIR/$f -- rsync it to Sol before resubmitting" >&2
         exit 1
@@ -105,9 +141,12 @@ echo "Matched ablation: $ABLATION"
 # Evaluate with provenance BACKENDS="compositional compositional_cap
 # compositional_nocons controlnet". The cap run is slower and may hit the
 # 3-day walltime: resubmit with the SAME RUN_TAG and EXTRA_ARGS plus
-#   --resume /scratch/vshonnav/deepcamera/checkpoints_comp_v4_cap/checkpoint_epochNNNN.pt --lr_origin_epoch 1
+#   --resume /scratch/vshonnav/deepcamera/checkpoints_comp_v4_cap --lr_origin_epoch 1
 # so it continues the same cosine instead of restarting it (a plain resume
 # restarts the schedule -- fine for exploration, wrong for a matched run).
+# --resume takes the run's checkpoint DIRECTORY (its newest checkpoint_epoch*.pt)
+# or one checkpoint file. Job 66194390 died passing the literal placeholder
+# .../checkpoint_epochNNNN.pt that this note used to show.
 #
 # CAP RECIPE (2026-10-10). The cap run 64893407 TIED ControlNet on the sampled
 # check (1.955 vs 1.954, epochs 60-100) in 58.6 h, inside one 3-day job, so
@@ -135,8 +174,53 @@ echo "Matched ablation: $ABLATION"
 #   sbatch --export=ALL,RECIPE=parity pipeline2_compositional.sbatch
 #   sbatch --export=ALL,RECIPE=parity,ABLATION=no_actor_tokens pipeline2_compositional.sbatch
 #   sbatch --export=ALL,RECIPE=parity,GROUNDED=1 pipeline2_compositional.sbatch
-# Evaluate (cap and ControlNet results from 65574876 are reused):
-#   sbatch --export=ALL,SPLIT=val,METHOD=compositional_cap,BACKENDS="compositional_parity compositional_abl_no_actor_tokens_parity" pipeline2_provenance.sbatch
+# Evaluate the method against ITS OWN no-token ablation and the baseline
+# (corrected 2026-10-19: this read METHOD=compositional_cap, which never paired
+# parity with its own no-token ablation):
+#   sbatch --export=ALL,SPLIT=val,METHOD=compositional_parity,BACKENDS="compositional_parity compositional_abl_no_actor_tokens_parity controlnet" pipeline2_provenance.sbatch
+#
+# ACTOR-STREAM DROPOUT + ACTOR GUIDANCE (2026-10-19, method only). Parity put
+# the method marginally ahead of ControlNet (PSNR +0.13 dB, d 0.12) and the
+# actor tokens +0.15 dB over their matched ablation. A method-only inference
+# lever on top: the actor tokens get their own guidance scale g_a (three-branch
+# CFG, eps = e_u + g (e_noactor - e_u) + g_a (e_c - e_noactor)), made
+# in-distribution by --actor_dropout_p (each training row loses its actor
+# stream with that probability; bg, camera and ControlNet image are kept).
+# --sampled_eval_actor_guidance logs a second sampled score (sampled_ag_*)
+# beside the standard one; best.pt still follows the standard score. With CFG
+# off (g <= 1) g_a is the g = 1 limit, e_noactor + g_a (e_c - e_noactor); where
+# it is inert (the no-token ablation, g_a == g) that score is skipped, warned.
+#   sbatch --export=ALL,RECIPE=parity,RUN_TAG=parity_adrop,EXTRA_ARGS="--actor_dropout_p 0.1 --sampled_eval_actor_guidance 5" pipeline2_compositional.sbatch
+#   sbatch --export=ALL,RECIPE=parity,GROUNDED=1,RUN_TAG=parity_adrop,EXTRA_ARGS="--actor_dropout_p 0.1 --sampled_eval_actor_guidance 5" pipeline2_compositional.sbatch
+# The dropout is INERT under --ablation no_actor_tokens (no actor stream, no
+# random draw: that run trains exactly as before), so the existing
+# checkpoints_comp_v4_abl_no_actor_tokens_parity is the exact matched ablation
+# for parity_adrop -- no new ablation run. The grounded variant
+# (-> checkpoints_comp_v4_parity_adrop_grounded) is matched the same way by the
+# grounded parity ablation (-> checkpoints_comp_v4_abl_no_actor_tokens_parity_grounded)
+# and compared with the plain grounded run; both come from:
+#   sbatch --export=ALL,RECIPE=parity,GROUNDED=1 pipeline2_compositional.sbatch
+#   sbatch --export=ALL,RECIPE=parity,GROUNDED=1,ABLATION=no_actor_tokens pipeline2_compositional.sbatch
+# --actor_dropout_p needs --cfg_null_image and pad masking / grounded tokens
+# (RECIPE=parity has both; the trainer refuses otherwise), and a resume must
+# repeat the same EXTRA_ARGS (it refuses a different --actor_dropout_p). The
+# evaluation applies g_a only when asked (pipeline2_provenance.py
+# --actor_guidance), never from the checkpoint.
+#
+# FULL-VAL RESULT (66304876, 792 pairs, 2,962 actors, cluster bootstrap):
+#   vs ControlNet        whole PSNR   D-LIFT   per-actor   people   occluded actors
+#   parity               +0.13 *      +0.15 *  +0.05 *     tie      tie
+#   parity_adrop         +0.16 *      +0.17 *  +0.05 *     tie      +0.05 *
+#   parity_grounded      +0.10 *      tie      +0.23 *     +0.20 *  +0.21 *
+#   adrop_grounded       tie          tie      +0.20 *     +0.20 *  +0.21 *
+#   no-token ablation    tie          tie      tie         -0.05 *  tie
+# Grounded tokens are the first variant to win on PEOPLE, and win per actor
+# by +0.18 over plain parity with no significant whole-image loss -- the
+# object-centric claim's strongest evidence, so RECIPE=parity,GROUNDED=1 is the
+# recipe. (The 16-image in-training check ranked these the other way: it is
+# too small for 0.1-0.2 dB effects; decide on this evaluation, not on it.)
+# Actor dropout adds nothing on either base; actor tokens beat their no-token
+# ablation by +0.14 whole / +0.08 per actor.
 RECIPE="${RECIPE:-}"
 GROUNDED="${GROUNDED:-0}"
 COMPILE="${COMPILE:-0}"
@@ -168,9 +252,60 @@ case "$GROUNDED" in
        RUN_TAG="${RUN_TAG:+${RUN_TAG}_}grounded" ;;
     *) echo "GROUNDED must be 0 or 1, got '$GROUNDED'" >&2; exit 1 ;;
 esac
+# AMODAL FRONT-END (2026-10-21; amodal_completer.py's header says why). Each
+# person is completed before being lifted, so the part another object hid in
+# the photo is drawn -- and labelled "person" -- when the move uncovers it.
+# Nothing else changes: same data, recipe and steps, no extra stream, so the
+# ONE comparison is against the same recipe without it -- no control runs. On
+# the grounded recipe (the FULL-VAL RESULT above), a completed person's grounded
+# region (tgt_box) covers the completed body too (extract_actor_assets), so the
+# legs the render now draws are inside that person's own tokens' region.
+# Build and check the completer first with pipeline2_amodal_lift.sbatch.
+# CHECK RESULT (66418717, completer f452519c34, val hidden IoU 0.69): coarse
+# render on person / occluded 12.67 -> 15.19 dB pooled, +1.15 dB per person
+# [0.89, 1.43] (100 better, 14 worse of 256); "person" label there 47% -> 67%;
+# observed parts and every vehicle row unchanged (the zero-move invariant on
+# real data). Where it paints, +1.1 to +4.7 dB; the 142 people it leaves alone
+# are 1% hidden in the photo (median) -- boundary slivers, correctly untouched.
+# REFINER BASELINES on person / occluded (66430716, eval_amodal, pooled):
+# parity_grounded 13.98 dB, ControlNet 13.18 -- the completed coarse render
+# alone (15.19) already beats both. Per actor, grounded beats ControlNet on
+# every part, people and vehicles (person / occluded +0.36 [0.11, 0.61]).
+# THE RUN (66434703, parity_grounded_alift): 100 epochs clean, 27.7 h (epoch 1
+# 148 min building the v7 cache, then 15.3 min/epoch). 16-image check, epochs
+# 60-100: 18.47 dB / VGG 1.944 vs parity_grounded 18.23 / 1.958 (ahead at 9 of
+# 9 checks; large turns +0.35) -- a screen only (it misranked grounded before):
+# decide on eval_amodal (absolute, GT-defined parts) and the provenance
+# compare's absolute rows. Its LIFT rows measure each run against its OWN
+# coarse render, which the completer changed (compare warns).
+# RESULT (eval_amodal 66548940 + provenance 66548933, val, frame-cluster CIs):
+# person / occluded 13.98 -> 15.74 dB pooled; per person +0.79 [0.48, 1.12]
+# over parity_grounded, +1.15 [0.82, 1.50] over ControlNet, VGG better too.
+# Where the completer painted (114 people) +1.93 [1.39, 2.46], win 80%; where
+# it did not (142) -0.12, tie -- the gain is where the completer acts. The
+# model keeps the completed coarse render (15.74 vs 15.19, tie) rather than
+# adding to it. Elsewhere: vehicle rows tie; whole image grounded - alift
+# +0.06 tie, per-actor PSNR tie, per-actor VGG grounded +0.003 (d 0.06). The
+# whole-image win over ControlNet does not repeat (+0.04 tie vs +0.10*); the
+# per-actor one does (+0.24* vs +0.23*). ControlNet has no completer, so the
+# +1.15 vs ControlNet is the front-end plus the method, not the method alone:
+# pipeline2_controlnet.sbatch AMODAL_LIFT=1 trains the baseline on it too.
+# Epoch 1 renders a new coarse cache (keyed by the completer's hash), ~2 h.
+#   sbatch --export=ALL,RECIPE=parity,GROUNDED=1,AMODAL_LIFT=1 pipeline2_compositional.sbatch
+#     -> checkpoints_comp_v4_parity_grounded_alift  (vs checkpoints_comp_v4_parity_grounded)
+AMODAL_LIFT="${AMODAL_LIFT:-0}"
+AMODAL_COMPLETER="${AMODAL_COMPLETER:-/scratch/vshonnav/deepcamera/amodal_completer/completer.pt}"
+case "$AMODAL_LIFT" in
+    0) ;;
+    1) [ -f "$AMODAL_COMPLETER" ] || {
+           echo "MISSING: $AMODAL_COMPLETER -- run pipeline2_amodal_lift.sbatch first" >&2; exit 1; }
+       RECIPE_ARGS+=(--amodal_completer "$AMODAL_COMPLETER")
+       RUN_TAG="${RUN_TAG:+${RUN_TAG}_}alift" ;;
+    *) echo "AMODAL_LIFT must be 0 or 1, got '$AMODAL_LIFT'" >&2; exit 1 ;;
+esac
 COMPILE_ARGS=(--no_compile)
 [ "$COMPILE" = "1" ] && COMPILE_ARGS=()
-echo "Recipe: ${RECIPE:-<method default>} | grounded: $GROUNDED | args: ${RECIPE_ARGS[*]:-<none>}"
+echo "Recipe: ${RECIPE:-<method default>} | grounded: $GROUNDED | amodal lift: $AMODAL_LIFT | args: ${RECIPE_ARGS[*]:-<none>}"
 RUN_TAG="${RUN_TAG:-}"
 NUM_EPOCHS="${NUM_EPOCHS:-100}"
 
@@ -198,6 +333,19 @@ NUM_EPOCHS="${NUM_EPOCHS:-100}"
 #                  vs the method's 17.83 on the 16-image check, below the coarse
 #                  render's own 16.47) into stream vs inputs.  -> ..._amodal_stream
 #   sbatch --export=ALL,AMODAL=1 pipeline2_compositional.sbatch
+# RESULT (66229640, AMODAL=1 on the cap backbone, epoch 100): the 16-image
+# sampled check fell to 16.41 dB / VGG 2.161 (epochs 60-100; cap 1.955,
+# ControlNet 1.954), level with the unrefined coarse render, with amod_tgt
+# taking ~72% of the gradient against the anchor's ~18%. The token stream is
+# too weak a channel for hidden appearance (actor guidance x5/3 moved the
+# parity runs by < 0.01 VGG). The amodal eval (66304865, val, 3,781 actors)
+# against cap: observed -1.67 dB, occluded -1.27, unseen -1.28 -- worse on the
+# very row it targets. Its probe DID find the hidden part in the actor code
+# (hidden L1 22.8 vs 26.0 for a random encoder; cap's own code: 26.1, no
+# better than random), so the information reached the tokens and the image
+# model did not render it. SUPERSEDED by the amodal FRONT-END (AMODAL_LIFT,
+# below the RECIPE block): the same ground truth, used to complete people
+# before they are lifted.
 # Afterwards, the mechanism test on each checkpoint (no SD weights needed):
 #   python pipeline2_compositional.py probe_amodal --checkpoint <ckpt> \
 #       --amodal_dir /scratch/vshonnav/deepcamera/carla_data_amodal
@@ -297,6 +445,17 @@ echo "== amodal tests =="
 ( cd "$PROJECT_DIR" && python test_amodal.py )
 echo "=================="
 
+# --- AMODAL FRONT-END TESTS (2026-10-21) -------------------------------------
+# The person completer (window, the `allowed` invariant, a tiny overfit,
+# save/load/hash) and the renderer with it: a zero move renders identically
+# with and without a completer, a move that uncovers a hidden part draws it
+# as the person, the coarse cache is keyed by the completer's hash, and a
+# checkpoint's completer is restored or refused. CPU, under a minute; the
+# renderer half may not be skipped here (REQUIRE_FRONTEND=1).
+echo "== amodal front-end tests =="
+( cd "$PROJECT_DIR" && REQUIRE_FRONTEND=1 AMODAL_COMPLETER_DEVICE=cpu python test_amodal_completer.py )
+echo "============================="
+
 # --- PARITY / GROUNDED-TOKEN / GRADIENT-PROBE TESTS (2026-10-15) ------------
 # The RECIPE=parity switches against pipeline2_controlnet's rules, the
 # region-masked attention on a tiny REAL diffusers UNet + ControlNet (masking
@@ -306,6 +465,18 @@ echo "=================="
 echo "== parity + grounded-token tests =="
 ( cd "$PROJECT_DIR" && python test_parity_grounding.py )
 echo "==================================="
+
+# --- ACTOR-STREAM DROPOUT + ACTOR GUIDANCE TESTS (2026-10-19) ---------------
+# --actor_dropout_p in _anchor_loss (bit-identical at 0 and under the no-token
+# ablation, no random draw there, never in validation; dropped rows' actor keys
+# masked under pad masking and grounded tokens) and three-branch actor guidance
+# in both samplers (None / == guidance / no actors = the two-branch sampler;
+# the no-actor third masks every actor key), the second sampled score, the
+# resume guard and the SLConfig round trip, on a tiny REAL UNet + ControlNet.
+# CPU, about a minute.
+echo "== actor dropout + actor guidance tests =="
+( cd "$PROJECT_DIR" && python test_actor_guidance.py )
+echo "=========================================="
 
 # --- TRAINING-PATH FIXES (2026-10-15, second review) -----------------------
 # Padded actor slots masked out of attention (a masked sequence == the same
@@ -751,8 +922,9 @@ python pipeline2_compositional.py train \
     #   plain masked loss on the real target. Give it EXACTLY the arm's
     #   EXTRA_ARGS (--w_amodal_tgt, --amodal_every, ...) or it is no control.
     # To continue after a timeout, add:
-    #   --resume "$OUT_DIR/checkpoint_epochNNNN.pt"
-    # (the LR schedule is rebuilt over the remaining epochs by design).
+    #   --resume "$OUT_DIR"     (its newest checkpoint; or one checkpoint file)
+    # (the LR schedule is rebuilt over the remaining epochs by design; add
+    # --lr_origin_epoch 1 to continue the original one instead).
     # checkpoints carry ControlNet + composer + uncertainty head + the UNet
     # LoRA adapter (+ discriminator if --real_dir was used) -- still far
     # smaller than a full SD .pth. _prune keeps the last 3 + best.pt.
