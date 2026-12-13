@@ -1,0 +1,15 @@
+# real_photos/: the files left out of the real-photo set (new_weekly_plan.txt,
+# Week 4 D, declared 13 Nov). For provenance only -- never for what a photo
+# shows or for how a model does on it. One file name per line.
+
+# Not a photograph: its own name says it was generated.
+cars-rush-through-crowded-city-street-dusk-generated-by-ai.jpg
+
+# The same file twice (same hash as pexels-jimbear-2926723.jpg).
+pexels-jimbear-2926723 (1).jpg
+
+# Screen captures: no source, no licence, not the original pixels.
+Screenshot 2026-11-13 091959.png
+Screenshot 2026-11-13 092226.png
+Screenshot 2026-11-13 092334.png
+Screenshot 2026-11-13 092811.png

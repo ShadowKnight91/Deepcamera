@@ -28,6 +28,8 @@
 #   sbatch --export=ALL,RECIPE=parity,GROUNDED=1,AMODAL_LIFT=1 pipeline2_compositional.sbatch
 # Options: EPOCHS (default 20), FORCE=1 to retrain over an existing completer
 # (the old file is moved aside: a run trained on it needs it to be evaluated).
+# REAL_PEOPLE=<folder> REAL_FRAC=0.3|1 (2026-11-14): with real people behind
+# pasted occluders, into amodal_completer_real<FRAC>/ (see below).
 #
 # ORACLE CEILINGS (2026-10-29; amodal_strategy.md, step B). ORACLE=1 trains
 # nothing: with the existing completer it runs the coarse-render check four
@@ -61,13 +63,27 @@
 # the band and repeats the ceilings under the strict definition (~50 min):
 #   sbatch -t 0-02:00:00 --export=ALL,ORACLE=1,ORACLE_OUT=oracle_val_suite pipeline2_amodal_lift.sbatch
 #
+# SILHOUETTE (2026-11-12; amodal_strategy.md F). With ORACLE=1 or free,
+# SILHOUETTE=1 adds --silhouette to every pass: the panoptic segmenter on the
+# coarse render and the real target, so each run also records silhouette recall
+# per part and the best segment IoU per person (the hidden limbs too, on a
+# capture with skeletons). The completer against no completer on that row is
+# the first read of the real completer on it. Use a new ORACLE_OUT (~1.5 h):
+#   sbatch -t 0-03:00:00 --export=ALL,ORACLE=1,ORACLE_OUT=oracle_val_sil,SILHOUETTE=1 pipeline2_amodal_lift.sbatch
+#
 # Every run prints its mode first. A .out with no "== mode:" line came from a
 # copy of this file older than the oracle: it ignores ORACLE=1 and takes the
 # training path (job 66936428 did), so copy the current one to Sol.
 set -euo pipefail
 export PYTHONUNBUFFERED=1
 module load mamba/latest
+# sbatch --export=ALL,... copies the submitting shell, conda env included. Leave
+# that env first, with nounset off: a compiler package's (de)activate script
+# reads unset variables (20 Nov: flash3d's stopped two jobs here under set -u).
+set +u
+for _ in 1 2 3; do [ "${CONDA_SHLVL:-0}" -gt 0 ] && source deactivate || break; done
 source activate deepcamera
+set -u
 export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
 
 PROJECT_DIR=/scratch/vshonnav/deepcamera
@@ -75,9 +91,26 @@ AMODAL_SRC=$PROJECT_DIR/carla_data_amodal
 OUT=$PROJECT_DIR/amodal_completer
 EPOCHS="${EPOCHS:-20}"
 FORCE="${FORCE:-0}"
+# REAL PEOPLE (2026-11-14, SPRINT 2 idea 3): REAL_PEOPLE=<prepare_real folder>
+# with REAL_FRAC=0.3 (that share of the items: real people behind pasted
+# occluders) or REAL_FRAC=1 (real only, the simulator-free control) trains a
+# completer into its own folder, amodal_completer_real<FRAC>, and scores it
+# on the held-out real people as well as on Town02.
+REAL_PEOPLE="${REAL_PEOPLE:-}"
+REAL_FRAC="${REAL_FRAC:-0}"
+REAL_ARGS=()
+if [ -n "$REAL_PEOPLE" ]; then
+    [ -d "$REAL_PEOPLE" ] || { echo "REAL_PEOPLE: no folder $REAL_PEOPLE" >&2; exit 1; }
+    case "$REAL_FRAC" in 0|0.0|*[!0-9.]*|.*|*.) echo "REAL_FRAC must be in (0, 1], got '$REAL_FRAC'" >&2; exit 1 ;; esac
+    REAL_ARGS=(--real_people "$REAL_PEOPLE" --real_frac "$REAL_FRAC")
+    OUT="${OUT}_real${REAL_FRAC//./p}"
+fi
 ORACLE="${ORACLE:-0}"
 case "$ORACLE" in 0|1|free) ;; *) echo "ORACLE must be 0, 1 or free, got '$ORACLE'" >&2; exit 1 ;; esac
 ORACLE_OUT="${ORACLE_OUT:-oracle_val}"
+SILHOUETTE="${SILHOUETTE:-0}"
+case "$SILHOUETTE" in 0|1) ;; *) echo "SILHOUETTE must be 0 or 1, got '$SILHOUETTE'" >&2; exit 1 ;; esac
+[ "$SILHOUETTE" = "0" ] || [ "$ORACLE" != "0" ] || { echo "SILHOUETTE=1 is for the coarse-render checks: set ORACLE=1 (or free)" >&2; exit 1; }
 case "$ORACLE_OUT" in ''|*[!A-Za-z0-9_.-]*) echo "ORACLE_OUT must be a folder name, got '$ORACLE_OUT'" >&2; exit 1 ;; esac
 case "$ORACLE" in
     1)    echo "== mode: oracle ceilings -- trains nothing, measures $OUT/completer.pt ==" ;;
@@ -138,6 +171,13 @@ if [ "$ORACLE" != "0" ]; then
         *) echo "STALE: $PROJECT_DIR/pipeline2_provenance.py has no coarse_amodal $need" \
                 "-- copy the current one to Sol" >&2; exit 1 ;;
     esac
+    if [ "$SILHOUETTE" = "1" ]; then
+        case "$help" in
+            *--silhouette*) ;;
+            *) echo "STALE: $PROJECT_DIR/pipeline2_provenance.py has no coarse_amodal --silhouette" \
+                    "-- copy the current one to Sol" >&2; exit 1 ;;
+        esac
+    fi
     mkdir -p "$OD"
     for run in $runs; do
         args=()
@@ -146,6 +186,7 @@ if [ "$ORACLE" != "0" ]; then
             completer) args=(--amodal_completer "$OUT/completer.pt") ;;
             *) args=(--amodal_completer "$OUT/completer.pt" --oracle "$run") ;;
         esac
+        [ "$SILHOUETTE" = "0" ] || args+=(--silhouette)
         echo "== oracle ceilings: coarse render, $run, val: $(date) =="
         ( cd "$PROJECT_DIR" && python pipeline2_provenance.py coarse_amodal \
               --data_dir "$AMODAL_SRC" --split val ${args[@]+"${args[@]}"} \
@@ -157,7 +198,7 @@ if [ "$ORACLE" != "0" ]; then
         for run in ${pair#*:}; do files+=("$OD/coarse_val_$run.json"); done
         echo "== compare_$name: ${pair#*:} =="
         ( cd "$PROJECT_DIR" && python pipeline2_provenance.py compare_amodal "${files[@]}" \
-              --output "$OD/compare_$name.json" )
+              --output "$OD/compare_$name.json" --data_dir "$AMODAL_SRC" )
     done
     echo "Oracle ceilings in $OD: $(date)"
     exit 0
@@ -205,8 +246,14 @@ AMODAL_DIR="$LOCAL/carla_data_amodal"
 
 echo "== 1. train the completer ($EPOCHS epochs): $(date) =="
 ( cd "$PROJECT_DIR" && python amodal_completer.py train --amodal_dir "$AMODAL_DIR" \
-      --output "$OUT/completer.pt" --epochs "$EPOCHS" --workers 8 )
+      --output "$OUT/completer.pt" --epochs "$EPOCHS" --workers 8 \
+      ${REAL_ARGS[@]+"${REAL_ARGS[@]}"} )
 cat "$OUT/completer.pt.json"
+if [ -n "$REAL_PEOPLE" ]; then
+    echo "== 1b. held-out real people behind pasted occluders: $(date) =="
+    ( cd "$PROJECT_DIR" && python amodal_completer.py validate --checkpoint "$OUT/completer.pt" \
+          --real_people "$REAL_PEOPLE" --output "$OUT/real_people_val.json" )
+fi
 
 echo "== 2. the check: coarse render without vs with the completer, val: $(date) =="
 ( cd "$PROJECT_DIR" && python pipeline2_provenance.py coarse_amodal --data_dir "$AMODAL_DIR" \
@@ -215,7 +262,7 @@ echo "== 2. the check: coarse render without vs with the completer, val: $(date)
       --split val --amodal_completer "$OUT/completer.pt" --output "$OUT/coarse_val_with.json" )
 ( cd "$PROJECT_DIR" && python pipeline2_provenance.py compare_amodal \
       "$OUT/coarse_val_without.json" "$OUT/coarse_val_with.json" \
-      --output "$OUT/compare_coarse_val.json" )
+      --output "$OUT/compare_coarse_val.json" --data_dir "$AMODAL_DIR" )
 echo "Results in $OUT: $(date)"
 echo "Next, if person / occluded improved:"
 echo "  sbatch --export=ALL,RECIPE=parity,GROUNDED=1,AMODAL_LIFT=1 pipeline2_compositional.sbatch"

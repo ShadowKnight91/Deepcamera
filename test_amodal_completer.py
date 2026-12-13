@@ -519,6 +519,69 @@ def test_trainer_flag():
         check("... the same one passes the guard (on to the weights)", reached)
 
 
+def test_real_people():
+    """2026-11-14 (SPRINT 2, idea 3): whole people in a photo's own maps, real
+    people behind pasted occluders as examples, and the mix with the simulator."""
+    print("\nreal people behind pasted occluders: whole_people, RealPeopleData, _Mixed")
+    H = W = 256
+    focal = 180.0
+    rgb, depth, vis, whole, rgb_w, depth_w = ac.toy_frame(H, W, focal)
+    labels = np.full((H, W), 5, np.int32)            # building
+    labels[200:, :] = 3                              # road
+    inst = np.zeros((H, W), np.int32)
+    # the toy's person, whole and standing on the road (no box in front of them)
+    ys, xs = np.nonzero(whole)
+    labels[whole] = 1
+    inst[whole] = 7
+    labels[ys.max() + 1:ys.max() + 4, xs.min():xs.max() + 1] = 3
+    # a person the box (nearer) cuts: not whole
+    hid = np.zeros((H, W), bool)
+    hid[90:150, 60:75] = True
+    labels[hid] = 1
+    inst[hid] = 9
+    labels[150:153, 60:75] = 3
+    d = depth_w.copy()
+    d[hid] = 10.0
+    d[120:160, 50:90] = np.where(hid[120:160, 50:90], 10.0, 4.0)   # something nearer beside
+    big = np.zeros((H, W), bool)
+    big[40:160, 150:170] = True                      # tall enough (>= 4 x MIN_VISIBLE_PX)
+    labels[big] = 1
+    inst[big] = 11
+    labels[160:163, 150:170] = 3
+    d[big] = 12.0
+    ids = ac.whole_people(rgb_w, d, labels, inst)
+    check("whole_people: a standing person with ground underfoot and nothing nearer around "
+          "is whole; one with something nearer along the outline is not",
+          11 in ids and 9 not in ids, str(ids))
+    tmp = Path(tempfile.mkdtemp(prefix="real_people_"))
+    try:
+        for k in range(10):
+            np.savez_compressed(tmp / f"p{k:02d}.npz", format=np.int32(ac.REAL_PREP_FORMAT),
+                                rgb=rgb_w, depth=d.astype(np.float16), labels=labels.astype(np.uint8),
+                                inst=inst, valid=np.ones((H, W), bool),
+                                people=np.asarray([11], np.int32), focal=np.float32(focal))
+        tr, va = ac.RealPeopleData(str(tmp), "train"), ac.RealPeopleData(str(tmp), "val")
+        check("RealPeopleData: the last fifth of the photos (a contiguous block) is held out", len(tr) == 8 and len(va) == 2 and tr.files[-1].name < va.files[0].name)
+        ex = [e for i in range(len(tr)) for e in tr[i]]
+        ok = ex and all(e["x"].shape == (5, ac.WIN_RES, ac.WIN_RES) for e in ex)
+        # the input sees less of the person than the target holds
+        less = all(float((e["x"][3] > 0).sum()) < float((e["mask"][0] > 0.5).sum()) for e in ex)
+        check("...each a person behind a pasted occluder: the input sees less of them than the "
+              "target holds", bool(ok) and less, f"{len(ex)} examples")
+        v1 = [e["x"].sum() for i in range(len(va)) for e in va[i]]
+        v2 = [e["x"].sum() for i in range(len(va)) for e in va[i]]
+        check("...and the held-out draw is fixed", np.allclose(v1, v2))
+        sim = list(range(70))
+        mix = ac._Mixed(sim, tr, 0.3)
+        only = ac._Mixed(sim, tr, 1.0)
+        check("_Mixed: real at 30% of the items; frac 1 = real only",
+              mix.n_sim == 70 and mix.n_real == 30 and len(mix) == 100
+              and only.n_sim == 0 and len(only) == len(tr))
+    finally:
+        import shutil
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     print("amodal_completer.selftest")
     if ac.selftest() != 0:
@@ -528,5 +591,6 @@ if __name__ == "__main__":
     test_frontend()
     test_grounded_box()
     test_trainer_flag()
+    test_real_people()
     print(f"\n{'ALL PASS' if not FAILS else f'{len(FAILS)} FAILED: {FAILS}'}")
     sys.exit(0 if not FAILS else 1)

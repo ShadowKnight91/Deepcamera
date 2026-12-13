@@ -21,14 +21,6 @@ WHAT IT GUARDS, and why each one is here:
                    own conditioning -- which trains in a real error while
                    looking, in every log line, like free extra data.
 
-  compose_delta_deg / sample_syn_delta_pair
-                   The equivariance loss pushes G(G(A,d1),d2) toward
-                   G(A, d1 o d2). If the composition is clamped, the
-                   one-shot target is a DIFFERENT camera than the sequential
-                   path reached, and the loss trains toward an inconsistency.
-                   The old independent-sample-then-clamp scheme did that on
-                   68% of samples. This pins the property that replaced it.
-
   train()          The sbatch's pre-flight block was a silent no-op on every
                    resume: range(start_epoch, num_epochs + 1) was empty, so
                    it logged "Training complete." and exited 0 without
@@ -319,61 +311,6 @@ def test_flip_aug():
 
 
 # ---------------------------------------------------------------------------
-#  2. compose_delta_deg + sample_syn_delta_pair
-# ---------------------------------------------------------------------------
-def test_compose(n=50000):
-    print("compose_delta_deg / sample_syn_delta_pair (the equivariance target)")
-    compose, one, pair = top_level(
-        "compose_delta_deg", "sample_syn_delta", "sample_syn_delta_pair")
-    slc = types.SimpleNamespace(syn_pitch_max=35.0, syn_yaw_max=55.0,
-                                syn_height_max=4.0)
-    P, Y, Hm = slc.syn_pitch_max, slc.syn_yaw_max, slc.syn_height_max
-    random.seed(0)
-
-    # How bad the OLD scheme was -- measured, not asserted.
-    clamped = 0
-    for _ in range(n):
-        a, b = one(slc), one(slc)
-        if abs(a[0] + b[0]) > P or abs(a[1] + b[1]) > Y or a[2] + b[2] > Hm:
-            clamped += 1
-    print("    (the old independent-sample-then-clamp scheme would have "
-          "clamped %.1f%% of compositions)" % (100.0 * clamped / n))
-
-    worst_p = worst_y = worst_h = 0.0
-    lo_h = 1e9
-    exact = True
-    legs_ok = True
-    d2mag = []
-    for _ in range(n):
-        d1, d2 = pair(slc)
-        cp, cy, ch = compose(d1, d2, slc)
-        exact &= (abs(cp - (d1[0] + d2[0])) < 1e-9
-                  and abs(cy - (d1[1] + d2[1])) < 1e-9
-                  and abs(ch - (d1[2] + d2[2])) < 1e-9)
-        worst_p = max(worst_p, abs(cp))
-        worst_y = max(worst_y, abs(cy))
-        worst_h = max(worst_h, ch)
-        lo_h = min(lo_h, ch)
-        for d in (d1, d2):
-            legs_ok &= (abs(d[0]) <= P + 1e-9 and abs(d[1]) <= Y + 1e-9
-                        and -1e-9 <= d[2] <= Hm + 1e-9)
-        d2mag.append(abs(d2[0]) + abs(d2[1]) + d2[2])
-
-    check("composition is an exact sum (no clamp)", exact)
-    check("composed pitch in [-%g, %g] (worst %.2f)" % (P, P, worst_p),
-          worst_p <= P + 1e-9)
-    check("composed yaw in [-%g, %g] (worst %.2f)" % (Y, Y, worst_y),
-          worst_y <= Y + 1e-9)
-    check("composed height in [0, %g] (%.2f..%.2f)" % (Hm, lo_h, worst_h),
-          lo_h >= -1e-9 and worst_h <= Hm + 1e-9)
-    check("both legs individually inside the sampled range", legs_ok)
-    # A d2 collapsing toward zero would quietly turn the equivariance term
-    # into the identity term wearing a different name.
-    med = float(np.median(d2mag))
-    check("d2 is a substantive second move (median |d2| = %.1f)" % med, med > 10.0)
-
-
-# ---------------------------------------------------------------------------
 #  3. train() epoch range
 # ---------------------------------------------------------------------------
 def test_train_range():
@@ -476,8 +413,6 @@ if __name__ == "__main__":
     print("target: %s" % TARGET)
     print()
     test_flip_aug()
-    print()
-    test_compose()
     print()
     test_train_range()
     print()

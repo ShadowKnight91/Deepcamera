@@ -95,6 +95,34 @@ ADDED 2026-10-30 for the fresh test town (fresh_town_capture_plan.md):
     nothing hidden -- then `report` reads where the band comes from.
   * report: the numbers the band check and the pilot need.
 
+CHANGED 2026-11-03, after the first Town15 run (fresh_town_capture_plan.md,
+amendments): one frame per ~2,200 placements, 105 s each.
+  * --target_min_neighbors (default 1): occlusion_rich aims at a walker with
+    company and a spawn point in the ring (0 = the original choice).
+  * fg_precheck (default on; --no_fg_precheck): before stage 1, a placement
+    whose padded person/vehicle boxes cannot cover min_source_fg_pixels is
+    rejected without rendering ("fg_precheck", never audited) -- such a frame
+    was rendered and then rejected as source_no_actors (42% of the wall time).
+  * report: stage 1's lost share divided by ALL audited rejects (it used the
+    ones reaching stage 2, ~3x too high), plus the same estimate in people
+    strictly >= 20% hidden, the pixel-floor count and the targeting levels.
+
+CHANGED 2026-11-09 (fresh_town_capture_plan.md 8.6): two adjacent Town15
+spawn points held 15.6% of 1,954 frames, and the same few people stood in
+front of them frame after frame (40 effective camera positions of 170).
+  * --max_per_position N (default 0 = off): a placement whose spawn point
+    already holds N frames in output_dir is rejected before anything renders
+    ("position_cap"). A camera position is the spawn point's x, y at 0.1 m
+    (position_key): the collector only changes its height and heading.
+  * position_cap (no CARLA): the same cap on frames already captured -- the
+    first N per position in capture order are kept, the rest listed in
+    <data_dir>_quarantine.tsv and, with --apply, MOVED into
+    <data_dir>/_quarantine/ (the loader skips it; the collector keeps its
+    names reserved). Capped this way and then collected with the flag, a
+    folder holds what a capped run from the start would have kept.
+  * every selection-log row records its camera position; report adds the
+    position spread of the frames on disk.
+
 Usage (needs the CARLA 0.9.16 server running at its default Epic quality, as
 for pipeline2_carla_v2.py collect; the `deepcamera` conda env has carla+cv2):
 
@@ -169,11 +197,166 @@ SKELETON_FORMAT = 1
 SKEL_OUT, SKEL_HIDDEN, SKEL_SHOWN = 0, 1, 2
 SKEL_TOL_ABS, SKEL_TOL_REL = 0.30, 0.01   # a bone sits up to ~0.3 m behind the surface shown
 SKEL_TOL_OWN = 0.05                       # ...unless that surface is known to be the walker's own
+# The skeleton sanity check is read on BODY bones (amended 2026-11-03): CARLA's
+# 66 bones include 42 hand/finger bones, at the edge of a 1-2 px hand at these
+# distances, and crl_root, on the ground between the feet. On the Town10HD pilot
+# they were inside the amodal mask 0.69 / 0.35 of the time, the body 0.95.
+SKEL_EXTREMITY_TOKENS = ("hand", "thumb", "index", "middle", "ring", "pinky", "finger")
+
+
+def is_body_bone(name: str) -> bool:
+    n = str(name).lower()
+    return n != "crl_root" and not any(t in n for t in SKEL_EXTREMITY_TOKENS)
 # Occlusion-rich selection (section 3)
 SELECTION_LOG = "selection_log.jsonl"
 PRECHECK_STATIC_MAX_M = 2.0   # stage 1 uses map objects of half-footprint up to this (poles,
                               # signs, trees, bus stops); buildings' and walls' boxes are too crude
 PRECHECK_STEP_PX = 3          # stage 1 samples a box's pixels on this grid
+QUARANTINE_DIR = "_quarantine"   # pipeline2_carla_v2's: loaders skip it, names stay reserved
+
+
+def position_key(town: str, x: float, y: float) -> str:
+    """A camera position: the spawn point's x, y at 0.1 m (the collector
+    changes only the camera's height and heading). Same string as
+    pipeline2_provenance.camera_position_key, the unit its CIs resample."""
+    return f"{town}@{round(float(x), 1):.1f},{round(float(y), 1):.1f}"
+
+
+def frame_position(sample_dir) -> Optional[str]:
+    """position_key of a saved frame, from its camera.json; None without one."""
+    sd = Path(sample_dir)
+    try:
+        cam = json.loads((sd / "camera.json").read_text())
+        s = cam["source"]
+        return position_key(cam.get("town") or sd.name.rsplit("_", 1)[0], s["x"], s["y"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def finished_frames(data_dir) -> List[Path]:
+    """The sample dirs the collector counts as finished (actors.json written),
+    top level only: _quarantine/ is not part of the set."""
+    d = Path(data_dir)
+    if not d.is_dir():
+        return []
+    return sorted(p for p in d.iterdir()
+                  if p.is_dir() and not p.name.startswith("_") and (p / "actors.json").is_file())
+
+
+def position_counts(data_dir) -> Dict[str, int]:
+    out: Dict[str, int] = {}
+    for p in finished_frames(data_dir):
+        k = frame_position(p)
+        if k is not None:
+            out[k] = out.get(k, 0) + 1
+    return out
+
+
+def effective_positions(counts) -> float:
+    """1 / sum(p^2): how many equally used positions give the same spread."""
+    v = np.array([c for c in (counts.values() if isinstance(counts, dict) else counts) if c],
+                 np.float64)
+    return float(1.0 / ((v / v.sum()) ** 2).sum()) if v.size else 0.0
+
+
+def plan_position_cap(data_dir, max_per_position: int) -> dict:
+    """The first max_per_position frames at each camera position, in capture
+    order (the selection log's 'saved' rows; finished frames it does not list
+    follow in name order), are kept; the rest are over the cap. A frame with
+    no camera pose is kept and listed."""
+    if max_per_position < 1:
+        raise SystemExit("max_per_position must be >= 1")
+    data_dir = Path(data_dir)
+    frames = {p.name: p for p in finished_frames(data_dir)}
+    order: List[str] = []
+    seen = set()
+    logp = data_dir / SELECTION_LOG
+    if logp.is_file():
+        with open(logp) as f:
+            for line in f:
+                if not line.strip():
+                    continue
+                r = json.loads(line)
+                s = r.get("sample")
+                if r.get("result") == "saved" and s in frames and s not in seen:
+                    order.append(s)
+                    seen.add(s)
+    unlogged = sorted(set(frames) - seen)
+    order += unlogged
+    n: Dict[str, int] = {}
+    kept, over, no_pose = [], [], []
+    for s in order:
+        k = frame_position(frames[s])
+        if k is None:
+            no_pose.append(s)
+            kept.append(s)
+            continue
+        if n.get(k, 0) >= max_per_position:
+            over.append(dict(sample=s, position=k, rank=n[k] + 1))
+            n[k] += 1
+            continue
+        n[k] = n.get(k, 0) + 1
+        kept.append(s)
+    before = position_counts(data_dir)
+    after = dict(before)
+    for o in over:
+        after[o["position"]] -= 1
+    return dict(max_per_position=int(max_per_position), frames=len(order), kept=kept,
+                over=over, no_pose=no_pose, unlogged=unlogged, before=before, after=after)
+
+
+def apply_position_cap(data_dir, max_per_position: int, apply: bool = False,
+                       tsv: Optional[str] = None) -> dict:
+    """position_cap: report the plan; with apply, list the over-cap frames in
+    the quarantine TSV and MOVE them into <data_dir>/_quarantine/ (never
+    deleted; moving one back restores it)."""
+    data_dir = Path(data_dir)
+    plan = plan_position_cap(data_dir, max_per_position)
+    b, a = plan["before"], plan["after"]
+    top = lambda c: ", ".join(f"{k} {v}" for k, v in sorted(c.items(), key=lambda kv: -kv[1])[:4])
+    log.info(f"position cap {max_per_position} on {data_dir}: {plan['frames']} frames at "
+             f"{len(b)} positions (effective {effective_positions(b):.1f}; busiest {top(b)})")
+    log.info(f"  keep {len(plan['kept'])}, over the cap {len(plan['over'])} -> effective "
+             f"{effective_positions(a):.1f}, busiest {top(a)}")
+    if plan["unlogged"]:
+        log.warning(f"  {len(plan['unlogged'])} finished frames are not in {SELECTION_LOG}; "
+                    f"ordered after the logged ones, by name")
+    if plan["no_pose"]:
+        log.warning(f"  {len(plan['no_pose'])} frames have no camera.json pose and are kept "
+                    f"(e.g. {plan['no_pose'][:3]})")
+    tsv = Path(tsv) if tsv else data_dir.resolve().parent / f"{data_dir.resolve().name}_quarantine.tsv"
+    plan["tsv"] = str(tsv)
+    if not apply:
+        log.info(f"  dry run: nothing moved. --apply lists them in {tsv} and moves them into "
+                 f"{data_dir / QUARANTINE_DIR}")
+        return plan
+    q = data_dir / QUARANTINE_DIR
+    clash = [o["sample"] for o in plan["over"] if (q / o["sample"]).exists()]
+    if clash:
+        raise SystemExit(f"position_cap: {q} already holds {clash[:3]} -- refusing to overwrite")
+    listed = set()
+    if tsv.is_file():
+        for line in tsv.read_text().splitlines():
+            if line and not line.startswith("#") and not line.startswith("sample\t"):
+                listed.add(line.split("\t", 1)[0])
+    new = [o for o in plan["over"] if o["sample"] not in listed]
+    if new:
+        head = "" if tsv.is_file() else (
+            f"# {data_dir.name} samples excluded from training and evaluation, moved into\n"
+            f"# {data_dir.name}/{QUARANTINE_DIR}/ by: python amodal_capture.py position_cap "
+            f"--data_dir DATA --max_per_position N --apply\n"
+            f"# cause position_cap: beyond the first N frames shot from one camera position\n"
+            f"# (spawn point x, y at 0.1 m), in capture order (fresh_town_capture_plan.md 8.6).\n"
+            f"sample\tcause\tposition\trank_at_position\tmax_per_position\n")
+        with open(tsv, "a") as f:
+            f.write(head + "".join(f"{o['sample']}\tposition_cap\t{o['position']}\t{o['rank']}\t"
+                                   f"{max_per_position}\n" for o in new))
+    q.mkdir(exist_ok=True)
+    for o in plan["over"]:
+        shutil.move(str(data_dir / o["sample"]), str(q / o["sample"]))
+    log.info(f"  moved {len(plan['over'])} frames into {q}; {len(new)} new rows in {tsv}")
+    plan["moved"] = len(plan["over"])
+    return plan
 
 
 class RestoreFailed(Exception):
@@ -186,7 +369,14 @@ class PlacementRejected(Exception):
     """Stage 1 of the occlusion-rich selection turned a camera placement down
     before anything was rendered or saved (raised from _before_capture,
     caught in AmodalCollector.collect_sample). Not a RuntimeError either:
-    collect_dataset would count it as server trouble."""
+    collect_dataset would count it as server trouble. `reason` is the
+    selection log's result: "occlusion_precheck" (the occlusion count, which
+    the audit samples) or "fg_precheck" (the pixel floor, never audited --
+    such a frame cannot be saved)."""
+
+    def __init__(self, reason: str = "occlusion_precheck"):
+        super().__init__(reason)
+        self.reason = reason
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -252,6 +442,32 @@ class AmodalConfig:
     placement_tries: int = 40      # camera placements per collect_sample call
     target_min_m: float = 5.0      # camera spawn point this far from the targeted walker
     target_max_m: float = 25.0
+    # 2026-11-03 (fresh_town_capture_plan.md, amendments): the first Town15 run
+    # (300 walkers on a large campus, 8 in view per frame) saved one frame per
+    # ~2,200 placements: 74% of placements had 0-1 walkers within 40 m, and 42%
+    # of the wall time went to renders below the collector's own pixel floor.
+    #   target_min_neighbors  aim at a walker with at least this many OTHER
+    #                         walkers within target_cluster_m that also has a
+    #                         spawn point in the target_min_m..target_max_m ring;
+    #                         0 = the original choice (any walker). Placement
+    #                         only: the declared stage-2 rule is unchanged.
+    #   fg_precheck           before stage 1, reject a placement whose person +
+    #                         vehicle boxes (padded by fg_pad_m, within
+    #                         fg_max_m) cannot cover Config.min_source_fg_pixels
+    #                         (fg_area_bound, an upper bound): collect_sample
+    #                         rejects such a frame as "source_no_actors" after
+    #                         rendering it anyway, so nothing that could be
+    #                         saved is lost and it is never audited.
+    target_cluster_m: float = 10.0
+    target_min_neighbors: int = 1
+    fg_precheck: bool = True
+    fg_pad_m: float = 0.3
+    fg_max_m: float = 200.0
+    # 2026-11-09 (fresh_town_capture_plan.md 8.6): at most this many frames per
+    # camera position (position_key) in output_dir; a placement at a full
+    # position is rejected before anything renders ("position_cap"). Frames
+    # already on disk are capped first with the position_cap command. 0 = off.
+    max_per_position: int = 0
     record_skeletons: bool = True  # skeletons.npz per sample (4b)
     band_check: bool = False       # two extra renders per sample to diagnose the band (4a)
 
@@ -626,6 +842,23 @@ def outline_change(vis0: np.ndarray, vis1: np.ndarray, r: int = BAND_EDGE_PX) ->
                 gained_edge_px=int((gained & square_dilate(vis0, r)).sum()))
 
 
+def fg_area_bound(cam: Camera, boxes: List[OBB], stop_at: Optional[int] = None) -> int:
+    """An UPPER BOUND on the person + vehicle pixels of the frame `cam` sees,
+    from boxes alone: the sum of each box's projected rectangle, clipped to the
+    image (box2d; a box straddling the image plane counts the whole frame,
+    overlapping boxes count twice). The rectangle holds the projection of the
+    whole box, so of anything inside it -- pass boxes padded for arms and
+    mirrors. Stops adding once the sum reaches stop_at."""
+    tot = 0
+    for b in boxes:
+        r = box2d(cam, b)
+        if r is not None:
+            tot += (r[2] - r[0]) * (r[3] - r[1])
+            if stop_at is not None and tot >= stop_at:
+                break
+    return int(tot)
+
+
 def box_occlusion_cues(cam: Camera, boxes: List[OBB], targets: List[int], margin: float,
                        step: int = PRECHECK_STEP_PX, min_box_px: int = MIN_ACTOR_PX * 3 // 2,
                        max_dist_m: float = 40.0) -> List[Optional[float]]:
@@ -804,6 +1037,22 @@ def make_collector_class():
 
         def collect_dataset(self, num_samples=5000, num_npc_vehicles=None,
                             num_npc_walkers=None, **kw):
+            cap = self.acfg.max_per_position
+            if cap > 0:
+                # Refused BEFORE connecting: frames over the cap still in the
+                # folder would count towards num_samples and stay in the set.
+                plan = plan_position_cap(self.output_dir, cap)
+                if plan["over"]:
+                    raise SystemExit(
+                        f"--max_per_position {cap}: {len(plan['over'])} frames in "
+                        f"{self.output_dir} are beyond the first {cap} at their camera "
+                        f"position. Cap them first (they are moved, not deleted):\n"
+                        f"  python amodal_capture.py position_cap --data_dir "
+                        f"{self.output_dir} --max_per_position {cap} --apply")
+                self._pos_counts = position_counts(self.output_dir)
+                full = sum(v >= cap for v in self._pos_counts.values())
+                log.info(f"[amodal] position cap {cap}: {sum(self._pos_counts.values())} frames "
+                         f"on disk at {len(self._pos_counts)} positions, {full} of them full")
             self._want_vehicles = (self.cfg.num_npc_vehicles if num_npc_vehicles is None
                                    else num_npc_vehicles)
             self._want_walkers = (self.cfg.num_npc_walkers if num_npc_walkers is None
@@ -1039,8 +1288,36 @@ def make_collector_class():
             self._normal_dt = self._set_step(self.acfg.step_s)
             self._tick_quiet(self.acfg.freeze_ticks)
 
-        # -- occlusion-rich selection (fresh_town_capture_plan.md section 3) --
+        # -- camera positions and their cap (max_per_position, 2026-11-09) --
         def _spawn_index_near_actors(self, spawn_points, k):
+            """The placement below, then the camera position it lands on:
+            recorded in the selection log, and checked against
+            max_per_position BEFORE anything is moved or rendered. With the cap
+            on and no live actor to aim at, the base's random spawn point is
+            drawn here, so it is checked too."""
+            res = self._choose_spawn_index(spawn_points, k)
+            if res is None and self.acfg.max_per_position > 0 and spawn_points:
+                res = (random.randint(0, len(spawn_points) - 1), None, None)
+            if res is not None:
+                loc = spawn_points[res[0]].location
+                self._position_check(position_key(self.town, loc.x, loc.y))
+            return res
+
+        def _position_check(self, key: str):
+            sel = getattr(self, "_sel", None)
+            if sel is not None:
+                sel["position"] = key
+            cap = self.acfg.max_per_position
+            if cap <= 0:
+                return
+            if getattr(self, "_pos_counts", None) is None:
+                self._pos_counts = position_counts(self.output_dir)
+            if self._pos_counts.get(key, 0) >= cap:
+                raise PlacementRejected("position_cap")
+            self._placed_key = key
+
+        # -- occlusion-rich selection (fresh_town_capture_plan.md section 3) --
+        def _choose_spawn_index(self, spawn_points, k):
             """occlusion_rich: aim at a random WALKER, from a spawn point
             target_min_m..target_max_m away (the k nearest if none is), where
             people are big enough to be candidates. Otherwise the base
@@ -1049,19 +1326,71 @@ def make_collector_class():
                        if self.acfg.occlusion_rich and spawn_points else [])
             if not walkers:
                 return super()._spawn_index_near_actors(spawn_points, k)
-            target = random.choice(walkers).get_location()
+            acfg = self.acfg
             sp = np.array([[p.location.x, p.location.y] for p in spawn_points], np.float64)
-            d = np.hypot(sp[:, 0] - target.x, sp[:, 1] - target.y)
-            ring = np.nonzero((d >= self.acfg.target_min_m) & (d <= self.acfg.target_max_m))[0]
+            if acfg.target_min_neighbors <= 0:          # the original choice, unchanged
+                target = random.choice(walkers).get_location()
+                d = np.hypot(sp[:, 0] - target.x, sp[:, 1] - target.y)
+                ring = np.nonzero((d >= acfg.target_min_m) & (d <= acfg.target_max_m))[0]
+                if ring.size == 0:
+                    ring = np.argsort(d)[:max(1, k)]
+                i = int(random.choice(ring.tolist()))
+                return i, float(d[i]), target
+            # Clustered walkers (AmodalConfig.target_min_neighbors): a walker
+            # with company, and a spawn point in the ring to see it from.
+            # Fallbacks, logged as `level`: any walker with a ring point, then
+            # the original choice.
+            locs = [w.get_location() for w in walkers]
+            wl = np.array([[l.x, l.y] for l in locs], np.float64)
+            d_ws = np.hypot(wl[:, None, 0] - sp[None, :, 0], wl[:, None, 1] - sp[None, :, 1])
+            in_ring = (d_ws >= acfg.target_min_m) & (d_ws <= acfg.target_max_m)
+            has_ring = in_ring.any(axis=1)
+            d_ww = np.hypot(wl[:, None, 0] - wl[None, :, 0], wl[:, None, 1] - wl[None, :, 1])
+            nb = (d_ww <= acfg.target_cluster_m).sum(axis=1) - 1
+            eligible = has_ring & (nb >= acfg.target_min_neighbors)
+            if eligible.any():
+                level, pool = "cluster", np.nonzero(eligible)[0]
+            elif has_ring.any():
+                level, pool = "ring", np.nonzero(has_ring)[0]
+            else:
+                level, pool = "nearest", np.arange(len(walkers))
+            w = int(random.choice(pool.tolist()))
+            ring = np.nonzero(in_ring[w])[0]
             if ring.size == 0:
-                ring = np.argsort(d)[:max(1, k)]
+                ring = np.argsort(d_ws[w])[:max(1, k)]
             i = int(random.choice(ring.tolist()))
-            return i, float(d[i]), target
+            if self._sel is not None:
+                self._sel["target"] = dict(level=level, neighbors=int(nb[w]),
+                                           eligible=int(eligible.sum()), walkers=len(walkers),
+                                           dist_m=round(float(d_ws[w, i]), 1))
+            return i, float(d_ws[w, i]), locs[w]
 
         def _sample_move(self, base_transform, pivot_loc):
             move, target = super()._sample_move(base_transform, pivot_loc)
             self._placement = (base_transform, target)      # for _precheck
             return move, target
+
+        def _fg_boxes(self, origin: np.ndarray) -> List[OBB]:
+            """The pixel floor's boxes (fg_precheck): every walker, vehicle and
+            parked vehicle within fg_max_m of the camera -- whatever the
+            collector's person + vehicle pixel count can come from -- padded by
+            fg_pad_m (a walker's box is narrower than a stride or an arm swing)."""
+            acfg = self.acfg
+            out = []
+            for pattern in ("walker.pedestrian.*", "vehicle.*"):
+                for a in self.world.get_actors().filter(pattern):
+                    tf = a.get_transform()
+                    if math.dist((tf.location.x, tf.location.y, tf.location.z),
+                                 origin) <= acfg.fg_max_m:
+                        out.append(actor_obb(tf, a.bounding_box).padded(acfg.fg_pad_m))
+            parked = self._env["parked"]
+            if parked:
+                if "parked_centers" not in self._env:
+                    self._env["parked_centers"] = np.array([o.obb.center for o in parked])
+                near = np.nonzero(np.linalg.norm(self._env["parked_centers"] - origin, axis=1)
+                                  <= acfg.fg_max_m)[0]
+                out += [parked[j].obb.padded(acfg.fg_pad_m) for j in near]
+            return out
 
         def _precheck_boxes(self, origin: np.ndarray) -> Tuple[List[OBB], List[int]]:
             """Stage 1's boxes near the source camera: every vehicle and
@@ -1097,6 +1426,12 @@ def make_collector_class():
             cam = Camera(ue_matrix(src.location.x, src.location.y, src.location.z,
                                    src.rotation.pitch, src.rotation.yaw, src.rotation.roll),
                          cfg.focal_length, cfg.cx, cfg.cy, cfg.image_w, cfg.image_h)
+            if acfg.fg_precheck:
+                bound = fg_area_bound(cam, self._fg_boxes(cam.origin),
+                                      stop_at=int(cfg.min_source_fg_pixels))
+                self._sel["stage1"] = dict(fg_bound=bound, fg_need=int(cfg.min_source_fg_pixels))
+                if bound < cfg.min_source_fg_pixels:
+                    raise PlacementRejected("fg_precheck")
             boxes, targets = self._precheck_boxes(cam.origin)
             cues = [c for c in box_occlusion_cues(cam, boxes, targets, acfg.occluder_margin_m,
                                                   max_dist_m=acfg.precheck_max_dist_m)
@@ -1104,7 +1439,8 @@ def make_collector_class():
             n = sum(c >= acfg.precheck_min_frac for c in cues)
             st = dict(walkers=len(cues), n_cue=n, need=acfg.min_occluded_people,
                       thr=acfg.precheck_min_frac, max_cue=round(max(cues, default=0.0), 3))
-            self._sel["stage1"] = st
+            self._sel["stage1"] = {**self._sel.get("stage1", {}), **st}
+            st = self._sel["stage1"]
             if n >= acfg.min_occluded_people:
                 return
             if random.random() < acfg.precheck_audit:
@@ -1145,11 +1481,12 @@ def make_collector_class():
             for attempt in range(tries):
                 self._sel = dict(sample_id=int(sample_id), attempt=attempt)
                 self._normal_dt = None
+                self._placed_key = None
                 path = None
                 try:
                     path = self._collect_frozen(sample_id, spawn_point_idx)
-                except PlacementRejected:
-                    path = self._reject("occlusion_precheck")
+                except PlacementRejected as e:
+                    path = self._reject(e.reason)
                 finally:
                     if self._normal_dt is not None:
                         try:
@@ -1160,10 +1497,17 @@ def make_collector_class():
                     if self.acfg.occlusion_rich:
                         self._log_selection(path)
                 if path is not None:
+                    if self._placed_key is not None:          # max_per_position
+                        self._pos_counts[self._placed_key] = \
+                            self._pos_counts.get(self._placed_key, 0) + 1
                     return path
             return None
 
         def _collect_frozen(self, sample_id: int, spawn_point_idx=None):
+            if spawn_point_idx is not None:
+                # a given spawn point skips _spawn_index_near_actors: same check
+                loc = self.world.get_map().get_spawn_points()[spawn_point_idx].location
+                self._position_check(position_key(self.town, loc.x, loc.y))
             path = super().collect_sample(sample_id, spawn_point_idx)
             if path is None:
                 return None
@@ -1716,20 +2060,35 @@ def report(data_dir: str, out_path: Optional[str] = None,
         s2 = [r for r in rows if r.get("stage2")]
         s2_pass = sum(passed(r) for r in s2)
         s1_rej = res.count("occlusion_precheck")
-        pass_rate = _ratio(aud_pass, len(aud2))
-        lost = s1_rej * pass_rate if aud2 else float("nan")
+        # P(a stage-1 reject would pass stage 2) over ALL audited rejects: one
+        # that a later check (source_no_actors, ...) turns down never reaches
+        # stage 2 either. Until 2026-11-03 this divided by the audited rejects
+        # that REACHED stage 2, which overstated the loss by len(aud)/len(aud2)
+        # (~3x on the first Town15 run: 0.87 instead of ~0.69).
+        pass_rate = _ratio(aud_pass, len(aud))
+        lost = s1_rej * pass_rate if aud else float("nan")
+        aud_saved = {r.get("sample") for r in aud if r.get("result") == "saved"}
+        levels: Dict[str, int] = {}
+        for r in rows:
+            lv = (r.get("target") or {}).get("level")
+            if lv:
+                levels[lv] = levels.get(lv, 0) + 1
         saved = res.count("saved")
         t = [r["t"] for r in rows if "t" in r]
         other: Dict[str, int] = {}
         for x in res:
-            if x not in ("saved", "occlusion_precheck", "amodal_occlusion_cue"):
+            if x not in ("saved", "occlusion_precheck", "amodal_occlusion_cue", "fg_precheck",
+                         "position_cap"):
                 other[str(x)] = other.get(str(x), 0) + 1
         R["selection"] = dict(
             placements=len(rows), saved=saved, acceptance=_ratio(saved, len(rows)),
+            fg_prechecked=res.count("fg_precheck"),
+            position_capped=res.count("position_cap"),
+            target_levels=levels,
             stage1_rejected=s1_rej, audited=len(aud), audited_reaching_stage2=len(aud2),
             audited_passing_stage2=aud_pass,
             # of all placements that would pass stage 2, the share stage 1 threw away
-            stage1_lost_share=_ratio(lost, lost + (s2_pass - aud_pass)) if aud2 else float("nan"),
+            stage1_lost_share=_ratio(lost, lost + (s2_pass - aud_pass)) if aud else float("nan"),
             stage2_evaluated=len(s2), stage2_passed=s2_pass,
             stage2_rejected=res.count("amodal_occlusion_cue"), other_results=other,
             wall_seconds_per_saved=_ratio(max(t) - min(t), saved) if len(t) > 1 else float("nan"))
@@ -1741,7 +2100,8 @@ def report(data_dir: str, out_path: Optional[str] = None,
               r0_gained_px=0, r0_lost_px=0, r0_gained_edge_px=0,
               r1_gained_px=0, r1_lost_px=0, r1_gained_edge_px=0, rows=0)
     sk = dict(frames=0, walkers=0, matched=0, failed=0, bones=set(),
-              src_vis=[0, 0, 0], in_amodal_shown=[0, 0], in_amodal_hidden=[0, 0])
+              src_vis=[0, 0, 0], in_amodal_shown=[0, 0], in_amodal_hidden=[0, 0],
+              in_amodal_shown_body=[0, 0], in_amodal_hidden_body=[0, 0])
     n_qa = 0
     for d in dirs:
         rec = load_amodal(d)
@@ -1790,16 +2150,31 @@ def report(data_dir: str, out_path: Optional[str] = None,
                 sk["matched"] += 1
                 full = rec.full_mask(i, "src", H, W)
                 u, v = s["src_uvz"][w, :, 0], s["src_uvz"][w, :, 1]
+                body = np.array([is_body_bone(nm) for nm in s["bone_names"]], bool)
                 for code, key in ((SKEL_SHOWN, "in_amodal_shown"), (SKEL_HIDDEN, "in_amodal_hidden")):
                     k = np.nonzero(s["src_vis"][w] == code)[0]
                     if k.size:
                         ui = np.clip(np.round(u[k]).astype(int), 0, W - 1)
                         vi = np.clip(np.round(v[k]).astype(int), 0, H - 1)
-                        sk[key][0] += int(full[vi, ui].sum())
+                        hit = full[vi, ui]
+                        sk[key][0] += int(hit.sum())
                         sk[key][1] += int(k.size)
+                        sk[key + "_body"][0] += int(hit[body[k]].sum())
+                        sk[key + "_body"][1] += int(body[k].sum())
 
     R["frames"] = len(dirs)
     R["frames_with_band_qa"] = n_qa
+    pc: Dict[str, int] = {}
+    for d in dirs:
+        k = frame_position(d)
+        if k is not None:
+            pc[k] = pc.get(k, 0) + 1
+    if pc:
+        srt = sorted(pc.values(), reverse=True)
+        R["positions"] = dict(frames=sum(srt), positions=len(srt),
+                              effective=effective_positions(pc), max_frames=srt[0],
+                              max_share=_ratio(srt[0], sum(srt)),
+                              top10_share=_ratio(sum(srt[:10]), sum(srt)))
     R["capture_seconds_per_frame"] = float(np.mean(frame_secs)) if frame_secs else float("nan")
     hid = np.array([p["hid"] for p in people], np.float64)
     strict = np.array([p["strict"] for p in people], np.float64)
@@ -1813,6 +2188,16 @@ def report(data_dir: str, out_path: Optional[str] = None,
         hid20_strict_per_frame=per_frame,
         frames_for_1000_hid20_strict=(int(math.ceil(1000 / per_frame)) if per_frame > 0
                                       else None))
+    if "selection" in R and R["selection"]["audited"]:
+        # The same estimate in the benchmark's unit (2026-11-03): people
+        # strictly >= 20% hidden. The first Town15 run's audit-passed frames held
+        # 0.10 such people per frame against 0.85 in the frames stage 1 kept.
+        s = R["selection"]
+        h20 = lambda keep: int(sum(1 for p in people if p["strict"] >= 0.2 and keep(p["sample"])))
+        aud_h20, kept_h20 = h20(lambda n: n in aud_saved), h20(lambda n: n not in aud_saved)
+        lost_h20 = s["stage1_rejected"] * aud_h20 / s["audited"]
+        s.update(audited_saved_hid20_strict=aud_h20,
+                 stage1_lost_share_people=_ratio(lost_h20, lost_h20 + kept_h20))
     hpx = sum(p["hidden_px"] for p in people)
     bpx = sum(p["band_px"] for p in people)
     R["band"] = dict(person_hidden_px=hpx, person_band_px=bpx,
@@ -1837,7 +2222,10 @@ def report(data_dir: str, out_path: Optional[str] = None,
             src_hidden=_ratio(sk["src_vis"][SKEL_HIDDEN], n_vis),
             src_shown=_ratio(sk["src_vis"][SKEL_SHOWN], n_vis),
             shown_in_amodal=_ratio(*sk["in_amodal_shown"]),
-            hidden_in_amodal=_ratio(*sk["in_amodal_hidden"]))
+            hidden_in_amodal=_ratio(*sk["in_amodal_hidden"]),
+            # the amended sanity check (is_body_bone): hands, fingers and crl_root out
+            shown_in_amodal_body=_ratio(*sk["in_amodal_shown_body"]),
+            hidden_in_amodal_body=_ratio(*sk["in_amodal_hidden_body"]))
 
     out_path = Path(out_path) if out_path else data_dir / "capture_report.json"
     with open(out_path, "w") as f:
@@ -1856,12 +2244,22 @@ def _print_report(R: dict):
     s = R.get("selection")
     if s:
         log.info(f"  selection: {s['placements']} placements -> {s['saved']} saved "
-                 f"(acceptance {f(s['acceptance'])}); stage 1 rejected {s['stage1_rejected']}, "
+                 f"(acceptance {f(s['acceptance'])}); position cap rejected "
+                 f"{s.get('position_capped', 0)}, pixel floor rejected "
+                 f"{s.get('fg_prechecked', 0)}, stage 1 rejected {s['stage1_rejected']}, "
                  f"stage 2 rejected {s['stage2_rejected']}, other {s['other_results']}")
+        if s.get("target_levels"):
+            log.info(f"  camera targets: {s['target_levels']} (cluster = a walker with company)")
         log.info(f"  audit: {s['audited']} stage-1 rejects rendered, {s['audited_passing_stage2']}"
-                 f" of {s['audited_reaching_stage2']} passed stage 2 -> stage 1 lost "
-                 f"{f(s['stage1_lost_share'])} of the passing placements; "
-                 f"{f(s['wall_seconds_per_saved'])} wall s per saved frame")
+                 f" passed stage 2 -> stage 1 lost {f(s['stage1_lost_share'])} of the passing "
+                 f"frames, {f(s.get('stage1_lost_share_people'))} of the people strictly >= 20% "
+                 f"hidden ({s.get('audited_saved_hid20_strict', 'n/a')} such people in audited "
+                 f"frames); {f(s['wall_seconds_per_saved'])} wall s per saved frame")
+    q = R.get("positions")
+    if q:
+        log.info(f"  camera positions: {q['frames']} frames at {q['positions']} positions, "
+                 f"effective {q['effective']:.1f}; the busiest holds {q['max_frames']} "
+                 f"({f(q['max_share'])}), the top 10 {f(q['top10_share'])}")
     p = R["people"]
     log.info(f"  people (usable, source view): {p['usable']}; at least 20% hidden "
              f"{p['hid20']} plain, {p['hid20_strict']} strict; at least 50% strict "
@@ -1888,7 +2286,9 @@ def _print_report(R: dict):
         log.info(f"  skeletons: {f(k['walkers_per_frame'])} walkers/frame, {k['bone_names']} bone "
                  f"names, {k['read_failures']} read failures; source bones out/hidden/shown "
                  f"{f(k['src_out'])}/{f(k['src_hidden'])}/{f(k['src_shown'])}; inside the own "
-                 f"amodal mask: shown {f(k['shown_in_amodal'])}, hidden {f(k['hidden_in_amodal'])}")
+                 f"amodal mask: shown {f(k['shown_in_amodal'])}, hidden {f(k['hidden_in_amodal'])}"
+                 f"; body bones only (the sanity check, >= 0.90): shown "
+                 f"{f(k.get('shown_in_amodal_body'))}, hidden {f(k.get('hidden_in_amodal_body'))}")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -2099,6 +2499,24 @@ def selftest() -> int:
                                      box(60, -3, 0.9, (0.3, 0.3, 0.9))], [0, 2, 4], 0.3)
     check("box_occlusion_cues: part hidden / nothing in front / too far",
           cues[0] is not None and 0.3 < cues[0] < 0.55 and cues[1] == 0.0 and cues[2] is None)
+    # pixel floor (fg_precheck): rectangles summed, behind / off frame count 0,
+    # a box straddling the image plane counts the whole frame, stop_at stops
+    near, far = box(15, 0, 0.9, (0.3, 0.3, 0.9)), box(60, -3, 0.9, (0.3, 0.3, 0.9))
+    r_near, r_far = box2d(camb, near), box2d(camb, far)
+    a_near = (r_near[2] - r_near[0]) * (r_near[3] - r_near[1])
+    a_far = (r_far[2] - r_far[0]) * (r_far[3] - r_far[1])
+    check("is_body_bone: hands, fingers and crl_root out; head, spine, feet in",
+          not any(map(is_body_bone, ("crl_root", "crl_hand__L", "crl_handThumb01__R",
+                                     "crl_handPinkyEnd__L")))
+          and all(map(is_body_bone, ("crl_Head__C", "crl_spine01__C", "crl_foot__L",
+                                     "crl_arm__R", "crl_toe__L"))))
+    check("fg_area_bound: sums rectangles; behind / off-frame 0; straddling = frame; stop_at",
+          fg_area_bound(camb, [near, far]) == a_near + a_far
+          and fg_area_bound(camb, [box(-10, 0, 0.9, (0.3, 0.3, 0.9)),
+                                   box(15, 200, 0.9, (0.3, 0.3, 0.9))]) == 0
+          and fg_area_bound(camb, [box(0, 0, 2.0, (1, 1, 1))]) == W * H
+          and fg_area_bound(camb, [near, far], stop_at=1) == a_near
+          and fg_area_bound(camb, [near.padded(0.3)]) > a_near)
     # stage 2 on the matching scene above: the pole's strip only
     cue_pole = occlusion_cue(cam0, walker.padded(0.05), depth2, seg2, inst2, [501], 0.3)
     cue_none = occlusion_cue(cam0, walker.padded(0.05), depth, seg, inst, [501], 0.3)
@@ -2130,6 +2548,25 @@ def selftest() -> int:
               sk["bone_names"] == names and sk["walker_id"].tolist() == [7, 9]
               and sk["inst_id"].tolist() == [501, 0] and np.array_equal(sk["src_vis"], svis)
               and np.allclose(sk["world"], bones, equal_nan=True) and sk["meta"]["note"] == "t")
+
+    # camera positions (max_per_position / position_cap, 2026-11-09): frames 0,
+    # 1 and 3 share a position; the log saved 3 before 1, so 1 is the third
+    with tempfile.TemporaryDirectory() as td:
+        for i, (x, y) in enumerate([(1.04, 2.0), (1.0, 2.0), (5.0, 5.0), (1.01, 2.03), (5.0, 5.0)]):
+            d = Path(td) / f"T_{i:06d}"
+            d.mkdir()
+            (d / "actors.json").write_text("[]")
+            (d / "camera.json").write_text(json.dumps(
+                {"town": "T", "source": {"x": x, "y": y, "z": 3.0}}))
+        (Path(td) / SELECTION_LOG).write_text("".join(
+            json.dumps({"result": "saved", "sample": f"T_{i:06d}"}) + "\n" for i in (0, 3, 1, 2, 4)))
+        plan = plan_position_cap(td, 2)
+        check("position_key at 0.1 m; position_cap keeps the first N per position in LOG order",
+              position_key("T", 1.04, 2.0) == "T@1.0,2.0" == position_key("T", 1.01, 2.03)
+              and [o["sample"] for o in plan["over"]] == ["T_000001"]
+              and plan["over"][0]["rank"] == 3 and len(plan["kept"]) == 4
+              and plan["after"] == {"T@1.0,2.0": 2, "T@5.0,5.0": 2}
+              and abs(effective_positions(plan["after"]) - 2.0) < 1e-12)
 
     # band_check's declared reading
     base = dict(outline_px=1000, band_px=1500, band_edge_px=1400,
@@ -2193,6 +2630,18 @@ def build_parser() -> argparse.ArgumentParser:
         c.add_argument("--precheck_min_frac", type=float, default=AmodalConfig.precheck_min_frac)
         c.add_argument("--precheck_audit", type=float, default=AmodalConfig.precheck_audit)
         c.add_argument("--placement_tries", type=int, default=AmodalConfig.placement_tries)
+        c.add_argument("--target_min_neighbors", type=int,
+                       default=AmodalConfig.target_min_neighbors,
+                       help="occlusion_rich: aim at a walker with at least this many others "
+                            "within --target_cluster_m (0 = any walker, the original choice)")
+        c.add_argument("--target_cluster_m", type=float, default=AmodalConfig.target_cluster_m)
+        c.add_argument("--no_fg_precheck", action="store_true",
+                       help="occlusion_rich: render placements whose boxes cannot reach the "
+                            "pixel floor too (the behaviour before 2026-11-03)")
+        c.add_argument("--max_per_position", type=int, default=AmodalConfig.max_per_position,
+                       help="at most this many frames per camera position (spawn point); a "
+                            "placement at a full one is rejected before rendering. Cap the "
+                            "frames already captured first (position_cap). 0 = off")
         c.add_argument("--no_skeletons", action="store_true", help="do not write skeletons.npz")
 
     collect_args(sub.add_parser("collect", help="collect pairs + amodal renders"),
@@ -2210,6 +2659,15 @@ def build_parser() -> argparse.ArgumentParser:
                                       "of a capture directory (no CARLA)")
     r.add_argument("--data_dir", required=True)
     r.add_argument("--out", default=None, help="default <data_dir>/capture_report.json")
+    pc = sub.add_parser("position_cap",
+                        help="keep the first N frames per camera position (capture order); "
+                             "list the rest and, with --apply, move them into "
+                             "<data_dir>/_quarantine/ (no CARLA)")
+    pc.add_argument("--data_dir", required=True)
+    pc.add_argument("--max_per_position", type=int, required=True)
+    pc.add_argument("--apply", action="store_true",
+                    help="move the frames (default: dry run, nothing changes)")
+    pc.add_argument("--tsv", default=None, help="default <data_dir>_quarantine.tsv beside it")
     sub.add_parser("selftest", help="geometry + format tests (no CARLA)")
     cl = sub.add_parser("cleanup", help="destroy every vehicle/walker/controller/sensor on "
                                         "the server and set it asynchronous (after a crash)")
@@ -2229,6 +2687,9 @@ def main():
         return
     if args.mode == "report":
         report(args.data_dir, args.out)
+        return
+    if args.mode == "position_cap":
+        apply_position_cap(args.data_dir, args.max_per_position, apply=args.apply, tsv=args.tsv)
         return
     if args.mode == "cleanup":
         sys.exit(cleanup_server(args.carla_host, args.carla_port))
@@ -2250,6 +2711,10 @@ def main():
                         precheck_min_frac=args.precheck_min_frac,
                         precheck_audit=args.precheck_audit,
                         placement_tries=args.placement_tries,
+                        target_min_neighbors=args.target_min_neighbors,
+                        target_cluster_m=args.target_cluster_m,
+                        fg_precheck=not args.no_fg_precheck,
+                        max_per_position=args.max_per_position,
                         record_skeletons=not args.no_skeletons,
                         band_check=args.mode == "band_check")
     Collector = make_collector_class()

@@ -129,7 +129,7 @@ A = 2
 
 def _slc(kind, **kw):
     base = dict(cfg_null_image=True, min_snr_gamma=0.0, max_actors=A,
-                w_identity=0.0, w_inverse=0.0, w_compose=0.0)
+                )
     if kind == "pad_only":
         base.update(mask_pad_tokens=True, w_recon=0.03, anchor_weight_norm=True)
     else:
@@ -826,15 +826,13 @@ def test_train_epoch_logging():
         noop = types.SimpleNamespace(zero_grad=lambda: setattr(w, "grad", None),
                                      step=lambda: None, update=lambda: None)
         vars(me).update(
-            slc=comp.SLConfig(w_identity=0.0, w_inverse=0.0, w_compose=0.0, w_nll=0.0,
+            slc=comp.SLConfig(w_nll=0.0,
                               grad_probe_every=0, actor_dropout_p=p_a),
             cfg=types.SimpleNamespace(d_update_every=1), smoke_steps=0,
-            use_real=False, amodal_head=None,
             train_loader=[{"src_rgb": torch.zeros(1, 3, 4, 4)} for _ in fracs],
             controlnet=mod, composer=empty, unc_head=empty, unet=empty,
             unet_lora_params=[], unet_unfrozen_params=[],
             accelerator=acc, opt=noop, lr_sched=noop, ema=noop,
-            _consistency_scale=lambda e: 1.0,
             _build_carla_batch=lambda b: (None, None, None, {}, ["n"]),
             _flip_aug=lambda c, t, d_, a_, s_, n: (c, t, d_, a_, s_, n),
             _check_latent_cache=lambda t, n, cond=None: 1.0, _anchor_loss=anchor)

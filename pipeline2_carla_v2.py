@@ -73,12 +73,14 @@ import os
 import gc
 import re
 import sys
+import copy
 import json
 import math
 import zlib
 import time
 import random
 import socket
+import hashlib
 import logging
 import argparse
 import warnings
@@ -310,6 +312,11 @@ class Config:
     train_towns: Tuple[str, ...] = ("Town01", "Town03", "Town04", "Town10HD")
     val_towns:   Tuple[str, ...] = ("Town02",)
     test_towns:  Tuple[str, ...] = ("Town05",)
+    # The fresh test town (fresh_town_capture_plan.md; frozen 2026-11-12 as
+    # manifest_fresh.json): split "fresh". Scored once, after its plan is
+    # declared (pipeline2_provenance.require_fresh_declared). Naming it here
+    # also keeps its frames out of TRAIN: a town in no list is added there.
+    fresh_towns: Tuple[str, ...] = ("Town15",)
     # Town of un-prefixed (pre-2026-09-23) sample dirs when they sit in a
     # town-split dataset: every legacy collection log shows Town10HD_Opt, a
     # TRAIN town, so old samples add training data and never leak into
@@ -384,6 +391,37 @@ class Config:
     # town keeps depth_model_id. None = depth_model_id for every frame.
     # CLI: --depth_crossfit.
     depth_crossfit_dir: Optional[str] = None
+    # The panoptic segmenter fine-tuned the same way (2026-11-16, SPRINT 4: the
+    # labels oracle found the instances to be the lever -- with the simulator's
+    # instances the method's lead on people under estimated depth came back,
+    # +0.12 [+0.04, +0.20] from a tie). finetune_seg.py fills the same layout:
+    # holdout_<Town>/ and all/ (crossfit_seg_model). None = seg_model_id for
+    # every frame. CLI: --seg_crossfit.
+    seg_crossfit_dir: Optional[str] = None
+    # ANOTHER DEPTH MODEL'S MAPS (2026-11-25): a folder flash3d_carla.py
+    # export_depth fills, <sample>.npz with "depth" in metres (UniDepth's, from
+    # each photo with its true K). Estimated geometry then lifts each frame with
+    # that depth instead of depth_model_id's (the segmenter still runs); not
+    # with depth_crossfit_dir. geometry_tag records the maps' model, not the
+    # folder. None = off. CLI: --depth_dir.
+    depth_dir: Optional[str] = None
+    # WHERE A TRAINING BATCH'S SOURCE MAPS COME FROM (2026-11-11, plan Week 3 C:
+    # the retrain on estimated geometry). "gt": CARLA's depth / labels /
+    # instances, as every run before. "estimated": the estimators' maps for the
+    # source photo -- the scene eval_all --geometry estimated builds -- read
+    # from the estimator cache (geometry_cache_dir, filled beforehand by
+    # pipeline2_provenance.py precompute_geometry) and put at the photo's scale
+    # by the calibrations above. CARLADataset then hands THOSE out as src_depth
+    # / src_seg / src_instance, so a training batch's coarse render and its
+    # actor tokens are built from exactly what a real photo would give, with
+    # the errors the model meets at test time. The target view stays the
+    # simulator's. source_geometry_key is the hash of everything that scene
+    # depends on (geometry_tag): it names the coarse and latent caches
+    # (coarse_cache_key) and a resume may not change it.
+    # CLI (both trainers): --geometry estimated --geometry_cache DIR.
+    source_geometry: str = "gt"
+    geometry_cache_dir: Optional[str] = None
+    source_geometry_key: str = ""
 
     # Stock CARLA's instance camera emits Unreal Engine object IDs, while
     # actors.json contains Python carla.Actor.id values. They are different
@@ -430,6 +468,19 @@ class Config:
     # its checkpoint was trained on.
     amodal_completer: Optional[str] = None
     amodal_completer_tag: str = ""
+
+    # PROXY CUT (2026-11-12; new_weekly_plan.txt, AMODAL TRACK, PROXY). A
+    # vehicle's proxy mesh is a box (a body and a cabin) around the car, larger
+    # than the car from every side, and its faces were drawn over whatever
+    # stood behind the box's corners: on val over 29% of the hidden-person
+    # pixels a completion should fill, and over people the photo showed. With
+    # proxy_carve the renderer leaves out every point of the mesh the SOURCE
+    # photo saw past -- its source pixel shows something farther, so nothing
+    # can be there (CoarseRenderer._carved). The far sides the mesh exists for
+    # stay. False = every render before it. It changes coarse renders, so it
+    # is in the cache key (renderer_key_suffix), saved with the run, and
+    # restored by apply_saved_frontend, like the completer.
+    proxy_carve: bool = False
 
     # Vehicle categories tracked (matching CARLA actor blueprints)
     vehicle_categories: List[str] = field(default_factory=lambda: [
@@ -590,7 +641,7 @@ class Config:
                                      # unconditional branch produces garbage, not better
                                      # tracking, so this is only meaningful once a run has
                                      # actually trained under cond_dropout_prob > 0.
-    ema_decay:          float = 0.9995  # pipeline2_controlnet.py ControlNetTrainer only:
+    ema_decay:         float = 0.9995  # pipeline2_controlnet.py ControlNetTrainer only:
                                      # exponential-moving-average decay for ControlNet +
                                      # DeltaEncoder + UNet LoRA + unfrozen up_blocks
                                      # params, used ONLY for save_sample_images/generation
@@ -723,18 +774,97 @@ class Config:
     def coarse_cache_key(self) -> str:
         """What names a cached coarse render (and its VAE latents): the
         renderer version, plus the completer's hash when the amodal front-end
-        is on -- "6" for every run before it, "7ac<hash>" with it."""
+        is on -- "6" for every run before it, "7ac<hash>" with it -- plus
+        "g<hash>" when the source maps are the estimators' (source_geometry;
+        geometry_key_suffix). Ground-truth geometry keeps the old names."""
         if not self.amodal_completer:
-            return str(self.coarse_cache_version)
+            return (str(self.coarse_cache_version) + self.renderer_key_suffix()
+                    + self.geometry_key_suffix())
         if not self.amodal_completer_tag:
             from amodal_completer import file_tag
             self.amodal_completer_tag = file_tag(self.amodal_completer)
-        return f"{AMODAL_LIFT_CACHE_VERSION}ac{self.amodal_completer_tag}"
+        return (f"{AMODAL_LIFT_CACHE_VERSION}ac{self.amodal_completer_tag}"
+                + self.renderer_key_suffix() + self.geometry_key_suffix())
+
+    def renderer_key_suffix(self) -> str:
+        """"" for the renderer of every run before 2026-11-12; "p<version>"
+        with proxy_carve, so a render made with the vehicle proxies cut is
+        never served to a run without the cut, or the other way round."""
+        return f"p{PROXY_CARVE_VERSION}" if getattr(self, "proxy_carve", False) else ""
+
+    def geometry_key_suffix(self) -> str:
+        """"" with ground-truth source maps. With estimated ones, "g" + the hash
+        of geometry_tag(self): the estimators, the calibration, the edge filter
+        and the cross-fit folds' weights, so a render made under any other
+        setting is never served. Recomputed when one of those settings changes
+        (the cross-fit folder's records are read once per setting, not once per
+        sample)."""
+        if getattr(self, "source_geometry", "gt") != "estimated":
+            return ""
+        state = (self.depth_model_id, self.seg_model_id, float(self.fov_deg),
+                 self.real_camera_height_m, self.real_depth_ruler_m,
+                 self.real_depth_global_scale, self.real_depth_edge_tau,
+                 self.depth_crossfit_dir, getattr(self, "seg_crossfit_dir", None),
+                 getattr(self, "depth_dir", None))
+        memo = self.__dict__.get("_geometry_key_memo")
+        if memo is None or memo[0] != state:
+            memo = (state, geometry_hash(geometry_tag(self)))
+            self._geometry_key_memo = memo
+            self.source_geometry_key = memo[1]
+        return "g" + memo[1]
 
 
 # The coarse-cache version of renders made WITH a person completer (v6's
 # renderer + completed billboards). Without one, Config.coarse_cache_version.
 AMODAL_LIFT_CACHE_VERSION = 7
+
+# Config.proxy_carve (CoarseRenderer._carved): when a point of a vehicle's
+# proxy mesh is cut, by what the source photo shows at the point's pixel.
+#   the vehicle itself   cut when the photo's depth is farther than the point
+#                        by more than max(PROXY_CARVE_ABS_M, PROXY_CARVE_REL *
+#                        depth): the point floats in front of the car's own
+#                        visible surface. Wide, so a box face lying just
+#                        outside the real bodywork stays.
+#   anything else        cut unless the photo's surface is NEARER than the
+#                        point by more than max(PROXY_CARVE_OTHER_ABS_M,
+#                        PROXY_CARVE_OTHER_REL * depth): the photo shows the
+#                        road, a person or the sky at or beyond the point, so
+#                        the car is not there. Only a point clearly behind
+#                        what the photo shows is unseen, and kept.
+# With PREDICTED depth (parsed["depth_predicted"]) neither rule's margin holds:
+# the photo's depth is itself off by a tenth or more, so "at or beyond the
+# point" is not something it can say. There a point is cut only when the
+# photo's depth is farther than it by more than max(PROXY_CARVE_ABS_M,
+# PROXY_CARVE_PRED_REL * depth), whatever the pixel shows (2026-11-12, after the
+# first estimated-geometry check: the tight rule cost vehicles' unseen sides
+# 0.16 dB there). 0.15 is about the base depth model's relative error once its
+# scale is fixed (0.14), and twice the fine-tuned model's (0.07).
+# The version names the rule in the cache key (Config.renderer_key_suffix).
+PROXY_CARVE_VERSION = 1
+PROXY_CARVE_ABS_M, PROXY_CARVE_REL = 0.3, 0.05
+PROXY_CARVE_OTHER_ABS_M, PROXY_CARVE_OTHER_REL = 0.1, 0.02
+PROXY_CARVE_PRED_REL = 0.15
+
+
+def locate_completer(path: str, tag: str = "") -> str:
+    """A checkpoint names its completer by the absolute path it was trained
+    with (Sol's /scratch/...). Elsewhere -- this PC, after copying checkpoints
+    over -- the same file may sit in another folder: $SCENELIFT_COMPLETER (a
+    file), or <repo>/checkpoints/amodal_completer/<its name>. A copy is used
+    only when its hash is the checkpoint's; otherwise `path` comes back
+    unchanged, and the caller says it is missing."""
+    if Path(path).is_file():
+        return path
+    here = Path(__file__).resolve().parent
+    cands = [os.environ.get("SCENELIFT_COMPLETER", ""),
+             str(here / "checkpoints" / "amodal_completer" / Path(path).name)]
+    for c in cands:
+        if c and Path(c).is_file():
+            from amodal_completer import file_tag
+            if not tag or file_tag(c) == tag:
+                log.info(f"Completer {path} not here; using the identical copy {c} (hash {tag or '-'})")
+                return c
+    return path
 
 
 def apply_saved_frontend(cfg: Config, saved: Optional[dict], source: str = "checkpoint") -> None:
@@ -747,6 +877,8 @@ def apply_saved_frontend(cfg: Config, saved: Optional[dict], source: str = "chec
     letting the last load decide how the first is rendered."""
     saved = saved or {}
     path, tag = saved.get("amodal_completer"), saved.get("amodal_completer_tag") or ""
+    if path:
+        path = locate_completer(path, tag)
     want = (path, tag) if path else (None, "")
     have = getattr(cfg, "_frontend_from", None)
     if have is not None and have[1] != want:
@@ -768,6 +900,28 @@ def apply_saved_frontend(cfg: Config, saved: Optional[dict], source: str = "chec
     cfg._frontend_from = (source, want)
     if path:
         log.info(f"Front-end: amodal person completer {path} (hash {tag}) -- from {source}")
+    # The renderer's proxy cut (2026-11-12) is part of the front-end too: a run
+    # trained on renders with the vehicle proxies cut is evaluated on such
+    # renders, and one from before on the old ones. One cfg, one setting.
+    carve = bool(saved.get("proxy_carve", False))
+    had = getattr(cfg, "_carve_from", None)
+    if had is not None and had[1] != carve:
+        raise SystemExit(f"{source} was trained {'with' if carve else 'without'} the vehicle-proxy "
+                         f"cut (proxy_carve), but {had[0]} in this same process "
+                         f"{'with' if had[1] else 'without'} it: evaluate them in separate runs.")
+    cfg.proxy_carve, cfg._carve_from = carve, (source, carve)
+    if carve:
+        log.info(f"Front-end: vehicle proxies cut where the photo saw past them -- from {source}")
+    # Which geometry the checkpoint was TRAINED on (2026-11-11), for the result
+    # headers only: "" = ground truth, as every checkpoint before. It does not
+    # set how this process lifts a photo -- an evaluation chooses that itself
+    # (eval_all --geometry), so a run trained on the estimators' maps is scored
+    # on ground truth too, and the other way round.
+    trained = ""
+    if saved.get("source_geometry") == "estimated":
+        trained = saved.get("source_geometry_key") or "unrecorded"
+        log.info(f"Trained on ESTIMATED geometry (key {trained}) -- from {source}")
+    cfg._trained_geometry = trained
 
 
 def enable_amodal_completer(cfg: Config, path: Optional[str]) -> None:
@@ -790,6 +944,28 @@ def enable_amodal_completer(cfg: Config, path: Optional[str]) -> None:
              f"key v{cfg.coarse_cache_key()}")
 
 
+def add_renderer_args(p) -> None:
+    """--proxy_carve for a TRAINING run (both trainers) and the coarse-only
+    evaluations. A checkpoint evaluation takes it from the checkpoint."""
+    p.add_argument("--proxy_carve", action="store_true",
+                   help="Cut each vehicle's proxy mesh wherever the source photo saw past "
+                        "it (Config.proxy_carve; new_weekly_plan.txt PROXY). Changes the "
+                        "coarse renders: its own cache key, saved with the run")
+
+
+def enable_proxy_carve(cfg: Config, on: bool) -> None:
+    """--proxy_carve for a training run: set before the completer and the
+    geometry are enabled (their log lines print the cache key) and before the
+    trainer is built (the coarse and latent caches are keyed by it)."""
+    cfg.proxy_carve = bool(on)
+    if on:
+        log.info(f"Vehicle proxies: CUT where the source photo saw past them "
+                 f"(rule v{PROXY_CARVE_VERSION}: in front of the car's own surface by "
+                 f"more than max({PROXY_CARVE_ABS_M} m, {PROXY_CARVE_REL:.0%}), or not "
+                 f"behind anything else by more than max({PROXY_CARVE_OTHER_ABS_M} m, "
+                 f"{PROXY_CARVE_OTHER_REL:.0%}))")
+
+
 def check_resume_frontend(cfg: Config, saved: Optional[dict], path: str) -> None:
     """The amodal front-end changes every coarse render: a resume may not add,
     drop or swap the completer. `saved` is the checkpoint's Config dict."""
@@ -803,6 +979,26 @@ def check_resume_frontend(cfg: Config, saved: Optional[dict], path: str) -> None
                          f"{getattr(cfg, 'amodal_completer', None) or 'none'} (hash "
                          f"{now_c or '-'}): resume with the same --amodal_completer, or "
                          f"start a fresh run.")
+    # So does the renderer's proxy cut (2026-11-12). Checkpoints from before
+    # the field were trained without it.
+    was_p, now_p = bool(saved.get("proxy_carve", False)), bool(getattr(cfg, "proxy_carve", False))
+    if was_p != now_p:
+        raise SystemExit(f"{path} was trained {'with' if was_p else 'without'} the vehicle-proxy "
+                         f"cut, this run is {'with' if now_p else 'without'} it: resume "
+                         f"{'with' if was_p else 'without'} --proxy_carve, or start a fresh run.")
+    # So does the source geometry (2026-11-11): a run trained on the estimators'
+    # maps may not continue on CARLA's, or on another depth model or
+    # calibration. Checkpoints from before the field are ground truth.
+    was_g = ""
+    if saved.get("source_geometry") == "estimated":
+        was_g = saved.get("source_geometry_key") or "unrecorded"
+    now_g = cfg.geometry_key_suffix()[1:]
+    if was_g != now_g:
+        raise SystemExit(f"{path} was trained on "
+                         f"{'estimated geometry ' + was_g if was_g else 'ground-truth geometry'}, "
+                         f"this run is on "
+                         f"{'estimated geometry ' + now_g if now_g else 'ground-truth geometry'}: "
+                         f"resume with the same --geometry settings, or start a fresh run.")
 
 
 CFG = Config()
@@ -931,24 +1127,31 @@ CROSSFIT_PREFIX = "holdout_"
 CROSSFIT_RECORD = "finetune.json"
 
 
-def crossfit_depth_model(crossfit_dir: str, town: str) -> str:
-    """The checkpoint folder a frame from `town` takes its depth from:
-    holdout_<town>/ when there is one (a training town: that model never saw
-    it), else all/. Refuses a town all/ trained on that has no finished
-    holdout_<town>/ -- its frames would get depth fitted on themselves."""
+def crossfit_depth_model(crossfit_dir: str, town: str, what: str = "depth",
+                         script: str = "finetune_depth.py") -> str:
+    """The checkpoint folder a frame from `town` takes its depth (or, with
+    what="labels", its segmentation) from: holdout_<town>/ when there is one
+    (a training town: that model never saw it), else all/. Refuses a town
+    all/ trained on that has no finished holdout_<town>/ -- its frames would
+    get estimates fitted on themselves."""
     root = Path(crossfit_dir)
     fold = root / f"{CROSSFIT_PREFIX}{town}"
     if (fold / CROSSFIT_RECORD).exists():
         return str(fold)
     rec = root / CROSSFIT_ALL / CROSSFIT_RECORD
     if not rec.exists():
-        raise FileNotFoundError(f"{rec} is missing: finetune_depth.py has not finished the "
+        raise FileNotFoundError(f"{rec} is missing: {script} has not finished the "
                                 f"'{CROSSFIT_ALL}' fold of {root}")
     if town in json.loads(rec.read_text()).get("train_towns", []):
         raise ValueError(f"{town} is one of {root / CROSSFIT_ALL}'s training towns but "
-                         f"{fold} is not finished: its frames would get depth from a model "
-                         f"trained on them. Run finetune_depth.py --fold {fold.name}.")
+                         f"{fold} is not finished: its frames would get {what} from a model "
+                         f"trained on them. Run {script} --fold {fold.name}.")
     return str(root / CROSSFIT_ALL)
+
+
+def crossfit_seg_model(crossfit_dir: str, town: str) -> str:
+    """crossfit_depth_model for Config.seg_crossfit_dir (finetune_seg.py)."""
+    return crossfit_depth_model(crossfit_dir, town, what="labels", script="finetune_seg.py")
 
 
 def crossfit_signature(crossfit_dir: str) -> dict:
@@ -967,6 +1170,273 @@ def crossfit_signature(crossfit_dir: str) -> dict:
     if len(bases) != 1:
         raise ValueError(f"{root}: folds fine-tuned from different base models {sorted(map(str, bases))}")
     return {"base": bases.pop(), "folds": folds}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  ESTIMATED GEOMETRY: what an estimated scene depends on, and its cache
+# ─────────────────────────────────────────────────────────────────────────────
+# Moved here from pipeline2_provenance.py on 2026-11-11, bodies unchanged, so
+# that TRAINING reads the estimators' maps through the same code EVALUATION
+# does (pipeline2_provenance imports them back under its old names). The
+# evaluation builds an estimated scene with _estimated_parse there; a training
+# batch gets the same maps from CARLADataset (Config.source_geometry). One
+# definition of the cache's folder name, its file format and the calibration
+# is what makes the two scenes the same scene.
+#
+# The cache: <cache_dir>/<hash of the RAW geometry_tag>/<sample>.npz holds the
+# estimators' maps for one photo, depth at the model's own scale, with the
+# photo's hash. The calibrations and the edge filter are cheap and
+# deterministic, so they are applied on load (calibrate_estimated): every
+# setting shares one estimator pass.
+ESTGEO_VERSION = 1
+EST_KEYS = ("depth_map", "label_map", "instance_map", "confidence")
+CALIBRATION_CFG = ("real_camera_height_m", "real_depth_ruler_m", "real_depth_global_scale",
+                   "real_depth_edge_tau")
+GEOMETRY_CHOICES = ("gt", "estimated")
+
+
+def geometry_tag(cfg: "Config") -> dict:
+    """What an estimated scene depends on besides the photo. Written into every
+    result header (compare and merge_seeds read it); the RAW estimators' tag
+    (raw_geometry_cfg) keys the cache. The 2026-10-31 depth calibrations
+    (Config.real_depth_ruler_m / real_depth_global_scale) and the 2026-11-01
+    edge filter (real_depth_edge_tau) appear only when set, so every earlier
+    tag, and the cache directory it names, stays as it was. So does the
+    2026-11-10 cross-fitted depth (Config.depth_crossfit_dir): its base model
+    and each fold's weights (crossfit_signature), never the folder's path."""
+    tag = {"mode": "estimated", "depth_model": cfg.depth_model_id,
+           "seg_model": cfg.seg_model_id, "fov_deg": float(cfg.fov_deg),
+           "camera_height_m": cfg.real_camera_height_m, "version": ESTGEO_VERSION}
+    if getattr(cfg, "real_depth_ruler_m", None):
+        tag["depth_ruler_m"] = float(cfg.real_depth_ruler_m)
+    if getattr(cfg, "real_depth_global_scale", None):
+        tag["depth_global_scale"] = float(cfg.real_depth_global_scale)
+    if getattr(cfg, "real_depth_edge_tau", None):
+        tag["depth_edge_tau"] = float(cfg.real_depth_edge_tau)
+    if getattr(cfg, "depth_crossfit_dir", None):
+        tag["depth_crossfit"] = crossfit_signature(cfg.depth_crossfit_dir)
+    if getattr(cfg, "seg_crossfit_dir", None):          # 2026-11-16: the same, for labels
+        tag["seg_crossfit"] = crossfit_signature(cfg.seg_crossfit_dir)
+    if getattr(cfg, "depth_dir", None):                  # 2026-11-25: another model's maps
+        tag["depth_model"] = export_depth_model(cfg.depth_dir)
+        tag["depth_source"] = "export"
+    return tag
+
+
+_EXPORT_DEPTH_MODELS: Dict[str, str] = {}
+
+
+def export_depth_model(depth_dir: str) -> str:
+    """The model a Config.depth_dir folder's maps came from (its export.json,
+    flash3d_carla.py export_depth): what geometry_tag records in place of the
+    folder's path. Read once per folder."""
+    key = str(Path(depth_dir).resolve())
+    if key not in _EXPORT_DEPTH_MODELS:
+        f = Path(key) / "export.json"
+        if not f.is_file():
+            raise SystemExit(f"--depth_dir {depth_dir}: no export.json (flash3d_carla.py "
+                             f"export_depth writes one)")
+        model = json.loads(f.read_text()).get("model")
+        if not model or json.loads(f.read_text()).get("kind") != "depth":
+            raise SystemExit(f"{f}: not an export_depth folder (kind 'depth' with a model)")
+        _EXPORT_DEPTH_MODELS[key] = str(model)
+    return _EXPORT_DEPTH_MODELS[key]
+
+
+def geometry_hash(tag: dict) -> str:
+    """10 hex of a geometry_tag: the estimator cache's folder name (of the raw
+    tag) and Config.source_geometry_key (of the whole one)."""
+    return hashlib.sha1(json.dumps(tag, sort_keys=True).encode()).hexdigest()[:10]
+
+
+def raw_geometry_cfg(cfg: "Config") -> "Config":
+    """cfg without the calibrations and the edge filter: what the raw maps
+    depend on."""
+    c = copy.copy(cfg)
+    for k in CALIBRATION_CFG:
+        setattr(c, k, None)
+    return c
+
+
+def with_depth_edges(parsed: dict, cfg: "Config") -> dict:
+    """parsed["depth_edges"] from its (calibrated) depth under
+    Config.real_depth_edge_tau, as SceneParser.parse adds them."""
+    tau = getattr(cfg, "real_depth_edge_tau", None)
+    if tau:
+        parsed["depth_edges"] = depth_edges(parsed["depth_map"], tau)
+    return parsed
+
+
+def calibrate_estimated(raw: dict, cfg: "Config") -> dict:
+    """The raw maps at the photo's scale (SceneParser.calibrate_depth under
+    cfg) and with their depth edges: what SceneParser.parse returns."""
+    depth, calib = SceneParser(cfg).calibrate_depth(raw["depth_map"], raw["label_map"],
+                                                    raw["instance_map"])
+    return with_depth_edges({**raw, "depth_map": depth, **calib, "depth_predicted": True}, cfg)
+
+
+def depth_model_for(cfg: "Config", name: str) -> Optional[str]:
+    """The depth checkpoint for the frame of sample `name` under
+    Config.depth_crossfit_dir: the fold that never saw its town (an un-prefixed
+    legacy name counts as Config.legacy_town). None = Config.depth_model_id."""
+    root = getattr(cfg, "depth_crossfit_dir", None)
+    if not root:
+        return None
+    town = sample_town(name) or cfg.legacy_town
+    if not town:
+        raise ValueError(f"--depth_crossfit: sample {name!r} names no town")
+    return crossfit_depth_model(root, town)
+
+
+def seg_model_for(cfg: "Config", name: str) -> Optional[str]:
+    """depth_model_for's twin under Config.seg_crossfit_dir: the segmenter
+    fold that never saw the frame's town. None = Config.seg_model_id."""
+    root = getattr(cfg, "seg_crossfit_dir", None)
+    if not root:
+        return None
+    town = sample_town(name) or cfg.legacy_town
+    if not town:
+        raise ValueError(f"--seg_crossfit: sample {name!r} names no town")
+    return crossfit_seg_model(root, town)
+
+
+def estimator_cache_folder(cache_dir, cfg: "Config") -> Path:
+    """Where the raw maps of cfg's estimators live under cache_dir."""
+    return Path(cache_dir) / geometry_hash(geometry_tag(raw_geometry_cfg(cfg)))
+
+
+def photo_from_tensor(rgb: torch.Tensor) -> np.ndarray:
+    """A CARLADataset image tensor ((3, H, W), [-1, 1]) as the (H, W, 3) uint8
+    photo the estimators see. ONE conversion for the evaluation, the
+    precompute and the training set: the cache checks the photo's hash, and
+    another rounding would be another photo."""
+    return ((rgb.permute(1, 2, 0).numpy() + 1.0) / 2.0 * 255).astype(np.uint8)
+
+
+def photo_sha1(image_np: np.ndarray) -> str:
+    return hashlib.sha1(np.ascontiguousarray(image_np).tobytes()).hexdigest()[:16]
+
+
+def read_estimator_cache(f, img_sha: Optional[str]) -> Optional[dict]:
+    """One cached photo's RAW maps (EST_KEYS, depth_scale,
+    camera_height_est_m), or None when the file holds a different photo
+    (img_sha None = do not check). An unreadable file raises."""
+    with np.load(f, allow_pickle=False) as z:
+        if img_sha is not None and str(z["image_sha1"]) != img_sha:
+            return None
+        h = float(z["camera_height_est_m"])
+        return {**{k: z[k] for k in EST_KEYS}, "depth_scale": float(z["depth_scale"]),
+                "camera_height_est_m": None if math.isnan(h) else h}
+
+
+def write_estimator_cache(folder, name: str, parsed: dict, img_sha: str, tag: dict) -> Path:
+    """Write one photo's raw maps (atomically: concurrent passes share the
+    cache) and, once per folder, the tag that names it."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    if not (folder / "geometry.json").exists():
+        (folder / "geometry.json").write_text(json.dumps(tag, indent=2))
+    h = parsed.get("camera_height_est_m")
+    f = folder / f"{name}.npz"
+    tmp = folder / f".{name}.{os.getpid()}.npz"
+    np.savez_compressed(tmp, **{k: parsed[k] for k in EST_KEYS},
+                        depth_scale=np.float64(parsed.get("depth_scale", 1.0)),
+                        camera_height_est_m=np.float64(np.nan if h is None else h),
+                        image_sha1=np.str_(img_sha))
+    os.replace(tmp, f)
+    return f
+
+
+def add_geometry_args(p) -> None:
+    """--geometry and the estimated scene's settings for a TRAINING run (both
+    trainers). The same names eval_all takes, so a retrain and its evaluation
+    are given the same settings."""
+    p.add_argument("--geometry", choices=GEOMETRY_CHOICES, default="gt",
+                   help="Where the source maps come from. gt (default): CARLA's depth, "
+                        "labels and instances. estimated: the estimators' maps for the "
+                        "source photo, from --geometry_cache -- the scene a real photo "
+                        "gives (Config.source_geometry; plan Week 3 C)")
+    p.add_argument("--geometry_cache", default=None, metavar="DIR",
+                   help="--geometry estimated: the estimator cache, filled first by "
+                        "pipeline2_provenance.py precompute_geometry (the same DIR "
+                        "eval_all --geometry_cache uses)")
+    p.add_argument("--depth_crossfit", default=None, metavar="DIR",
+                   help="--geometry estimated: depth from the model fine-tuned on the "
+                        "training towns, each frame from the fold that never saw its town "
+                        "(finetune_depth.py; Config.depth_crossfit_dir)")
+    p.add_argument("--seg_crossfit", default=None, metavar="DIR",
+                   help="--geometry estimated: labels and instances from the segmenter "
+                        "fine-tuned on the training towns, each frame from the fold that "
+                        "never saw its town (finetune_seg.py; Config.seg_crossfit_dir)")
+    p.add_argument("--depth_global_scale", type=float, default=None, metavar="S",
+                   help="--geometry estimated: divide predicted depth by S "
+                        "(Config.real_depth_global_scale)")
+    p.add_argument("--depth_ruler", type=float, default=None, metavar="M",
+                   help="--geometry estimated: people as rulers, the median standing "
+                        "person M metres tall (Config.real_depth_ruler_m)")
+    p.add_argument("--depth_edge_tau", type=float, default=None, metavar="T",
+                   help="--geometry estimated: leave pixels on a depth edge (inverse "
+                        "depth spanning more than T 1/m) out of the lift "
+                        "(Config.real_depth_edge_tau)")
+    p.add_argument("--camera_height", type=float, default=None, metavar="M",
+                   help="--geometry estimated: rescale predicted depth to a camera M "
+                        "metres above the ground (Config.real_camera_height_m)")
+
+
+def enable_estimated_geometry(cfg: "Config", geometry: str = "gt",
+                              geometry_cache: Optional[str] = None,
+                              depth_crossfit: Optional[str] = None,
+                              depth_global_scale: Optional[float] = None,
+                              depth_ruler: Optional[float] = None,
+                              depth_edge_tau: Optional[float] = None,
+                              camera_height: Optional[float] = None,
+                              seg_crossfit: Optional[str] = None) -> None:
+    """--geometry for a TRAINING run (both backends): set `cfg` so that
+    CARLADataset hands out the estimators' source maps. Before the trainer is
+    built, and after enable_amodal_completer -- the coarse and latent caches
+    are keyed by both (coarse_cache_key). Refuses a cache folder that was not
+    precomputed for these estimators: a training run does not run them."""
+    if geometry not in GEOMETRY_CHOICES:
+        raise SystemExit(f"--geometry must be one of {GEOMETRY_CHOICES}, got {geometry!r}")
+    extras = {"--geometry_cache": geometry_cache, "--depth_crossfit": depth_crossfit,
+              "--depth_global_scale": depth_global_scale, "--depth_ruler": depth_ruler,
+              "--depth_edge_tau": depth_edge_tau, "--camera_height": camera_height,
+              "--seg_crossfit": seg_crossfit}
+    if geometry == "gt":
+        given = [k for k, v in extras.items() if v]
+        if given:
+            raise SystemExit(f"{', '.join(given)} apply to --geometry estimated only "
+                             f"(ground-truth depth is never predicted, scaled or filtered)")
+        log.info("Source geometry: ground truth (CARLA depth / labels / instances)")
+        return
+    if not geometry_cache:
+        raise SystemExit("--geometry estimated needs --geometry_cache DIR, filled by "
+                         "pipeline2_provenance.py precompute_geometry")
+    if depth_crossfit:
+        crossfit_signature(depth_crossfit)                 # refuses an unfinished folder
+        cfg.depth_crossfit_dir = str(depth_crossfit)
+    if seg_crossfit:
+        crossfit_signature(seg_crossfit)
+        cfg.seg_crossfit_dir = str(seg_crossfit)
+    cfg.real_depth_global_scale = depth_global_scale or None
+    cfg.real_depth_ruler_m = depth_ruler or None
+    cfg.real_depth_edge_tau = depth_edge_tau or None
+    cfg.real_camera_height_m = camera_height or None
+    cfg.source_geometry = "estimated"
+    cfg.geometry_cache_dir = str(Path(geometry_cache).absolute())
+    folder = estimator_cache_folder(cfg.geometry_cache_dir, cfg)
+    if not folder.is_dir():
+        raise SystemExit(
+            f"--geometry estimated: {folder} does not exist -- no estimator cache for "
+            f"these estimators under {cfg.geometry_cache_dir}. Fill it first:\n"
+            f"  python pipeline2_provenance.py precompute_geometry --data_dir DATA "
+            f"--geometry_cache {cfg.geometry_cache_dir}"
+            + (f" --depth_crossfit {depth_crossfit}" if depth_crossfit else "")
+            + (f" --seg_crossfit {seg_crossfit}" if seg_crossfit else ""))
+    key = cfg.geometry_key_suffix()
+    log.info(f"Source geometry: ESTIMATED | {json.dumps(geometry_tag(cfg), sort_keys=True)}")
+    log.info(f"  estimator cache {folder} | coarse cache key v{cfg.coarse_cache_key()} "
+             f"(geometry {key})")
 
 
 def reserved_sample_ids(output_dir: Path, town: str) -> Tuple[set, int]:
@@ -2098,6 +2568,8 @@ class CARLADataset(Dataset):
     SPLITS. Town-prefixed datasets (<Town>_<id> directories, collector
     format 2) are split by TOWN -- Config.train_towns / val_towns /
     test_towns -- so validation and test scenes are never seen in training.
+    Split "fresh" is Config.fresh_towns, the untouched test town: never part
+    of train, and read only by the declared final evaluation.
     Un-prefixed legacy dirs mixed into such a dataset count as
     Config.legacy_town (Town10HD, a train town). A dataset with ONLY legacy
     dirs falls back to the old "first val_split of the sorted directories"
@@ -2142,6 +2614,15 @@ class CARLADataset(Dataset):
         self.cfg = cfg
         self.split = split
         self.lean = lean
+        # Config.source_geometry (2026-11-11): the SOURCE maps are the
+        # estimators', read from the estimator cache (_load_estimated).
+        self.estimated = getattr(cfg, "source_geometry", "gt") == "estimated"
+        self._est_dir = None
+        if self.estimated:
+            if not getattr(cfg, "geometry_cache_dir", None):
+                raise ValueError("Config.source_geometry = 'estimated' needs "
+                                 "Config.geometry_cache_dir (enable_estimated_geometry sets both)")
+            self._est_dir = estimator_cache_folder(cfg.geometry_cache_dir, cfg)
 
         dirs = sorted(d for d in Path(data_dir).iterdir()
                       if d.is_dir() and not d.name.startswith(("_", ".")))
@@ -2156,9 +2637,10 @@ class CARLADataset(Dataset):
                 towns = {k: (v if v is not None else cfg.legacy_town)
                          for k, v in towns.items()}
             lists = {"train": set(cfg.train_towns), "val": set(cfg.val_towns),
-                     "test": set(cfg.test_towns)}
+                     "test": set(cfg.test_towns),
+                     "fresh": set(getattr(cfg, "fresh_towns", ()))}
             if split not in lists:
-                raise ValueError(f"split must be train/val/test, got {split!r}")
+                raise ValueError(f"split must be train/val/test/fresh, got {split!r}")
             self.samples = [d for d in dirs if towns[d.name] in lists[split]]
             if split == "train":
                 known = set().union(*lists.values())
@@ -2228,6 +2710,39 @@ class CARLADataset(Dataset):
         inst = fov_resample(inst, src_fov, self.cfg.fov_deg)
         return torch.from_numpy(inst.astype(np.int64)).unsqueeze(0)
 
+    def _load_estimated(self, name: str, src_rgb: torch.Tensor
+                        ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """
+        (src_depth, src_seg, src_instance) from the ESTIMATORS for this
+        sample's source photo, in the shapes and dtypes the ground-truth
+        loaders return: the cached raw maps, put at the photo's scale by cfg's
+        calibration (calibrate_estimated). Exactly the parse
+        pipeline2_provenance._estimated_parse hands the evaluation.
+
+        The labels are already the simple 0-7 ones and the instances are the
+        estimators' own ids (0 off people and vehicles), so neither is remapped.
+        A missing file is an error, not a reason to run the estimators here:
+        this runs in DataLoader workers, once per sample per epoch.
+        """
+        f = self._est_dir / f"{name}.npz"
+        if not f.exists():
+            raise RuntimeError(
+                f"estimator cache MISS for {name}: {f} is not there. Config.source_geometry "
+                f"= 'estimated' reads the estimators' maps, it does not run them. Fill the "
+                f"cache for this split first (pipeline2_provenance.py precompute_geometry "
+                f"--geometry_cache {self.cfg.geometry_cache_dir}).")
+        raw = read_estimator_cache(f, photo_sha1(photo_from_tensor(src_rgb)))
+        if raw is None:
+            raise RuntimeError(
+                f"estimator cache {f} holds a DIFFERENT photo than {name}'s source image: "
+                f"it was filled from another dataset with the same sample names (the amodal "
+                f"collection restarts at 0), or the image was re-collected. Use a cache of "
+                f"this dataset's own.")
+        parsed = calibrate_estimated(raw, self.cfg)
+        return (torch.from_numpy(np.asarray(parsed["depth_map"], np.float32)).unsqueeze(0),
+                torch.from_numpy(np.asarray(parsed["label_map"]).astype(np.int64)).unsqueeze(0),
+                torch.from_numpy(np.asarray(parsed["instance_map"]).astype(np.int64)).unsqueeze(0))
+
     def _load_camera(self, path: Path) -> dict:
         with open(str(path)) as f:
             return json.load(f)
@@ -2264,6 +2779,8 @@ class CARLADataset(Dataset):
             src_depth = torch.zeros(1, h, w, dtype=torch.float32)
             src_seg = torch.zeros(1, h, w, dtype=torch.long)
             src_instance = torch.zeros_like(src_seg)
+        elif self.estimated:
+            src_depth, src_seg, src_instance = self._load_estimated(sample_dir.name, src_rgb)
         else:
             src_depth = self._load_depth(sample_dir / "src_depth.npy", aux_fov)
             src_seg   = self._load_seg(sample_dir / "src_seg.npy", aux_fov)
@@ -2364,8 +2881,11 @@ class SceneParser:
         self._seg_model   = None
         # Other depth checkpoints a parse asked for by name (parse's
         # depth_model, 2026-11-10: the cross-fitted fine-tunes), each loaded
-        # once. _depth_model stays Config.depth_model_id's.
+        # once. _depth_model stays Config.depth_model_id's. The same for the
+        # segmenter (2026-11-16, parse's seg_model): (processor, model, the
+        # class -> simple-label table) per checkpoint.
         self._depth_models: Dict[str, object] = {}
+        self._seg_models: Dict[str, tuple] = {}
 
     def _model_unavailable(self, what: str, err: Exception) -> str:
         """Dummy estimators only on explicit opt-in: a silent placeholder
@@ -2413,30 +2933,41 @@ class SceneParser:
             self._depth_models[name] = model
         return model
 
-    def _lazy_load_seg_model(self):
-        """Load Mask2Former on first use."""
-        if self._seg_model is not None:
-            return
+    def _lazy_load_seg_model(self, model_id: Optional[str] = None):
+        """Load Mask2Former on first use: Config.seg_model_id, or `model_id`
+        (an HF id or a local checkpoint folder: finetune_seg.py's folds) when
+        given and different. Returns (processor, model, class -> simple label),
+        model "dummy" under allow_dummy_parsers."""
+        own = model_id is None or model_id == self.cfg.seg_model_id
+        if own and self._seg_model is not None:
+            return (getattr(self, "_seg_processor", None), self._seg_model,
+                    getattr(self, "_seg_id_to_simple", {}))
+        if not own and model_id in self._seg_models:
+            return self._seg_models[model_id]
+        model_name = self.cfg.seg_model_id if own else model_id
         try:
             from transformers import (
                 Mask2FormerForUniversalSegmentation,
                 AutoImageProcessor
             )
-            model_name = self.cfg.seg_model_id
-            self._seg_processor = AutoImageProcessor.from_pretrained(model_name)
-            self._seg_model = Mask2FormerForUniversalSegmentation.from_pretrained(
+            processor = AutoImageProcessor.from_pretrained(model_name)
+            model = Mask2FormerForUniversalSegmentation.from_pretrained(
                 model_name
             ).to(self.cfg.device)
-            self._seg_model.eval()
+            model.eval()
         except Exception as e:
-            self._seg_model = self._model_unavailable("segmentation", e)
-            return
-        id2label = self._seg_model.config.id2label
-        self._seg_id_to_simple = self.class_id_map(id2label)
-        unmapped = sorted(str(n) for k, n in id2label.items()
-                          if self._seg_id_to_simple[int(k)] == 0)
-        log.info(f"Loaded {model_name}"
-                 + (f" (classes mapped to 'other': {unmapped})" if unmapped else ""))
+            model, processor, table = self._model_unavailable("segmentation", e), None, {}
+        else:
+            id2label = model.config.id2label
+            table = self.class_id_map(id2label)
+            unmapped = sorted(str(n) for k, n in id2label.items() if table[int(k)] == 0)
+            log.info(f"Loaded {model_name}"
+                     + (f" (classes mapped to 'other': {unmapped})" if unmapped else ""))
+        if own:
+            self._seg_processor, self._seg_model, self._seg_id_to_simple = processor, model, table
+        else:
+            self._seg_models[model_name] = (processor, model, table)
+        return processor, model, table
 
     @classmethod
     def class_id_map(cls, id2label: dict) -> Dict[int, int]:
@@ -2556,18 +3087,19 @@ class SceneParser:
             return np.clip(depth_map * scale, 0.1, 100.0).astype(np.float32), info
         return depth_map, info
 
-    def segment(self, image_np: np.ndarray
+    def segment(self, image_np: np.ndarray, model_id: Optional[str] = None
                 ) -> Tuple[np.ndarray, np.ndarray]:
         """
-        Run panoptic segmentation.
+        Run panoptic segmentation, with Config.seg_model_id or another
+        checkpoint (`model_id`: a cross-fitted fine-tune, crossfit_seg_model).
         Returns:
           label_map:    HxW int32  simple 0-7 labels
           instance_map: HxW int32  one id per person/vehicle segment, 0 elsewhere
         """
-        self._lazy_load_seg_model()
+        processor, model, table = self._lazy_load_seg_model(model_id)
         h, w = image_np.shape[:2]
 
-        if self._seg_model == "dummy":
+        if model == "dummy":
             label_map    = np.zeros((h, w), dtype=np.int32)
             instance_map = np.zeros((h, w), dtype=np.int32)
             label_map[int(h*0.75):, :]  = 3    # road
@@ -2576,13 +3108,13 @@ class SceneParser:
 
         from PIL import Image as PILImage
         pil_img = PILImage.fromarray(image_np)
-        inputs  = self._seg_processor(images=pil_img, return_tensors="pt")
+        inputs  = processor(images=pil_img, return_tensors="pt")
         inputs  = {k: v.to(self.cfg.device) for k, v in inputs.items()}
 
         with torch.no_grad():
-            outputs = self._seg_model(**inputs)
+            outputs = model(**inputs)
 
-        result = self._seg_processor.post_process_panoptic_segmentation(
+        result = processor.post_process_panoptic_segmentation(
             outputs,
             target_sizes=[(h, w)]
         )[0]
@@ -2594,7 +3126,7 @@ class SceneParser:
         inst_counter = 1
         for seg_info in result["segments_info"]:
             mask   = (seg_map == seg_info["id"])
-            simple = self._seg_id_to_simple.get(int(seg_info["label_id"]), 0)
+            simple = table.get(int(seg_info["label_id"]), 0)
             label_map[mask] = simple
             if simple in (1, 2):          # each person/vehicle segment is an instance
                 instance_map[mask] = inst_counter
@@ -2608,7 +3140,8 @@ class SceneParser:
               gt_instance: Optional[np.ndarray] = None,
               gt_seg_is_simple: bool = False,
               calibrate: bool = True,
-              depth_model: Optional[str] = None
+              depth_model: Optional[str] = None,
+              seg_model: Optional[str] = None
               ) -> dict:
         """
         Full scene parsing.
@@ -2631,6 +3164,8 @@ class SceneParser:
           depth_model: the depth checkpoint to predict with instead of
             Config.depth_model_id (2026-11-10: a cross-fitted fine-tune,
             crossfit_depth_model). Predicted depth only.
+          seg_model: the same for the segmenter (2026-11-16,
+            crossfit_seg_model). Estimated labels only.
 
         Returns dict with keys:
           depth_map:    (H, W) float32  metric depth in metres
@@ -2671,8 +3206,10 @@ class SceneParser:
                     for i in range(1, n_comps + 1):
                         instance_map[labeled == i] = inst_counter
                         inst_counter += 1
-        else:
+        elif seg_model is None:
             label_map, instance_map = self.segment(image_np)
+        else:
+            label_map, instance_map = self.segment(image_np, seg_model)
 
         # Predicted depth only: put it at the photo's scale (see
         # Config.real_camera_height_m and calibrate_depth). Needs the labels,
@@ -2694,6 +3231,8 @@ class SceneParser:
             "confidence":   confidence,
             **calib,
         }
+        if gt_depth is None:
+            out["depth_predicted"] = True      # what the proxy cut's margins follow
         # Predicted depth only: the pixels left out of the lift (see
         # Config.real_depth_edge_tau), found on the calibrated depth.
         if gt_depth is None and calibrate and self.cfg.real_depth_edge_tau:
@@ -3583,6 +4122,13 @@ class VehicleModule:
                                                   dtype=np.float32)
             best_mesh["depth_m"]     = median_depth
             best_mesh["mask"]        = mask
+            if getattr(self.cfg, "proxy_carve", False):
+                # Where the mesh stood when the photo was taken: what the
+                # photo saw past is decided there (CoarseRenderer._carved). An
+                # edit that moves the vehicle moves "vertices" and leaves
+                # these, so the same parts of the car stay cut.
+                best_mesh["carve_vertices"] = np.asarray(best_mesh["vertices"],
+                                                         np.float32).copy()
 
             vehicles.append(best_mesh)
 
@@ -3682,7 +4228,7 @@ class BackgroundModule:
             lbls = np.zeros(0, dtype=np.int32)
             ids  = np.zeros(0, dtype=np.int32)
 
-        return {
+        out = {
             "point_cloud":  pts,     # (N, 3) float32, source camera frame
             "colours":      cols,    # (N, 3) float32 [0,1]
             "labels":       lbls,    # (N,) int32 simple 0-6
@@ -3690,6 +4236,22 @@ class BackgroundModule:
             "sky_colours":  image_np[sky_mask].astype(np.float32) / 255.0,
             "sky_mask":     sky_mask,
         }
+        if getattr(self.cfg, "proxy_carve", False):
+            # What the source photo saw, for the proxy cut: its depth, and the
+            # pixels that depth can be trusted at (inside the photo, off the
+            # predicted depth's edge ramps).
+            ok = np.ones(depth_map.shape, dtype=bool)
+            for key, keep in (("valid", True), ("depth_edges", False)):
+                m = parsed.get(key)
+                if m is not None:
+                    ok &= np.asarray(m, dtype=bool) == keep
+            out["carve_depth"] = np.asarray(depth_map, np.float32)
+            out["carve_ok"] = ok
+            out["carve_inst"] = (None if inst_map is None else
+                                 np.where((label_map == 1) | (label_map == 2),
+                                          inst_map, 0).astype(np.int32))
+            out["carve_predicted"] = bool(parsed.get("depth_predicted", False))
+        return out
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3855,6 +4417,56 @@ class CoarseRenderer:
 
         return u, v, Z
 
+    def _carved(self, carve: tuple, tri_src: np.ndarray, bary: tuple,
+                z_verts: np.ndarray, inst_id: int = 0) -> np.ndarray:
+        """
+        Config.proxy_carve: which fragments of one proxy triangle the SOURCE
+        photo saw past. Each fragment's 3D point, in the source camera frame
+        where the mesh was fitted (tri_src, (3, 3)), is projected into the
+        source photo, and cut by what the photo shows at that pixel:
+          - vehicle `inst_id` itself: cut when the photo's depth is farther
+            than the point by more than the wide tolerance -- the point
+            floats in front of the car's own visible surface;
+          - anything else (road, a person, a wall, the sky): cut unless that
+            surface is nearer than the point by more than the tight tolerance
+            -- the camera saw it at or beyond the point, so the car is not
+            there (the PROXY_CARVE_* constants).
+        A point clearly behind what the photo shows, outside its frame, or on
+        a pixel without trusted depth is kept: the photo says nothing about
+        it, and that is the unseen side the mesh is for.
+        With predicted depth (carve[3]) the one rule for every pixel is the
+        cautious one: cut only when the photo's depth is farther than the
+        point by more than max(PROXY_CARVE_ABS_M, PROXY_CARVE_PRED_REL * depth).
+
+        bary: the triangle's screen-space barycentric weights in the target
+        view; z_verts its vertices' target-frame depths. 1/z is what is
+        linear on the screen, so the point is interpolated with w/z weights.
+        """
+        depth, ok, inst, predicted = carve
+        q = [w / z for w, z in zip(bary, z_verts)]
+        qs = q[0] + q[1] + q[2]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            P = sum((qi / qs)[..., None] * np.asarray(v, np.float64)
+                    for qi, v in zip(q, tri_src))
+        Z = P[..., 2]
+        front = np.isfinite(Z) & (Z > 0.05)
+        Zs = np.where(front, Z, 1.0)
+        Xs, Ys = np.where(front, P[..., 0], 0.0), np.where(front, P[..., 1], 0.0)
+        Hs, Ws = depth.shape
+        us = np.round(Xs * self.cfg.focal_length / Zs + self.cfg.cx).astype(np.int64)
+        vs = np.round(Ys * self.cfg.focal_length / Zs + self.cfg.cy).astype(np.int64)
+        seen = front & (us >= 0) & (us < Ws) & (vs >= 0) & (vs < Hs)
+        uc, vc = np.clip(us, 0, Ws - 1), np.clip(vs, 0, Hs - 1)
+        if ok is not None:
+            seen &= ok[vc, uc]
+        D = depth[vc, uc]
+        if predicted:
+            return seen & (D > Zs + np.maximum(PROXY_CARVE_ABS_M, PROXY_CARVE_PRED_REL * Zs))
+        own = (inst[vc, uc] == inst_id) if (inst is not None and inst_id) else np.zeros(D.shape, bool)
+        wide = np.maximum(PROXY_CARVE_ABS_M, PROXY_CARVE_REL * Zs)
+        tight = np.maximum(PROXY_CARVE_OTHER_ABS_M, PROXY_CARVE_OTHER_REL * Zs)
+        return seen & np.where(own, D > Zs + wide, D > Zs - tight)
+
     def _fill_triangle(self, render: np.ndarray, z_buf: np.ndarray,
                         filled: np.ndarray, pts_2d: np.ndarray,
                         z_verts: np.ndarray, W: int, H: int,
@@ -3866,7 +4478,9 @@ class CoarseRenderer:
                         inst: Optional[np.ndarray] = None, inst_id: int = 0,
                         own_points: Optional[np.ndarray] = None,
                         flag_tex: Optional[np.ndarray] = None,
-                        flag_out: Optional[np.ndarray] = None) -> None:
+                        flag_out: Optional[np.ndarray] = None,
+                        carve: Optional[tuple] = None,
+                        tri_src: Optional[np.ndarray] = None) -> None:
         """
         Rasterise one triangle with vectorised barycentric interpolation and a
         z-test. Modifies render/z_buf/filled (and seg/inst when given) in
@@ -3882,6 +4496,10 @@ class CoarseRenderer:
         space flag_tex (a billboard's "completed" texels) wherever this
         triangle draws, and cleared where it draws without one -- so after
         the z-test it says which visible pixels the amodal completion painted.
+        carve + tri_src (Config.proxy_carve): the source photo's (depth, trusted-
+        pixel mask, instance ids, depth-is-predicted) and this triangle's vertices where
+        the mesh was fitted; fragments the photo saw past are not drawn
+        (_carved).
         """
         u0, v0 = pts_2d[0]; u1, v1 = pts_2d[1]; u2, v2 = pts_2d[2]
         z0, z1, z2 = z_verts
@@ -3919,6 +4537,10 @@ class CoarseRenderer:
             closer &= own_points[win] != inst_id
         if not np.any(closer):
             return
+        if carve is not None and tri_src is not None:     # Config.proxy_carve
+            closer &= ~self._carved(carve, tri_src, (w0, w1, w2), z_verts, inst_id)
+            if not np.any(closer):
+                return
 
         flag = None
         if vertex_colors is not None:
@@ -3962,7 +4584,8 @@ class CoarseRenderer:
                return_seg: bool = False,
                return_depth: bool = False,
                return_outside: bool = False,
-               return_completed: bool = False) -> tuple:
+               return_completed: bool = False,
+               return_seen: bool = False) -> tuple:
         """
         Render the scene from the target camera.
 
@@ -3993,6 +4616,13 @@ class CoarseRenderer:
                                  person (Config.amodal_completer): a body part
                                  the photo showed something in front of. All
                                  zero without a completer.
+          seen (H,W,3) uint8, seen_sky (H,W) uint8 (two maps, last): the
+                                 camera's own pixels, resampled (_seen_view):
+                                 every pixel a lifted point won, re-coloured
+                                 from the source photo by a backward warp,
+                                 and the sky holes warped at infinity
+                                 (seen_sky, a subset of hole). Elsewhere it
+                                 is the coarse render.
 
         coarse (H,W,3) uint8 RGB. hole (H,W) uint8, 1 where no observed
         geometry and no proxy landed -- snapshotted BEFORE the placeholder
@@ -4081,7 +4711,16 @@ class CoarseRenderer:
             inst.reshape(-1)[p]      = ids[k]
 
         own_points = inst.copy()   # which actor's OBSERVED points own a pixel
+        # return_seen: what the points alone left, before any proxy
+        z_pts = z_buf.copy() if return_seen else None
+        f_pts = filled.copy() if return_seen else None
         completed = np.zeros((H, W), dtype=bool) if return_completed else None
+        # Config.proxy_carve: the source photo's depth, for cutting vehicle
+        # meshes where it saw past them (BackgroundModule.build put it there).
+        carve = None
+        if getattr(self.cfg, "proxy_carve", False) and background.get("carve_depth") is not None:
+            carve = (background["carve_depth"], background.get("carve_ok"),
+                     background.get("carve_inst"), bool(background.get("carve_predicted")))
 
         # ── 2. Actor proxies (vectorised per triangle, z-tested) ───────────
         actors = ([(o, 1) for o in persons] + [(o, 2) for o in vehicles])
@@ -4105,6 +4744,8 @@ class CoarseRenderer:
             alpha   = obj.get("alpha")
 
             u_v, v_v, z_v = self._project_points(verts, R, t)
+            # only vehicles are cut: a person's billboard is already its mask
+            fitted = obj.get("carve_vertices") if (carve is not None and lab == 2) else None
 
             for face in faces:
                 i0, i1, i2 = face
@@ -4128,7 +4769,9 @@ class CoarseRenderer:
                                      uvs=face_uvs, texture=texture, alpha=alpha,
                                      seg=seg, label=lab, inst=inst,
                                      inst_id=int(inst_id), own_points=own_points,
-                                     flag_tex=obj.get("completed"), flag_out=completed)
+                                     flag_tex=obj.get("completed"), flag_out=completed,
+                                     carve=None if fitted is None else carve,
+                                     tri_src=None if fitted is None else fitted[[i0, i1, i2]])
 
         # ── 3. Hole mask: snapshot BEFORE the placeholder fill ─────────────
         hole_mask = (~filled).astype(np.uint8)
@@ -4197,7 +4840,105 @@ class CoarseRenderer:
             out.append(outside.astype(np.uint8))
         if return_completed:
             out.append(completed.astype(np.uint8))
+        if return_seen:
+            # a proxy writes only strictly nearer, so an unchanged z is a point's
+            point_px = f_pts & (z_buf == z_pts)
+            out.extend(self._seen_view(background, R, t, out[0], z_pts, point_px,
+                                       sky_hole, d_s))
         return tuple(out)
+
+    SEEN_DEPTH_TOL = 0.05   # a corner is on the same surface within 5% depth
+
+    @staticmethod
+    def _bilinear(img: np.ndarray, ok: np.ndarray, u: np.ndarray, v: np.ndarray,
+                  ref_d: Optional[np.ndarray] = None, depth: Optional[np.ndarray] = None,
+                  tol: float = 0.05) -> Tuple[np.ndarray, np.ndarray]:
+        """img (H,W,C) sampled at continuous (u, v) from the corners where ok
+        (and, with depth, within tol * ref_d of ref_d), renormalised over those.
+        Returns (values, got): got = at least one corner counted."""
+        H, W = ok.shape
+        x0, y0 = np.floor(u).astype(np.int64), np.floor(v).astype(np.int64)
+        fx, fy = u - x0, v - y0
+        acc = np.zeros(u.shape + (img.shape[-1],), np.float64)
+        wsum = np.zeros(u.shape, np.float64)
+        for dx, dy, w in ((0, 0, (1 - fx) * (1 - fy)), (1, 0, fx * (1 - fy)),
+                          (0, 1, (1 - fx) * fy), (1, 1, fx * fy)):
+            xi, yi = x0 + dx, y0 + dy
+            xc, yc = np.clip(xi, 0, W - 1), np.clip(yi, 0, H - 1)
+            good = (xi >= 0) & (xi < W) & (yi >= 0) & (yi < H) & ok[yc, xc]
+            if depth is not None:
+                good &= np.abs(depth[yc, xc] - ref_d) <= tol * ref_d
+            w = np.where(good, w, 0.0)
+            acc += w[..., None] * img[yc, xc]
+            wsum += w
+        got = wsum > 1e-6
+        return np.where(got[..., None], acc / np.maximum(wsum, 1e-6)[..., None], 0.0), got
+
+    def _seen_view(self, background: dict, R: np.ndarray, t: np.ndarray,
+                   coarse: np.ndarray, z_pts: np.ndarray, point_px: np.ndarray,
+                   sky_hole: np.ndarray, d_s: np.ndarray) -> list:
+        """
+        [seen (H,W,3) uint8, seen_sky (H,W) uint8]: the camera's own pixels,
+        resampled instead of splatted (2026-11-27, plan PUSH e).
+
+        The forward splat colours each pixel with ONE point's colour, so a
+        forward move -- which magnifies everything near -- turns the photo into
+        blocks. Here every pixel a lifted point won is carried back through the
+        move at that point's depth into the source photo and sampled there
+        bilinearly, from corners on the same surface only (SEEN_DEPTH_TOL).
+        The source photo is the point cloud's own: each point back at the pixel
+        it was lifted from, so nothing beyond `background` is needed.
+
+        Sky holes are warped at infinity: the ray turned into the source frame
+        (rotation only, as the sky mask itself is decided) and sampled from the
+        source's sky pixels, instead of the median sky colour. seen_sky marks
+        where that sampling found sky. Everywhere else `seen` is the coarse.
+        """
+        H, W = point_px.shape
+        f, cx, cy = self.cfg.focal_length, self.cfg.cx, self.cfg.cy
+        R, t = np.asarray(R, np.float64), np.asarray(t, np.float64)
+        pts, cols = background["point_cloud"], background["colours"]
+        src = np.zeros((H, W, 3), np.float64)
+        src_d = np.zeros((H, W), np.float64)
+        src_ok = np.zeros((H, W), bool)
+        if len(pts):
+            Z = pts[:, 2].astype(np.float64)
+            k = np.flatnonzero(Z > 1e-6)
+            us = np.rint(pts[k, 0] * f / Z[k] + cx).astype(np.int64)
+            vs = np.rint(pts[k, 1] * f / Z[k] + cy).astype(np.int64)
+            inb = (us >= 0) & (us < W) & (vs >= 0) & (vs < H)
+            k, us, vs = k[inb], us[inb], vs[inb]
+            src[vs, us] = cols[k]
+            src_d[vs, us] = Z[k]
+            src_ok[vs, us] = True
+        out = coarse.copy()
+        vv, uu = np.mgrid[0:H, 0:W].astype(np.float64)
+        z = np.where(point_px, z_pts, 1.0).astype(np.float64)
+        Xs = np.stack([(uu - cx) * z / f, (vv - cy) * z / f, z], -1) @ R + t   # R^T x + t
+        m = point_px & (Xs[..., 2] > 0.05)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            su = np.where(m, cx + f * Xs[..., 0] / Xs[..., 2], 0.0)
+            sv = np.where(m, cy + f * Xs[..., 1] / Xs[..., 2], 0.0)
+        rgb, got = self._bilinear(src, src_ok, su, sv, np.where(m, Xs[..., 2], 1.0),
+                                  src_d, self.SEEN_DEPTH_TOL)
+        use = m & got
+        out[use] = np.rint(np.clip(rgb[use], 0, 1) * 255).astype(np.uint8)
+        seen_sky = np.zeros((H, W), bool)
+        sky_src = background.get("sky_mask")
+        sky_cols = background.get("sky_colours")
+        if (sky_src is not None and np.shape(sky_src) == (H, W) and sky_cols is not None
+                and len(sky_cols) and sky_hole.any()):
+            sky_src = np.asarray(sky_src, bool)
+            if int(sky_src.sum()) == len(sky_cols):
+                sky_img = np.zeros((H, W, 3), np.float64)
+                sky_img[sky_src] = sky_cols
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    qu = np.where(sky_hole, cx + f * d_s[..., 0] / d_s[..., 2], 0.0)
+                    qv = np.where(sky_hole, cy + f * d_s[..., 1] / d_s[..., 2], 0.0)
+                rgb, got = self._bilinear(sky_img, sky_src, qu, qv)
+                seen_sky = sky_hole & got
+                out[seen_sky] = np.rint(np.clip(rgb[seen_sky], 0, 1) * 255).astype(np.uint8)
+        return [out, seen_sky.astype(np.uint8)]
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -5036,8 +5777,7 @@ class CoarseBatchBuilder:
                           int(xs.min()), int(xs.max()) + 1))
         return boxes
 
-    def render_raw(self, batch: dict, index: int
-                    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def render_raw(self, batch: dict, index: int) -> tuple:
         """
         Compute (or fetch from cache) the raw coarse render for ONE
         sample at `index` in a collated CARLADataset batch.
@@ -5071,8 +5811,14 @@ class CoarseBatchBuilder:
         seg_np = batch["src_seg"][index, 0].numpy().astype(np.int32)
         instance_np = batch["src_instance"][index, 0].numpy().astype(np.int32)
         actors_meta = json.loads(batch["actors_meta_json"][index])
+        # Config.source_geometry = "estimated" (2026-11-11): the batch's source
+        # maps are the estimators' (CARLADataset._load_estimated), so this is
+        # the scene pipeline2_provenance.scene_from_carla_batch_estimated
+        # builds: no simulator metadata, and the pixels on a depth edge left
+        # out of the lift (Config.real_depth_edge_tau).
+        estimated = getattr(self.cfg, "source_geometry", "gt") == "estimated"
         instance_actor_meta = (
-            actors_meta if self.cfg.instance_ids_match_actor_ids else None
+            actors_meta if self.cfg.instance_ids_match_actor_ids and not estimated else None
         )
         move = CameraMove.decode(batch["delta"][index], self.cfg)
 
@@ -5083,6 +5829,9 @@ class CoarseBatchBuilder:
             "instance_map": np.where(thing_mask, instance_np, 0),
             "confidence":   np.ones_like(depth_np, dtype=np.float32),
         }
+        if estimated:
+            parsed["depth_predicted"] = True
+            parsed = with_depth_edges(parsed, self.cfg)
         scene = self.pipeline.build_scene(parsed, src_np, instance_actor_meta)
         coarse, hole, seg_tgt = self._renderer.render(
             scene["persons"], scene["vehicles"], scene["background"],

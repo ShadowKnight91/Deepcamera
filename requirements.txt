@@ -1,0 +1,42 @@
+# Deep Camera - Pipeline 2: Object-Centric 3D Scene Composition
+#
+# Supported environment: 64-bit CPython 3.10 on Windows or Linux x86_64.
+# CARLA 0.9.15 supplies wheels for this interpreter; it must match the
+# separately running CARLA 0.9.15 simulator used by `collect` mode.
+#
+# The selected PyTorch wheels target CUDA 12.1. Use the CPU or another CUDA
+# index from https://pytorch.org/get-started/previous-versions/ only when the
+# corresponding accelerator is intentionally required.
+--index-url https://download.pytorch.org/whl/cu121
+--extra-index-url https://pypi.org/simple
+
+# Deep learning (the versions are a matched PyTorch/torchvision pair)
+torch==2.2.2
+torchvision==0.17.2
+
+# Image, numerical, and geometric processing
+numpy==1.26.4
+scipy==1.13.1
+scikit-learn==1.5.1
+opencv-python-headless==4.10.0.84
+Pillow==10.4.0
+trimesh==4.4.9
+
+# Depth Anything V2 and Mask2Former inference
+transformers==4.44.2
+huggingface-hub==0.24.6
+tokenizers==0.19.1
+safetensors==0.4.5
+
+# The diffusion stack, pinned 2026-11-14 to what the tests and the local
+# sampling on the Windows PC run (conda env `deepcamera`: Python 3.10,
+# torch 2.11+cu128, transformers 5.16) and what Sol runs (diffusers 0.40,
+# torch 2.13+cu130). The torch / transformers pins above are from Sep 2026
+# and no longer describe either machine: install torch for your CUDA first.
+diffusers==0.40.0
+accelerate==1.6.0
+# peft: UNet LoRA adapter (add_unet_lora in pipeline2_controlnet.py)
+peft==0.20.0
+
+# CARLA client API - required only for `collect` mode
+carla==0.9.15

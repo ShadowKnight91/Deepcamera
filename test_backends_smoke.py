@@ -122,18 +122,7 @@ def test_compositional():
     check("moving FORWARD brings the actor closer (1/z up)",
           a_fwd["tgt_iz"][0, 0] > a0["tgt_iz"][0, 0])
 
-    # Real-stream coarse render: the lifted cloud alone, with target labels.
-    ds = object.__new__(comp.RealStreetDataset)
-    ds.cfg, ds.slc = cfg, slc
-    ds._renderer, ds._bg = rend, p.BackgroundModule(cfg)
-    coarse, hole, seg_t = ds._cheap_coarse(img, parsed["label_map"], parsed["instance_map"],
-                                           parsed["depth_map"], p.CameraMove())
-    non_sky = parsed["label_map"] != 7
-    exact = (coarse == img).all(-1)[non_sky].mean()
-    check("real-stream coarse reproduces the source at a zero move", exact > 0.98, f"{exact:.4f}")
-    check("real-stream coarse returns target labels",
-          (seg_t == parsed["label_map"]).mean() > 0.98)
-    mv = comp.syn_move(comp.sample_syn_delta(slc))
+    mv = comp.syn_move((10.0, 20.0, 1.0))
     check("synthetic moves encode to DELTA_DIM", mv.encode(cfg).numel() == p.DELTA_DIM)
 
     # Flip augmentation with real torch tensors.
@@ -755,8 +744,9 @@ def test_method_recipe_and_fresh_run_guard():
     import tempfile
     from pathlib import Path
     s = comp.SLConfig()
-    check("pixel-space x0 losses are off by default (they caused the blur)",
-          s.w_pixel == 0.0 and s.w_percep == 0.0, f"{s.w_pixel} {s.w_percep}")
+    check("the terms outside the recipe are gone from SLConfig (2026-11-14 cleanup)",
+          not any(hasattr(s, k) for k in ("w_pixel", "w_percep", "w_identity", "w_inverse",
+                                          "w_compose", "w_adv", "real_frac", "amodal_on")))
 
     class Built(Exception):
         pass
@@ -833,8 +823,7 @@ def test_backbone_switches():
     try:
         sys.argv = ["pipeline2_compositional.py", "train", "--data_dir", tmp,
                     "--output_dir", os.path.join(tmp, "out"), "--unet_lora_rank", "128",
-                    "--unfreeze_up_blocks", "--w_identity", "0", "--w_inverse", "0",
-                    "--w_compose", "0"]
+                    "--unfreeze_up_blocks"]
         comp.CompositionalTrainer = FakeTrainer
         try:
             comp.main()
@@ -843,14 +832,12 @@ def test_backbone_switches():
     finally:
         sys.argv, comp.CompositionalTrainer = argv, trainer
     s = seen.get("slc")
-    check("--unfreeze_up_blocks / --unet_lora_rank / consistency weights reach SLConfig",
-          s is not None and s.unet_unfreeze_up_blocks and s.unet_lora_rank == 128
-          and s.w_identity == 0 and s.w_inverse == 0 and s.w_compose == 0,
-          "" if s is None else f"{s.unet_unfreeze_up_blocks} {s.unet_lora_rank} "
-                               f"{s.w_identity} {s.w_inverse} {s.w_compose}")
+    check("--unfreeze_up_blocks / --unet_lora_rank reach SLConfig",
+          s is not None and s.unet_unfreeze_up_blocks and s.unet_lora_rank == 128,
+          "" if s is None else f"{s.unet_unfreeze_up_blocks} {s.unet_lora_rank}")
     d = comp.SLConfig()
-    check("defaults unchanged: up_blocks frozen, consistency on",
-          not d.unet_unfreeze_up_blocks and d.w_identity == 0.5 and d.w_inverse == 0.5)
+    check("defaults unchanged: up_blocks frozen, LoRA rank 16",
+          not d.unet_unfreeze_up_blocks and d.unet_lora_rank == 16)
 
     # 2. up_blocks weights through a checkpoint, with the real unfreeze function
     class ToyUNet(nn.Module):
@@ -901,8 +888,7 @@ def test_backbone_switches():
         me = types.SimpleNamespace(
             history=[], _best_val=1.0, pretrained_model="x", cfg=types.SimpleNamespace(),
             slc=comp.SLConfig(), controlnet=st, composer=st, unc_head=st, unet=a,
-            opt=st, lr_sched=st, ema=st, use_real=False, amodal_head=None,
-            unet_unfrozen_names=names, _unwrap=lambda m: m)
+            opt=st, lr_sched=st, ema=st, unet_unfrozen_names=names, _unwrap=lambda m: m)
         d_ck = comp.CompositionalTrainer._ckpt(me, 3, {})
     finally:
         comp.get_peft_model_state_dict = peft_fn
@@ -937,11 +923,10 @@ def test_backbone_switches():
         batches = [{"src_rgb": torch.zeros(1, 3, 4, 4)} for _ in range(4)]
         me = types.SimpleNamespace(
             slc=slc, cfg=types.SimpleNamespace(d_update_every=1), smoke_steps=0,
-            use_real=False, amodal_head=None, train_loader=batches,
+            train_loader=batches,
             controlnet=mod, composer=mod, unc_head=mod, unet=mod,
             unet_lora_params=[], unet_unfrozen_params=[up],
             accelerator=acc, opt=noop, lr_sched=noop, ema=noop,
-            _consistency_scale=lambda e: 1.0,
             _build_carla_batch=lambda b: (None, None, None, {}, ["n"]),
             _flip_aug=lambda c, t, d_, a_, s_, n: (c, t, d_, a_, s_, n),
             _check_latent_cache=lambda t, n: 1.0,
@@ -950,15 +935,11 @@ def test_backbone_switches():
         out = comp.CompositionalTrainer.train_epoch(me, 1)
         return calls, out, any(x is up for x in clipped)
 
-    on, out_on, clip_on = run_epoch(comp.SLConfig(consistency_every=1))
-    off, out_off, _ = run_epoch(comp.SLConfig(consistency_every=1, w_identity=0.0,
-                                              w_inverse=0.0, w_compose=0.0))
-    check("consistency terms run every consistency step at the default weights",
-          on == {"id": 4, "comp": 4, "enc": 4}, str(on))
-    check("...and are skipped outright (no forward, no source encode) at weight 0",
-          off == {"id": 0, "comp": 0, "enc": 0}
-          and out_off.get("share_ident", 0) == 0 and out_off.get("share_inv", 0) == 0,
-          f"{off} {out_off.get('share_ident')} {out_off.get('share_inv')}")
+    _calls, out_on, clip_on = run_epoch(comp.SLConfig())
+    check("an epoch logs the anchor and NLL terms only (the others are gone)",
+          {k for k in out_on if k.startswith("train_")} == {"train_total", "train_anchor",
+                                                           "train_nll", "train_recon"},
+          str(sorted(k for k in out_on if k.startswith("train_"))))
     check("unfrozen up_blocks are gradient-clipped with the other trainable params", clip_on)
 
     # 4b. --lr_origin_epoch: a resume continues the uninterrupted cosine
@@ -978,19 +959,6 @@ def test_backbone_switches():
     check("...while a plain resume restarts it (the old behaviour, still the default)",
           abs(restarted(0) - full(500)) > 0.05, f"{restarted(0):.4f} vs {full(500):.4f}")
 
-    # 5. probe: regions partition the frame; responses read per region
-    seg = np.zeros((4, 4), np.int32); seg[0, :2] = 1; seg[1, :2] = 2; seg[3] = 7
-    hole = np.zeros((4, 4), np.uint8); hole[3] = 1; hole[1, 0] = 1
-    reg = comp._probe_regions(seg, hole)
-    part = reg["actor"].astype(int) + reg["hole"].astype(int) + reg["seen_other"].astype(int)
-    check("probe regions partition the frame (actor = person/vehicle on SEEN pixels)",
-          (part == 1).all() and int(reg["actor"].sum()) == 3 and not reg["actor"][1, 0],
-          str(part))
-    diff = np.zeros((4, 4), np.float32); diff[reg["actor"]] = 0.2
-    rm = comp._region_means(diff, reg)
-    check("region means put a change on actor pixels where it belongs",
-          abs(rm["actor"] - 51.0) < 1e-3 and rm["hole"] == 0 and rm["seen_other"] == 0,
-          str(rm))
 
 
 def test_cache_tmp_names():

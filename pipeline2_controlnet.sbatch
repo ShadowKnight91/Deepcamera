@@ -34,12 +34,18 @@
 
 # --- environment setup -----------------------------------------------------
 # NOTE: "module load" + "source activate", NOT "conda activate". --export=NONE
-# means this script gets a clean environment regardless of ~/.bashrc.
+# gives a clean environment, unless sbatch --export=ALL,... overrides it.
 set -euo pipefail
 export PYTHONUNBUFFERED=1
 
 module load mamba/latest
+# sbatch --export=ALL,... copies the submitting shell, conda env included. Leave
+# that env first, with nounset off: a compiler package's (de)activate script
+# reads unset variables (20 Nov: flash3d's stopped two jobs here under set -u).
+set +u
+for _ in 1 2 3; do [ "${CONDA_SHLVL:-0}" -gt 0 ] && source deactivate || break; done
 source activate deepcamera
+set -u
 
 # job 62500936: diffusers -> Pillow -> libLerc.so.4 needs GLIBCXX_3.4.29, which
 # resolved to Sol's older SYSTEM libstdc++. Give the env its own and prefer it.
@@ -139,7 +145,66 @@ case "$AMODAL_LIFT" in
        OUT_DIR=${OUT_DIR}_alift ;;
     *) echo "AMODAL_LIFT must be 0 or 1, got '$AMODAL_LIFT'" >&2; exit 1 ;;
 esac
-echo "Amodal lift: $AMODAL_LIFT | args: ${AMODAL_ARGS[*]:-<none>} | checkpoints: $OUT_DIR"
+# ESTIMATED GEOMETRY (2026-11-11, plan Week 3 C: the retrain on estimated
+# geometry). GEOMETRY=estimated trains the baseline on coarse renders lifted
+# from the estimators' maps of each source photo, exactly as
+# pipeline2_compositional.sbatch GEOMETRY=estimated trains the method, so the
+# two meet the same geometry errors. The maps come from $GEOMETRY_CACHE, which
+# pipeline2_estgeo_precompute.sbatch fills first. Same settings as there and as
+# pipeline2_provenance.sbatch: DEPTH_CROSSFIT=<dir>, DEPTH_SCALE=<s>,
+# DEPTH_RULER=<m>, DEPTH_EDGE=<tau>; GEO_TAG=<name> for a second setting.
+#   sbatch --export=ALL,AMODAL_LIFT=1,GEOMETRY=estimated,DEPTH_CROSSFIT=/scratch/vshonnav/deepcamera/depth_ft,DEPTH_SCALE=0.965,DEPTH_EDGE=0.02 pipeline2_controlnet.sbatch
+#     -> checkpoints_cn_v4_alift_est  (vs checkpoints_cn_v4_alift)
+GEOMETRY="${GEOMETRY:-gt}"
+GEOMETRY_CACHE="${GEOMETRY_CACHE:-$PROJECT_DIR/geometry_cache}"
+GEO_ARGS=()
+case "$GEOMETRY" in
+    gt) if [ -n "${DEPTH_CROSSFIT:-}${SEG_CROSSFIT:-}${DEPTH_SCALE:-}${DEPTH_RULER:-}${DEPTH_EDGE:-}" ]; then
+            echo "DEPTH_CROSSFIT / SEG_CROSSFIT / DEPTH_SCALE / DEPTH_RULER / DEPTH_EDGE apply to GEOMETRY=estimated only" >&2
+            exit 1
+        fi ;;
+    estimated)
+        [ -d "$GEOMETRY_CACHE" ] || {
+            echo "MISSING: $GEOMETRY_CACHE -- run pipeline2_estgeo_precompute.sbatch first" >&2; exit 1; }
+        GEO_ARGS=(--geometry estimated --geometry_cache "$GEOMETRY_CACHE")
+        if [ -n "${DEPTH_CROSSFIT:-}" ]; then
+            [ -d "$DEPTH_CROSSFIT" ] || { echo "DEPTH_CROSSFIT: no folder $DEPTH_CROSSFIT" >&2; exit 1; }
+            GEO_ARGS+=(--depth_crossfit "$DEPTH_CROSSFIT")
+        fi
+        if [ -n "${SEG_CROSSFIT:-}" ]; then
+            [ -d "$SEG_CROSSFIT" ] || { echo "SEG_CROSSFIT: no folder $SEG_CROSSFIT" >&2; exit 1; }
+            GEO_ARGS+=(--seg_crossfit "$SEG_CROSSFIT")
+        fi
+        for kv in "DEPTH_SCALE:--depth_global_scale" "DEPTH_RULER:--depth_ruler" \
+                  "DEPTH_EDGE:--depth_edge_tau"; do
+            geo_name=${kv%%:*}; geo_flag=${kv#*:}; geo_val=${!geo_name:-}
+            if [ -n "$geo_val" ]; then
+                case "$geo_val" in
+                    *[!0-9.]*|.*|*.) echo "$geo_name must be a number like 0.965, got '$geo_val'" >&2; exit 1 ;;
+                esac
+                GEO_ARGS+=("$geo_flag" "$geo_val")
+            fi
+        done
+        OUT_DIR=${OUT_DIR}_est${SEG_CROSSFIT:+_sft}${GEO_TAG:+_$GEO_TAG} ;;
+    *) echo "GEOMETRY must be gt or estimated, got '$GEOMETRY'" >&2; exit 1 ;;
+esac
+# VEHICLE-PROXY CUT (2026-11-12; plan, AMODAL TRACK, CUT). PROXY_CARVE=1 trains on
+# coarse renders with each vehicle's proxy mesh cut wherever the source photo
+# saw past it (--proxy_carve): the box no longer stands in front of people the
+# photo showed, or of the bodies the completer drew. The setting has its own
+# coarse-cache key (..p1..), is saved in the checkpoint, and every evaluation of
+# the run renders the same way. Give both refiners the same setting.
+#   sbatch --export=ALL,AMODAL_LIFT=1,GEOMETRY=estimated,DEPTH_CROSSFIT=/scratch/vshonnav/deepcamera/depth_ft,DEPTH_SCALE=0.965,DEPTH_EDGE=0.02,PROXY_CARVE=1 pipeline2_controlnet.sbatch
+#     -> checkpoints_cn_v4_alift_est_pc
+PROXY_CARVE="${PROXY_CARVE:-0}"
+CARVE_ARGS=()
+case "$PROXY_CARVE" in
+    0) ;;
+    1) CARVE_ARGS=(--proxy_carve)
+       OUT_DIR=${OUT_DIR}_pc ;;
+    *) echo "PROXY_CARVE must be 0 or 1, got '$PROXY_CARVE'" >&2; exit 1 ;;
+esac
+echo "Amodal lift: $AMODAL_LIFT | geometry: $GEOMETRY | args: ${AMODAL_ARGS[*]:-<none>} ${GEO_ARGS[*]:-} ${CARVE_ARGS[*]:-} | checkpoints: $OUT_DIR"
 
 if [ ! -d "$PERSIST_DATA" ]; then
     echo "MISSING: $PERSIST_DATA -- copy the carla_data_v4 collection to Sol first" >&2
@@ -166,7 +231,7 @@ cfg = Config()
 required = ['lambda_recon', 'hole_pixel_weight', 'camera_actor_bias_k', 'unet_lora_rank',
             'unet_unfrozen_lr', 'cond_dropout_prob', 'cfg_guidance_scale', 'ema_decay',
             'validate_every', 'eval_n_samples', 'cn_lr_decay', 'cn_lr_min_frac',
-            'known_blend', 'coarse_cache_version']
+            'known_blend', 'coarse_cache_version', 'source_geometry', 'proxy_carve']
 missing = [f for f in required if not hasattr(cfg, f)]
 if missing:
     raise SystemExit(f'Config on Sol is missing fields the current code needs: {missing} '
@@ -239,14 +304,24 @@ echo "=================================="
 # first job must render (and therefore load) everything. Decided here per
 # sample, not guessed: lean only when every train+val sample is cached.
 echo "== coarse cache coverage =="
-CACHE_WARM=$(cd "$PROJECT_DIR" && python - "$PERSIST_DATA" "$PERSIST_CACHE" "${AMODAL_ARGS[1]:-}" <<'PYEOF'
+CACHE_WARM=$(cd "$PROJECT_DIR" && python - "$PERSIST_DATA" "$PERSIST_CACHE" "${AMODAL_ARGS[1]:-}" \
+        "$GEOMETRY" "$GEOMETRY_CACHE" "${DEPTH_CROSSFIT:-}" "${DEPTH_SCALE:-}" "${DEPTH_RULER:-}" \
+        "${DEPTH_EDGE:-}" "$PROXY_CARVE" "${SEG_CROSSFIT:-}" <<'PYEOF'
 import os, sys
-from pipeline2_carla_v2 import Config, CARLADataset
+from pipeline2_carla_v2 import Config, CARLADataset, enable_estimated_geometry
 cfg = Config()
-data, cache, completer = sys.argv[1:4]
+data, cache, completer, geometry, geo_cache, xf, scale, ruler, edge, carve, sx = sys.argv[1:12]
 cfg.amodal_completer = completer or None   # the key the trainer will read (v7ac<hash>)
+cfg.proxy_carve = carve == "1"             # ...with p1 under PROXY_CARVE=1
 names = [d.name for sp in ("train", "val")
          for d in CARLADataset(data, cfg, split=sp, lean=True).samples]
+num = lambda s: float(s) if s else None
+# ...plus the geometry's hash under GEOMETRY=estimated (v..g<hash>): set after
+# the sample list is read, which needs no source maps.
+enable_estimated_geometry(cfg, geometry, geo_cache if geometry == "estimated" else None,
+                          depth_crossfit=xf or None, depth_global_scale=num(scale),
+                          depth_ruler=num(ruler), depth_edge_tau=num(edge),
+                          seg_crossfit=sx or None)
 v = cfg.coarse_cache_key()
 miss = sum(not os.path.isfile(os.path.join(cache, f"{n}_v{v}.npz")) for n in names)
 print(1 if names and miss == 0 else 0)
@@ -295,6 +370,8 @@ python pipeline2_controlnet.py train \
     --mixed_precision bf16 \
     --no_compile \
     ${AMODAL_ARGS[@]+"${AMODAL_ARGS[@]}"} \
+    ${GEO_ARGS[@]+"${GEO_ARGS[@]}"} \
+    ${CARVE_ARGS[@]+"${CARVE_ARGS[@]}"} \
     ${LEAN_ARGS[@]+"${LEAN_ARGS[@]}"} ${RESUME_ARGS[@]+"${RESUME_ARGS[@]}"} 2>&1 | tee "$PREFLIGHT_LOG"
 if ! grep -q "PREFLIGHT_OK" "$PREFLIGHT_LOG"; then
     echo "PRE-FLIGHT DID NOT REPORT PREFLIGHT_OK -- it ran no step, or the" >&2
@@ -346,6 +423,13 @@ if [ "$CACHE_WARM" = "1" ]; then
 else
     rsync -a "$PERSIST_DATA/" "$LOCAL/carla_data/"   # ~40 GB
     DATA_DIR="$LOCAL/carla_data"
+    if [ "$GEOMETRY" = "estimated" ]; then
+        # A cold cache loads every sample's estimator maps (its source maps)
+        # all run long, so they are staged like the data. The staged copy goes
+        # AFTER GEO_ARGS on the command line, where the later flag wins.
+        rsync -a "$GEOMETRY_CACHE/" "$LOCAL/geometry_cache/"
+        GEO_ARGS+=(--geometry_cache "$LOCAL/geometry_cache")
+    fi
 fi
 CACHE_DIR="$LOCAL/coarse_cache"
 df -h "$LOCAL"
@@ -415,6 +499,8 @@ python pipeline2_controlnet.py train \
     --cond_dropout_prob 0.1 \
     --cfg_guidance_scale 3.0 \
     ${AMODAL_ARGS[@]+"${AMODAL_ARGS[@]}"} \
+    ${GEO_ARGS[@]+"${GEO_ARGS[@]}"} \
+    ${CARVE_ARGS[@]+"${CARVE_ARGS[@]}"} \
     ${LEAN_ARGS[@]+"${LEAN_ARGS[@]}"} ${RESUME_ARGS[@]+"${RESUME_ARGS[@]}"}
     # JUDGING THIS RUN, in order:
     #  (0) "Sampled eval (best.pt rule vggp_sharp ...)" every 5 epochs: the

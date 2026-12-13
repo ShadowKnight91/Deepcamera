@@ -551,6 +551,157 @@ class CompleterData(torch.utils.data.Dataset):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+#  REAL PEOPLE WITH PASTED OCCLUDERS (2026-11-14, idea 3: the "why a simulator"
+#  evidence). Any folder of real street photos, no annotations: the scene's
+#  own estimators find people who stand WHOLE in the photo, and
+#  synthetic_example hides part of each behind a pasted occluder, the target
+#  being the person as photographed (pix2gestalt / WALT-style supervision).
+#  Train with it, without it, or with it alone, and score all three on the
+#  simulator's natural occlusions AND on held-out real people: what the
+#  simulator buys over pasted occluders, measured.
+# ─────────────────────────────────────────────────────────────────────────────
+REAL_PREP_FORMAT = 1
+REAL_VAL_EVERY = 5          # the last fifth of the photos (by name) is held out for validation
+REAL_MIN_ASPECT = 1.5       # standing: this many times taller than wide
+REAL_MAX_NEAR_RIM = 0.10    # at most this share of a person's outline touches something nearer
+REAL_GROUND = (3, 4, 6)     # road, sidewalk, terrain under the feet
+
+
+def whole_people(rgb: np.ndarray, depth: np.ndarray, labels: np.ndarray, inst: np.ndarray,
+                 valid: Optional[np.ndarray] = None, ground: bool = True) -> List[int]:
+    """Instance ids of the people a photo shows WHOLE, as far as its own maps
+    can tell: at least 4 x MIN_VISIBLE_PX pixels, standing-shaped, the box
+    inside the valid rows with a pixel to spare, ground under the feet (unless
+    ground=False), and at most REAL_MAX_NEAR_RIM of the outline against
+    something nearer (another person or a car in front would make the target
+    an incomplete body)."""
+    H, W = labels.shape
+    valid = np.ones((H, W), bool) if valid is None else valid
+    out = []
+    for iid in np.unique(inst[labels == 1]):
+        if iid <= 0:
+            continue
+        m = (inst == iid) & (labels == 1)
+        if int(m.sum()) < 4 * MIN_VISIBLE_PX:
+            continue
+        x0, y0, x1, y1 = visible_box(m)
+        if (y1 - y0) < REAL_MIN_ASPECT * (x1 - x0):
+            continue
+        rows = np.nonzero(valid.any(1))[0]
+        if x0 <= 1 or x1 >= W - 1 or rows.size == 0 or y0 <= rows[0] + 1 or y1 >= rows[-1]:
+            continue
+        below = labels[y1:min(H, y1 + 3), x0:x1]
+        if below.size == 0 or (ground and float(np.isin(below, REAL_GROUND).mean()) < 0.5):
+            continue
+        zc = float(np.median(depth[m]))
+        rim = (np.pad(m, 1)[2:, 1:-1] | np.pad(m, 1)[:-2, 1:-1]
+               | np.pad(m, 1)[1:-1, 2:] | np.pad(m, 1)[1:-1, :-2]) & ~m
+        if float(nearer_than(depth, zc, m)[rim].mean()) > REAL_MAX_NEAR_RIM:
+            continue
+        out.append(int(iid))
+    return out
+
+
+def prepare_real_people(image_dir: str, out_dir: str, parse_scale: int = 2,
+                        every: int = 1, ground: bool = True) -> dict:
+    """Run the estimators once over a folder of photos (pipeline2_provenance's
+    letterbox_photo: the canvas, people-as-rulers depth) and keep, per photo
+    with at least one whole person, <out_dir>/<photo>.npz: rgb, depth, labels,
+    instances, valid, and the ids of the whole people. every > 1 keeps every
+    N-th photo by name (video frames: consecutive ones repeat the same people);
+    ground=False drops the ground-underfoot test (an indoor floor is not a
+    Cityscapes road)."""
+    from pipeline2_carla_v2 import Config, Pipeline2
+    from pipeline2_provenance import letterbox_photo, default_band, _read_photo
+    cfg = Config()
+    band = default_band(cfg)
+    parts = Pipeline2(refinement_model=None, cfg=cfg, device="cpu")
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    files = sorted(f for f in Path(image_dir).iterdir()
+                   if f.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"))[::max(1, int(every))]
+    kept = people = 0
+    for f in files:
+        rgb = _read_photo(f)
+        if rgb is None:
+            continue
+        canvas, parsed = letterbox_photo(rgb, cfg, band, parts, parse_scale)
+        lab = np.asarray(parsed["label_map"]).astype(np.int32)
+        inst = np.asarray(parsed["instance_map"]).astype(np.int32)
+        depth = np.asarray(parsed["depth_map"]).astype(np.float32)
+        ids = whole_people(canvas, depth, lab, inst, parsed.get("valid"), ground=ground)
+        if not ids:
+            continue
+        np.savez_compressed(out / f"{f.stem}.npz", format=np.int32(REAL_PREP_FORMAT),
+                            rgb=canvas, depth=depth.astype(np.float16), labels=lab.astype(np.uint8),
+                            inst=inst, valid=np.asarray(parsed["valid"]), people=np.asarray(ids, np.int32),
+                            focal=np.float32(cfg.focal_length))
+        kept += 1
+        people += len(ids)
+    info = {"photos": len(files), "kept": kept, "whole_people": people, "every": int(every),
+            "ground": bool(ground)}
+    (out / "prepared.json").write_text(json.dumps(info, indent=2))
+    log.info(f"prepare_real_people: {json.dumps(info)} -> {out}")
+    return info
+
+
+class RealPeopleData(torch.utils.data.Dataset):
+    """prepare_real_people's photos, the LAST 1/REAL_VAL_EVERY of them by name
+    held out for validation: a contiguous block, so frames of one video (the
+    Mall dataset: the same people in consecutive frames) never put a person in
+    both splits. Each whole person behind a synthetic occluder
+    (synthetic_example); train draws new occluders every epoch, val a fixed
+    draw per photo."""
+
+    def __init__(self, prep_dir: str, split: str = "train", max_per_sample: int = 12):
+        files = sorted(Path(prep_dir).glob("*.npz"))
+        n_val = max(1, len(files) // REAL_VAL_EVERY) if len(files) > 1 else 0
+        self.files = files[len(files) - n_val:] if split == "val" else files[:len(files) - n_val]
+        if not self.files:
+            raise SystemExit(f"{prep_dir}: no prepared {split} photos (run prepare_real first)")
+        self.train, self.max_per_sample = split == "train", max_per_sample
+
+    def __len__(self):
+        return len(self.files)
+
+    def __getitem__(self, i: int) -> List[dict]:
+        rng = (np.random.default_rng([int(torch.initial_seed() % (2 ** 32)), i]) if self.train
+               else np.random.default_rng([54321, i]))
+        with np.load(self.files[i]) as z:
+            rgb, depth, inst = z["rgb"], z["depth"].astype(np.float32), z["inst"]
+            ids, focal = z["people"], float(z["focal"])
+        out = []
+        for iid in ids:
+            ex = None
+            for _try in range(4):             # a draw can hide too little or too much
+                ex = synthetic_example(rgb, depth, inst == int(iid), focal, rng)
+                if ex is not None:
+                    break
+            if ex is not None:
+                out.append(ex)
+        if len(out) > self.max_per_sample:
+            out = [out[k] for k in rng.choice(len(out), self.max_per_sample, replace=False)]
+        return out
+
+
+class _Mixed(torch.utils.data.Dataset):
+    """The simulator's frames plus real photos at `frac` of the items (the real
+    ones cycled), or the real ones alone (frac 1)."""
+
+    def __init__(self, sim, real, frac: float):
+        self.sim, self.real = sim, real
+        n_sim = 0 if (sim is None or frac >= 1.0) else len(sim)
+        self.n_sim = n_sim
+        self.n_real = len(real) if n_sim == 0 else int(round(n_sim * frac / (1.0 - frac)))
+
+    def __len__(self):
+        return self.n_sim + self.n_real
+
+    def __getitem__(self, i: int):
+        return self.sim[i] if i < self.n_sim else self.real[(i - self.n_sim) % len(self.real)]
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 #  TRAIN / VALIDATE
 # ─────────────────────────────────────────────────────────────────────────────
 def _psnr(sse: float, n: float) -> Optional[float]:
@@ -604,12 +755,23 @@ def _loader(ds, batch, workers, shuffle):
 
 
 def train(amodal_dir: str, output: str, epochs: int = 20, batch_samples: int = 8,
-          lr: float = 2e-4, workers: int = 8, seed: int = 0, max_steps: int = 0) -> dict:
+          lr: float = 2e-4, workers: int = 8, seed: int = 0, max_steps: int = 0,
+          real_people: Optional[str] = None, real_frac: float = 0.0) -> dict:
     """Train on the train towns, validate on Town02 every epoch, keep the
-    epoch with the best hidden-part IoU at `output` (+ output.json)."""
+    epoch with the best hidden-part IoU at `output` (+ output.json).
+    real_people (prepare_real_people's folder) with real_frac in (0, 1): that
+    share of the items are real people behind pasted occluders; real_frac 1:
+    real people only (the simulator-free control). Model selection stays on
+    the simulator's natural occlusions (Town02)."""
     torch.manual_seed(seed)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     tr = CompleterData(amodal_dir, "train", train=True)
+    if real_people and real_frac > 0:
+        if not 0.0 < real_frac <= 1.0:
+            raise SystemExit("--real_frac must be in (0, 1]")
+        tr = _Mixed(tr, RealPeopleData(real_people, "train"), real_frac)
+        log.info(f"completer: real people behind pasted occluders at {real_frac:.0%} of the items "
+                 f"({tr.n_real} real / {tr.n_sim} simulator)")
     va = CompleterData(amodal_dir, "val", train=False)
     tl, vl = _loader(tr, batch_samples, workers, True), _loader(va, batch_samples, workers, False)
     net = CompleterNet().to(dev)
@@ -657,17 +819,22 @@ def train(amodal_dir: str, output: str, epochs: int = 20, batch_samples: int = 8
         if max_steps and step >= max_steps:
             break
     with open(str(output) + ".json", "w") as f:
-        json.dump({"checkpoint": str(output), "hash": file_tag(output), "val": best_val}, f, indent=2)
+        json.dump({"checkpoint": str(output), "hash": file_tag(output), "val": best_val,
+                   "real_people": real_people, "real_frac": real_frac}, f, indent=2)
     return best_val
 
 
-def validate(checkpoint: str, amodal_dir: str, split: str = "val", workers: int = 8,
-             output: Optional[str] = None) -> dict:
+def validate(checkpoint: str, amodal_dir: Optional[str], split: str = "val", workers: int = 8,
+             output: Optional[str] = None, real_people: Optional[str] = None) -> dict:
+    """On the simulator's natural occlusions (amodal_dir's split), or with
+    real_people on the held-out real photos behind pasted occluders."""
     c = AmodalCompleter(checkpoint, device=torch.device("cuda" if torch.cuda.is_available()
                                                         else "cpu"))
-    met = evaluate(c.net, _loader(CompleterData(amodal_dir, split, train=False), 8, workers, False),
-                   c.device)
-    met.update(checkpoint=checkpoint, hash=c.tag, split=split)
+    ds = (RealPeopleData(real_people, "val") if real_people
+          else CompleterData(amodal_dir, split, train=False))
+    met = evaluate(c.net, _loader(ds, 8, workers, False), c.device)
+    met.update(checkpoint=checkpoint, hash=c.tag,
+               split=f"real_people:{real_people}" if real_people else split)
     log.info(f"completer on {split}: {json.dumps(met)}")
     if output:
         with open(output, "w") as f:
@@ -831,19 +998,38 @@ def main():
     t.add_argument("--workers", type=int, default=8)
     t.add_argument("--seed", type=int, default=0)
     t.add_argument("--max_steps", type=int, default=0, help="stop early (a smoke run)")
+    t.add_argument("--real_people", default=None,
+                   help="prepare_real's folder: real people behind pasted occluders")
+    t.add_argument("--real_frac", type=float, default=0.0,
+                   help="share of the items that are real people (1 = real only, the control)")
     v = sub.add_parser("validate", help="score a checkpoint on a split")
     v.add_argument("--checkpoint", required=True)
-    v.add_argument("--amodal_dir", required=True)
+    v.add_argument("--amodal_dir", default=None)
     v.add_argument("--split", default="val", choices=["val", "test"])
     v.add_argument("--workers", type=int, default=8)
     v.add_argument("--output", default=None)
+    v.add_argument("--real_people", default=None,
+                   help="score on prepare_real's held-out photos instead")
+    r = sub.add_parser("prepare_real", help="find whole people in a folder of street photos")
+    r.add_argument("--image_dir", required=True)
+    r.add_argument("--out_dir", required=True)
+    r.add_argument("--every", type=int, default=1,
+                   help="keep every N-th photo by name (video frames repeat their people)")
+    r.add_argument("--no_ground", action="store_true",
+                   help="do not require ground under the feet (indoor floors)")
     sub.add_parser("selftest", help="CPU, no data")
     a = ap.parse_args()
     if a.mode == "train":
         train(a.amodal_dir, a.output, epochs=a.epochs, batch_samples=a.batch_samples, lr=a.lr,
-              workers=a.workers, seed=a.seed, max_steps=a.max_steps)
+              workers=a.workers, seed=a.seed, max_steps=a.max_steps,
+              real_people=a.real_people, real_frac=a.real_frac)
     elif a.mode == "validate":
-        validate(a.checkpoint, a.amodal_dir, a.split, workers=a.workers, output=a.output)
+        if not (a.amodal_dir or a.real_people):
+            raise SystemExit("validate needs --amodal_dir or --real_people")
+        validate(a.checkpoint, a.amodal_dir, a.split, workers=a.workers, output=a.output,
+                 real_people=a.real_people)
+    elif a.mode == "prepare_real":
+        prepare_real_people(a.image_dir, a.out_dir, every=a.every, ground=not a.no_ground)
     else:
         raise SystemExit(selftest())
 

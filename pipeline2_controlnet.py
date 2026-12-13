@@ -193,6 +193,11 @@ from pipeline2_carla_v2 import (
     apply_saved_frontend,
     enable_amodal_completer,
     check_resume_frontend,
+    # 2026-11-11: --geometry estimated, the retrain on the estimators' maps.
+    add_geometry_args,
+    enable_estimated_geometry,
+    add_renderer_args,
+    enable_proxy_carve,
     CARLADataset,
     Pipeline2,
     CoarseBatchBuilder,
@@ -332,7 +337,6 @@ def unfreeze_unet_up_blocks(unet: UNet2DConditionModel) -> List[str]:
     return names
 
 
-@torch.no_grad()
 def sample_novel_view(vae: AutoencoderKL, unet: UNet2DConditionModel,
                        controlnet: ControlNetModel, delta_encoder: "DeltaEncoder",
                        noise_scheduler: DDPMScheduler, device, weight_dtype,
@@ -479,7 +483,14 @@ def sample_novel_view(vae: AutoencoderKL, unet: UNet2DConditionModel,
             w = known_mask * known_blend
             latents = latents * (1.0 - w) + anchor * w
 
-    images = vae.decode(latents / vae.config.scaling_factor, return_dict=False)[0]
+    if getattr(vae, "prov_decoder", None) is not None:
+        # 23 Nov: a provenance decoder hung on the autoencoder (prov_decoder.attach)
+        # decodes with the conditioning image at full resolution. Without one,
+        # this is SD's decoder exactly as before.
+        from prov_decoder import decode_latents
+        images = decode_latents(vae, latents, cond_image).float()
+    else:
+        images = vae.decode(latents / vae.config.scaling_factor, return_dict=False)[0]
     images = (images / 2 + 0.5).clamp(0, 1)
     images = (images.permute(0, 2, 3, 1).float().cpu().numpy() * 255).astype(np.uint8)
     return images
@@ -3309,6 +3320,11 @@ def parse_args():
                                "baseline is refined from the SAME completed coarse render. "
                                "Keys the coarse cache by its hash and is saved in the "
                                "checkpoint, so evaluation renders the same way. Off when absent.")
+    # ESTIMATED GEOMETRY (2026-11-11, plan Week 3 C): train on coarse renders
+    # lifted from the estimators' maps, as the compositional run is, so the
+    # baseline meets the same geometry errors. Same flags as eval_all's.
+    add_geometry_args(train_p)
+    add_renderer_args(train_p)
 
     infer_p = subparsers.add_parser("infer", help="Run inference on a single image")
     infer_p.add_argument("--checkpoint", required=True,
@@ -3425,7 +3441,16 @@ def main():
         if args.known_blend is not None:
             cfg.known_blend = args.known_blend
         # Before the trainer: its coarse and latent caches are keyed by it.
+        # before the completer and the geometry: their log lines print the cache key
+        enable_proxy_carve(cfg, args.proxy_carve)
         enable_amodal_completer(cfg, args.amodal_completer)
+        # ...and by the source geometry. After the completer, so the key it
+        # logs is the one the caches use.
+        enable_estimated_geometry(
+            cfg, args.geometry, args.geometry_cache, depth_crossfit=args.depth_crossfit,
+            depth_global_scale=args.depth_global_scale, depth_ruler=args.depth_ruler,
+            depth_edge_tau=args.depth_edge_tau, camera_height=args.camera_height,
+            seg_crossfit=args.seg_crossfit)
 
         trainer = ControlNetTrainer(
             cfg, args.data_dir, args.output_dir,

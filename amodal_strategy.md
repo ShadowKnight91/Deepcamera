@@ -76,6 +76,7 @@ Run `eval_amodal --coarse_only` with the completer's output replaced by ground t
     - With the true mask and colours, hidden parts still score 4.8 dB below all people's visible parts (20.08), and 2.9 dB below the same people's visible parts (15.46 vs 18.38).
     - Even under the oracle, only 27% of hidden-part pixels are drawn by the completion. 38% show some person's visible billboard in the wrong place, and 34% are not drawn as a person at all.
     - This split barely moves with rotation: 24–30% drawn by the completion in every bin.
+    - **Corrected 12 Nov (F2):** the hidden part scores low mostly because the vehicle's proxy mesh and the splat are drawn over it, not because the billboard is flat. The "visible billboard in the wrong place" is the person's own points spilled by the 2 px splat; much of the "not drawn as a person" is the vehicle's box.
   - **Rules: yes.** `allowed` keeps 60% of the true hidden pixels, and the window removes nothing beyond that. So 40% of what occlusion hides can never be painted, by any completer.
     - **Corrected by B2:** almost all of that 40% is a ground-truth outline band, not occlusion. See the B2 result.
   - **Caveats:**
@@ -190,9 +191,73 @@ This is a better instrument for finding 3, not a way to inflate scores.
 - the strict hidden part (`occluded_strict`, the ground truth's outline band removed);
 - low-frequency PSNR (both images blurred with sigma 3 px), next to VGG.
 
-**Still to build:**
-- silhouette recall: a person segmenter on the generated view (Week 2–3);
-- hidden-limb keypoints: need the skeletons the fresh-town capture records (`fresh_town_capture_plan.md`).
+**Built 12 Nov** (`eval_amodal --silhouette`, `coarse_amodal --silhouette`; paired in `compare_amodal`):
+- **Silhouette recall.** The panoptic segmenter the front-end already uses (Mask2Former, Cityscapes) labels the generated view, the coarse render and the real target photo. Each actor records, per part, how many of the part's pixels are given its own class, and the best IoU of one segment with its whole target mask. The real photo's numbers are the ceiling.
+- **Hidden limbs.** With `skeletons.npz`: the body bones the target shows on the walker (hands, fingers and the root left out), found or not as a person pixel within 1 px, split by what the source photo showed of each bone: hidden, shown, or out of frame. No pose model is needed, and bones sit inside the body, so this row has no outline band.
+- **Hidden parts from estimated geometry.** `eval_amodal --geometry estimated` lifts the photo from the estimators (the same cache and flags as `eval_all`). The scored people and their hidden parts stay the ground truth's, so the two geometries pair person for person.
+- **Not yet run on a refined image.** The first numbers are coarse-only, from the capture PC (below). Val and Town05 have no skeletons, so the limb row is tested on synthetic fixtures and will first be read on the fresh town, unless a val capture with skeletons is made.
+
+**First read, val, coarse render, the first 400 frames, ground-truth geometry (12 Nov; `report/splat_check.py`).** Silhouette recall on strictly hidden person pixels: 33% with no completion, 47% with the oracle completion, 84% in the real photo. So the segmenter is a usable judge at this size (the declared floor was 70%), and the oracle leaves a wide gap.
+
+**On refined images (13 Nov, jobs 1165630 and 1165632; all of val, ground-truth geometry, 1 seed, 166 people with a strict hidden part).**
+
+| Val, strict hidden person parts, refined image | Silhouette recall | PSNR | Per person, minus plain ControlNet (PSNR) |
+|---|---|---|---|
+| ControlNet | 48.0% | 12.74 | |
+| ControlNet + completer | 56.0% | 14.82 | +1.25 [+0.86, +1.68] |
+| Method | 53.0% | 13.55 | +0.25 [−0.13, +0.61] |
+| Method + completer | 61.7% | 15.49 | +1.50 [+1.03, +2.01] |
+| The real photo | 84.7% | | |
+
+- **The trained completer, coarse render:** silhouette recall 37.8% → 56.2%, per person +0.112 [+0.078, +0.146]; PSNR +1.78 [+1.33, +2.24]. Swapping in the true mask, or the true mask and colours, moves recall by −0.02 (not significant): on silhouettes too the completer is at its ceiling.
+- **The refiners draw bodies the coarse render lacks:** 37.8% → 48–53% with no completer. With the completer ControlNet stays at the coarse render's 56%; the method reaches 62%.
+- **The full method against plain ControlNet** is the one row where every measure clears zero: PSNR +1.50 [+1.03, +2.01], low-frequency PSNR +2.00 [+1.16, +2.80], silhouette recall +0.085 [+0.024, +0.141]. On people at least 20% hidden: +1.53 dB and +0.080.
+- **The method alone** is not significantly ahead of ControlNet on hidden parts (+0.25 [−0.13, +0.61]).
+- **Not measured yet:** method + completer against ControlNet + completer as a pair, and all of this under estimated geometry.
+
+### F2. What covers the hidden part (12 Nov)
+
+All on val, the first 400 frames, ground-truth geometry, the coarse render with the oracle completion (`--oracle mask_rgb`), run on the capture PC. Each reading was declared in `new_weekly_plan.txt` (SPLAT, COVER, PROXY) before its output was read.
+
+- **A smaller splat alone buys nothing** (`report/splat_check.py`). The renderer writes each lifted point over a 2 px disc, so nearer surfaces grow by 2 px. With radius 2, 1 and 0 the oracle completion is drawn on 28.8%, 38.1% and 47.5% of the hidden pixels, but its PSNR there stays at 15.9 dB: what a smaller splat uncovers, it loses again to holes. A radius of 0 also costs the parts the photo did show 1.3 dB on people and 2.8 dB on vehicles.
+- **What is drawn on the hidden part instead of the completion** (`report/hidden_cover.py`; 187 people, 11,341 strict hidden pixels, the renderer as trained on):
+
+  | The coarse render draws | Share of the hidden pixels |
+  |---|---|
+  | The completion | 28.8% |
+  | A vehicle | 28.9% (1.2% without the vehicles' proxy meshes: it is the mesh, not the car's own pixels) |
+  | The same person's observed points, spilled by the splat | 24.5% (5% at radius 0) |
+  | Background or another person | 13.3% |
+  | A hole | 4.5% |
+
+  The oracle had painted the source pixel for 90% of them, so its own rules are not the cap either. Without the meshes the completion reaches 49%; without the meshes and with no spill, 72%.
+- **The flat billboard is not the main limit.** Under a tenth of the hidden pixels are lost to a hole or to background, which is all a 3D body (E) could win back. About half are lost to the vehicle's stand-in box and to the splat. This replaces the 30 Oct reading in B, which had moved E up.
+- **What the vehicle meshes cost** (`report/proxy_check.py`; the same frames scored without them):
+
+  | Person, strict hidden part, with the oracle | With the meshes | Without |
+  |---|---|---|
+  | Pooled PSNR | 15.89 | 17.56 |
+  | Pooled low-frequency PSNR | 19.02 | 23.94 |
+  | Silhouette recall (real photo 83.7%) | 46.7% | 73.4% |
+  | Per person, paired | | PSNR +0.35 [−0.04, +0.84], silhouette recall +0.11 [+0.03, +0.20] |
+
+  Without a completion, leaving the meshes out also lifts what the photo did show: people's visible parts by +0.55 [+0.37, +0.76] dB per person and vehicles' by +0.36 [+0.26, +0.48]. It costs vehicles' unseen sides −0.45 [−0.62, −0.29] dB (covered 51% → 16%), which is what the mesh is for.
+- **The fix this points to: cut the proxy, do not drop it.** A point of the vehicle's mesh whose source pixel shows something farther cannot be part of the car: the photo saw past it. Removing those points keeps the far sides the mesh exists for and stops it standing in front of people the photo showed, or of bodies the completion drew.
+- **Built and measured 12 Nov: `Config.proxy_carve`** (off by default; `--proxy_carve`, `PROXY_CARVE=1`; `report/cut_check.py`, all 800 val frames, declared in `new_weekly_plan.txt`, CUT and TOLERANCE).
+
+  | Coarse render, cut minus no cut, per actor | Ground-truth geometry | Estimated geometry (base depth, ruler) |
+  |---|---|---|
+  | People's visible parts | **+0.47 [+0.36, +0.59] dB** | −0.03 [−0.07, +0.00] |
+  | Vehicles' visible parts | +0.42 [+0.34, +0.50] | −0.04 [−0.07, −0.01] |
+  | Vehicles' unseen sides (what the mesh is for) | −0.02 [−0.07, +0.04] | −0.11 [−0.17, −0.07] |
+  | Hidden person parts, oracle: silhouette recall | +0.04 [+0.01, +0.07] (55% → 60% pooled) | not measurable here |
+  | Hidden person parts, oracle: low-frequency PSNR | +0.56 [+0.18, +1.00] | not measurable here |
+
+  - On ground-truth geometry it passes its declared reading. On the estimated geometry that could be tried on the capture PC it does nothing, so by the declared reading it stays off for the estimated-geometry pair, and the retrain goes ahead on the renderer as it is.
+  - With the cut the completion is drawn on 38% of the hidden pixels (29% before, 49% with no mesh at all). The vehicle share that is left, 16%, is the box's far corners: behind the car's visible surface, where the photo has no say. Only a rounder proxy would remove them.
+  - With predicted depth the cut uses one cautious rule: cut only when the photo's depth is farther than the point by more than max(0.3 m, 15%). The first, tighter rule cost vehicles' unseen sides 0.16 dB there.
+  - Open: the retrain's own depth is the fine-tuned model, with half the base model's error. `pipeline2_cut_check.sbatch` measures the cut there with the trained completer (coarse only, about 3 h).
+- **Limits of this evidence:** the cover breakdown is from 400 frames and 94 people with a scored hidden part; the hidden-part rows use the oracle, not the trained completer (its checkpoint is on Sol); everything is a coarse render, not a refined image. My guess on 12 Nov that estimated boxes would make the meshes cost more was wrong on the one estimated setting tried: there the cut changed nothing.
 
 ### G. Stretch
 

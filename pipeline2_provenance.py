@@ -169,7 +169,7 @@ import logging
 import contextlib
 from pathlib import Path
 from dataclasses import dataclass, field, replace as _dc_replace
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -201,6 +201,23 @@ from pipeline2_carla_v2 import (
     lift_view_into_background,
     LIFTED_GROUND_LABEL,
     LIFTED_STRUCTURE_LABEL,
+    # 2026-11-11: what an estimated scene depends on, the calibration applied on
+    # load and the estimator cache's file format live in pipeline2_carla_v2.py,
+    # where the training set reads the same cache (Config.source_geometry).
+    ESTGEO_VERSION,
+    EST_KEYS,
+    CALIBRATION_CFG,
+    geometry_tag,
+    raw_geometry_cfg,
+    with_depth_edges,
+    calibrate_estimated,
+    depth_model_for,
+    seg_model_for,
+    estimator_cache_folder,
+    photo_from_tensor,
+    photo_sha1,
+    read_estimator_cache,
+    write_estimator_cache,
 )
 from pipeline2_controlnet import (
     DEFAULT_PRETRAINED_MODEL,
@@ -338,6 +355,42 @@ CONTRACT_MANIFEST = [
      "--depth_crossfit: the estimator cache keyed by the folds' weights"),
     ("pipeline2_carla_v2", "Config.depth_crossfit_dir", "exists", None,
      "--depth_crossfit (an older copy predicts every frame with Config.depth_model_id)"),
+    # 2026-11-25: another model's depth maps (flash3d_carla.py export_depth: UniDepth).
+    ("pipeline2_carla_v2", "Config.depth_dir", "exists", None,
+     "--depth_dir (an older copy would lift every frame with Config.depth_model_id)"),
+    ("pipeline2_carla_v2", "export_depth_model", "exists", None,
+     "--depth_dir: the estimator cache keyed by the maps' model"),
+    # 2026-11-11: training on estimated geometry (plan Week 3 C). The estimator
+    # cache's folder, file format and calibration are pipeline2_carla_v2's, so
+    # the training set and this file's evaluation read ONE cache one way.
+    ("pipeline2_carla_v2", "estimator_cache_folder", "exists", None,
+     "the estimator cache's folder name, shared by eval_all and CARLADataset"),
+    ("pipeline2_carla_v2", "CARLADataset._load_estimated", "exists", None,
+     "Config.source_geometry = 'estimated': a training batch's source maps from the cache"),
+    ("pipeline2_carla_v2", "enable_estimated_geometry", "exists", None,
+     "--geometry estimated on either trainer (an older copy trains on ground truth)"),
+    # 2026-11-12: the fresh test town is a split of its own, and eval_amodal
+    # --silhouette reads the walker skeletons the occlusion-rich capture records
+    # (amodal_capture.py as of 3 Nov; the 30 Oct copy has no is_body_bone).
+    ("pipeline2_carla_v2", "Config.fresh_towns", "exists", None,
+     "split 'fresh': an older copy would add the test town's frames to TRAIN"),
+    ("pipeline2_carla_v2", "SceneParser.segment", "exists", None,
+     "eval_amodal --silhouette: the panoptic segmenter on the generated view"),
+    ("amodal_capture", "load_skeletons", "exists", None,
+     "eval_amodal --silhouette: skeletons.npz of the occlusion-rich captures"),
+    ("amodal_capture", "is_body_bone", "exists", None,
+     "eval_amodal --silhouette: the limb rows count body bones only"),
+    # 2026-11-12: the vehicle-proxy cut. An older pipeline2_carla_v2 would
+    # render a run trained with it on whole proxies, silently.
+    ("pipeline2_carla_v2", "CoarseRenderer._carved", "exists", None,
+     "Config.proxy_carve: vehicle proxies cut where the source photo saw past them"),
+    ("pipeline2_carla_v2", "enable_proxy_carve", "exists", None,
+     "--proxy_carve on either trainer (an older copy trains on whole proxies)"),
+    # 2026-11-13: a real photo's scale (calibrate_photo).
+    ("pipeline2_carla_v2", "SceneParser.ground_height", "exists", None,
+     "real photos: the camera height a calibrated photo implies"),
+    ("pipeline2_carla_v2", "SceneParser.calibrate_depth", "exists", None,
+     "real photos: people as rulers, then the camera height (calibrate_photo)"),
     ("pipeline2_carla_v2", "lift_view_into_background", "exists", None,
      "feeding a generated view back into the scene"),
     ("pipeline2_carla_v2", "CARLADataset.__init__", "params", ["lean"],
@@ -375,8 +428,32 @@ CONTRACT_MANIFEST = [
     # definition, in pipeline2_carla_v2); syn_move is what replaced it here.
     ("pipeline2_compositional", "syn_move", "exists", None,
      "synthetic moves in the shared CameraMove convention"),
-    ("pipeline2_compositional", "sample_syn_delta_pair", "exists", None,
-     "unclamped equivariance composition"),
+    # 2026-11-14: whole-actor crops. An older trainer would build 3-channel
+    # crops for a checkpoint whose encoder expects 4.
+    ("pipeline2_compositional", "whole_crop", "exists", None,
+     "SLConfig.actor_crop = 'whole': the actor alone, completed, with its mask"),
+    # 2026-11-16: the person layers and the who-hides-whom head are deleted;
+    # an older trainer would rebuild a checkpoint of theirs without a word.
+    ("pipeline2_compositional", "refuse_pruned", "exists", None,
+     "a checkpoint of a deleted switch is refused, naming the commit that has it"),
+    ("pipeline2_compositional", "CompositionalTrainer.init_from_checkpoint", "exists", None,
+     "--init_from: the SPRINT 2 fine-tunes start from a trained checkpoint"),
+    # 2026-12-10: region-fused sampling (eval_all --fuse_scene, the sbatch's
+    # <object run>__fuse__<scene run> backends). An older pipeline2_compositional
+    # would fail on the first sample; refused here instead.
+    ("pipeline2_compositional", "run_sample_fused", "params",
+     ["scene_eps", "generator", "guidance_scale", "known_blend", "mask"],
+     "--fuse_scene: the object model on the actors' boxes, a scene model elsewhere"),
+    ("pipeline2_compositional", "guided_eps_fn", "exists", None,
+     "--fuse_scene with a compositional scene model: its guided noise prediction"),
+    ("pipeline2_compositional", "fusion_mask", "exists", None,
+     "--fuse_scene: the object model's weight on the latent grid"),
+    # 10 Dec, --fuse_mode paste (the <object run>__paste__<scene run> backends).
+    ("pipeline2_compositional", "run_sample_paste", "params",
+     ["scene_eps", "generator", "guidance_scale", "known_blend", "obj_ctx"],
+     "--fuse_mode paste: two samples, the object model's pasted on the actors' boxes"),
+    ("pipeline2_compositional", "paste_alpha", "exists", None,
+     "--fuse_mode paste: the object model's pixel weight"),
 ]
 
 
@@ -614,6 +691,16 @@ class Bundle:
     # --actor_guidance, never inherited from the checkpoint, and written into
     # every result JSON beside guidance_scale.
     actor_guidance: Optional[float] = None
+    # Region-fused sampling (2026-12-10, compositional only): the SCENE expert
+    # (another Bundle, either backend) whose noise prediction this bundle's
+    # sampler uses away from the actors' boxes. None = off. Set only by
+    # load_bundle(fuse_scene=...) (eval_all --fuse_scene).
+    scene_bundle: Optional["Bundle"] = None
+    scene_checkpoint: Optional[str] = None
+    # How the two are combined (eval_all --fuse_mode): "fuse" = one trajectory
+    # (pcomp.run_sample_fused), "paste" = two samples blended in pixels
+    # (pcomp.run_sample_paste).
+    scene_mode: str = "fuse"
 
 
 def detect_backend(ckpt: dict) -> str:
@@ -650,7 +737,173 @@ def load_bundle(checkpoint_path: str,
                 known_blend_override: Optional[float] = None,
                 use_ema: bool = True,
                 allow_ema_mismatch: bool = False,
-                actor_guidance_override: Optional[float] = None) -> Bundle:
+                actor_guidance_override: Optional[float] = None,
+                fuse_scene: Optional[str] = None,
+                fuse_mode: str = "fuse") -> Bundle:
+    """_load_bundle_core, then the provenance decoder (Config.prov_decoder,
+    --prov_decoder; 23 Nov) hung on the bundle's autoencoder when one is given.
+    Both samplers decode through it then; without one nothing changes.
+    fuse_scene (2026-12-10): a second checkpoint loaded as the SCENE expert of
+    region-fused sampling (attach_scene_expert); None = off. fuse_mode: "fuse"
+    (one trajectory) or "paste" (two samples, blended in pixels)."""
+    cfg = cfg or Config()
+    bundle = _load_bundle_core(checkpoint_path, pretrained_model, mixed_precision, cfg,
+                               guidance_scale_override, known_blend_override, use_ema,
+                               allow_ema_mismatch, actor_guidance_override)
+    path = getattr(cfg, "prov_decoder", None)
+    if path:
+        import prov_decoder
+        prov_decoder.attach(bundle.vae, path, device=bundle.device)
+    if fuse_scene:
+        attach_scene_expert(bundle, fuse_scene, pretrained_model, mixed_precision,
+                            guidance_scale_override, known_blend_override, use_ema,
+                            allow_ema_mismatch, mode=fuse_mode)
+    elif fuse_mode != "fuse":
+        raise SystemExit(f"--fuse_mode {fuse_mode} needs --fuse_scene")
+    return bundle
+
+
+FUSE_MODES = ("fuse", "paste")
+
+
+def attach_scene_expert(bundle: Bundle, scene_checkpoint: str,
+                        pretrained_model: Optional[str] = None,
+                        mixed_precision: str = "no",
+                        guidance_scale_override: Optional[float] = None,
+                        known_blend_override: Optional[float] = None,
+                        use_ema: bool = True,
+                        allow_ema_mismatch: bool = False,
+                        mode: str = "fuse") -> None:
+    """Region-fused sampling (2026-12-10): load `scene_checkpoint` (either
+    backend) as the SCENE expert of the compositional `bundle`, the OBJECT
+    expert. Its sampler then takes the object model's noise prediction on the
+    actors' target boxes and the scene model's everywhere else
+    (pcomp.run_sample_fused). The scene model is loaded into a COPY of the
+    bundle's Config, so it cannot change how the first is rendered; the copy
+    keeps the first load's front-end record, so apply_saved_frontend refuses a
+    scene model trained on a different one (both experts see one coarse
+    render). Its guidance and known_blend resolve as for any evaluation (the
+    same overrides). Refused: an object model that is not compositional, actor
+    guidance, a mismatched scheduler or image size. mode "paste" (10 Dec):
+    instead of one trajectory, each model's own sample, the object model's
+    pasted on the actors' boxes (pcomp.run_sample_paste)."""
+    import copy
+    if mode not in FUSE_MODES:
+        raise SystemExit(f"--fuse_mode must be one of {FUSE_MODES}, not {mode!r}")
+    if bundle.backend != "compositional":
+        raise SystemExit("--fuse_scene: the object model must be a compositional checkpoint, "
+                         f"not {bundle.backend}")
+    if bundle.actor_guidance is not None:
+        raise SystemExit("--fuse_scene does not support --actor_guidance")
+    scfg = copy.copy(bundle.cfg)
+    sb = _load_bundle_core(scene_checkpoint, pretrained_model, mixed_precision, scfg,
+                           guidance_scale_override, known_blend_override, use_ema,
+                           allow_ema_mismatch, None)
+    if (scfg.image_h, scfg.image_w) != (bundle.cfg.image_h, bundle.cfg.image_w):
+        raise SystemExit(f"--fuse_scene: {scene_checkpoint} renders {scfg.image_h}x{scfg.image_w}, "
+                         f"the object model {bundle.cfg.image_h}x{bundle.cfg.image_w}")
+    sc_o, sc_s = dict(bundle.noise_scheduler.config), dict(sb.noise_scheduler.config)
+    if sc_o != sc_s:
+        diff = sorted(k for k in set(sc_o) | set(sc_s) if sc_o.get(k) != sc_s.get(k))
+        raise SystemExit(f"--fuse_scene: the two models' noise schedules differ in {diff}")
+    if sb.known_blend != bundle.known_blend:
+        raise SystemExit(f"--fuse_scene: known_blend {sb.known_blend} (scene) vs "
+                         f"{bundle.known_blend} (object): give --known_blend explicitly")
+    bundle.scene_bundle, bundle.scene_checkpoint = sb, scene_checkpoint
+    bundle.scene_mode = mode
+    import pipeline2_compositional as pcomp
+    how = ("one trajectory" if mode == "fuse"
+           else "two samples, the object model's pasted in pixels")
+    log.info(f"Region-fused sampling ({mode}: {how}): object model (this checkpoint) on the "
+             f"actors' target boxes grown by {pcomp.FUSE_DILATE_CELLS} latent cells, feathered "
+             f"over {pcomp.FUSE_FEATHER_CELLS}; scene model {scene_checkpoint} ({sb.backend}, "
+             f"epoch {sb.epoch}, EMA {sb.ema_status}, guidance {sb.guidance_scale}) "
+             f"everywhere else")
+
+
+def scene_expert_header(bundle: Optional[Bundle]) -> Optional[dict]:
+    """What a fused evaluation's scene expert was, for the result headers
+    (None = not fused)."""
+    sb = getattr(bundle, "scene_bundle", None) if bundle is not None else None
+    if sb is None:
+        return None
+    import pipeline2_compositional as pcomp
+    return {"checkpoint": bundle.scene_checkpoint, "backend": sb.backend,
+            "epoch": sb.epoch, "ema": sb.ema_status,
+            "guidance_scale": sb.guidance_scale,
+            "mode": getattr(bundle, "scene_mode", "fuse"),
+            "dilate_cells": pcomp.FUSE_DILATE_CELLS,
+            "feather_cells": pcomp.FUSE_FEATHER_CELLS}
+
+
+def _controlnet_eps_fn(sb: Bundle, cond: torch.Tensor, delta: torch.Tensor):
+    """A ControlNet Bundle's guided noise prediction as a function of (scaled
+    latents, t): sample_novel_view's step exactly -- its [uncond, cond] batch,
+    zero null image and null embedding, autocast and arithmetic -- so a fused
+    sample whose mask is all 0 is sample_novel_view's own (same initial noise,
+    same scheduler) to the bit."""
+    dev, wd = sb.device, sb.weight_dtype
+    actx = sb.autocast_ctx or contextlib.nullcontext
+    if cond.dim() == 3:
+        cond = cond.unsqueeze(0)
+    if delta.dim() == 1:
+        delta = delta.unsqueeze(0)
+    cond = cond.to(dev, dtype=wd)
+    delta = delta.to(dev, dtype=torch.float32)
+    B = cond.shape[0]
+    with actx():
+        ehs = sb.delta_encoder(delta)
+    g = sb.guidance_scale
+    do_cfg = g != 1.0
+    if do_cfg:
+        null_embed = sb.delta_encoder.null_embed.to(ehs.dtype).expand(B, -1, -1)
+        cond_in = torch.cat([torch.zeros_like(cond), cond], dim=0)
+        ehs_in = torch.cat([null_embed, ehs], dim=0)
+    else:
+        cond_in, ehs_in = cond, ehs
+
+    def eps(li, t):
+        mi = torch.cat([li, li], dim=0) if do_cfg else li
+        with actx():
+            down_res, mid_res = sb.controlnet(mi, t, encoder_hidden_states=ehs_in,
+                                              controlnet_cond=cond_in, return_dict=False)
+            npd = sb.unet(mi, t, encoder_hidden_states=ehs_in,
+                          down_block_additional_residuals=[r.to(dtype=wd) for r in down_res],
+                          mid_block_additional_residual=mid_res.to(dtype=wd),
+                          return_dict=False)[0]
+        if do_cfg:
+            npd_u, npd_c = npd.chunk(2, dim=0)
+            npd = npd_u + g * (npd_c - npd_u)
+        return npd
+    return eps
+
+
+def _scene_eps_fn(sb: Bundle, scene: "SceneAssets", cond: torch.Tensor, move: CameraMove):
+    """The scene expert's guided noise prediction for this frame, bound to its
+    own conditioning: ControlNet's (camera tokens + the conditioning image), or
+    a compositional model's (its own composer and actor assets)."""
+    if sb.backend == "controlnet":
+        return _controlnet_eps_fn(sb, cond, encode_move(move, sb.cfg))
+    import pipeline2_compositional as pcomp
+    c_s, assets_s, dv_s = _compositional_inputs(sb, scene, cond, move)
+    return pcomp.guided_eps_fn(sb.comp_bundle, c_s, dv_s, assets_s, sb.guidance_scale)
+
+
+def prov_decoder_tag(bundle) -> str:
+    """The attached provenance decoder's tag, "" without one (result headers)."""
+    vae = getattr(bundle, "vae", None)
+    return (getattr(vae, "prov_decoder_tag", "") or "") if getattr(vae, "prov_decoder", None) else ""
+
+
+def _load_bundle_core(checkpoint_path: str,
+                      pretrained_model: Optional[str] = None,
+                      mixed_precision: str = "no",
+                      cfg: Optional[Config] = None,
+                      guidance_scale_override: Optional[float] = None,
+                      known_blend_override: Optional[float] = None,
+                      use_ema: bool = True,
+                      allow_ema_mismatch: bool = False,
+                      actor_guidance_override: Optional[float] = None) -> Bundle:
     """
     Load a ControlNet-backend checkpoint for inference.
 
@@ -1179,91 +1432,89 @@ def scene_from_carla_batch(batch: dict, index: int, cfg: Config,
 # it on the same samples: the photo through SceneParser without gt_* (Depth
 # Anything + Mask2Former, as scene_from_image), and nothing else from the
 # simulator.
-ESTGEO_VERSION = 1
-_EST_KEYS = ("depth_map", "label_map", "instance_map", "confidence")
-
-
-def geometry_tag(cfg: Config) -> dict:
-    """What an estimated scene depends on besides the photo. Written into every
-    result header (compare and merge_seeds read it); the RAW estimators' tag
-    (_raw_cfg) keys the cache. The 2026-10-31 depth calibrations
-    (Config.real_depth_ruler_m / real_depth_global_scale) and the 2026-11-01
-    edge filter (real_depth_edge_tau) appear only when set, so every earlier
-    tag, and the cache directory it names, stays as it was. So does the
-    2026-11-10 cross-fitted depth (Config.depth_crossfit_dir): its base model
-    and each fold's weights (crossfit_signature), never the folder's path."""
-    tag = {"mode": "estimated", "depth_model": cfg.depth_model_id,
-           "seg_model": cfg.seg_model_id, "fov_deg": float(cfg.fov_deg),
-           "camera_height_m": cfg.real_camera_height_m, "version": ESTGEO_VERSION}
-    if getattr(cfg, "real_depth_ruler_m", None):
-        tag["depth_ruler_m"] = float(cfg.real_depth_ruler_m)
-    if getattr(cfg, "real_depth_global_scale", None):
-        tag["depth_global_scale"] = float(cfg.real_depth_global_scale)
-    if getattr(cfg, "real_depth_edge_tau", None):
-        tag["depth_edge_tau"] = float(cfg.real_depth_edge_tau)
-    if getattr(cfg, "depth_crossfit_dir", None):
-        tag["depth_crossfit"] = crossfit_signature(cfg.depth_crossfit_dir)
-    return tag
-
-
+# geometry_tag (what an estimated scene depends on besides the photo; written
+# into every result header, and its RAW form keys the cache) is
+# pipeline2_carla_v2's since 2026-11-11, with the rest of what the cache and
+# its calibration need: the training set reads the same cache now
+# (Config.source_geometry, CARLADataset._load_estimated), and one definition is
+# what makes a training batch's scene the scene the evaluation builds. The
+# names this file and its tests have always used stay, bound to those
+# definitions.
+#
 # What SceneParser.parse does to the estimators' maps after it runs them: put
 # the depth at the photo's scale, find its depth edges. Cheap and
 # deterministic, so since 2026-11-01 the estimator cache holds the maps
 # WITHOUT them and _estimated_parse applies them on load: every calibration and
 # edge setting shares one estimator pass. Every cache written before then held
 # raw maps already (no run had used a calibration), under the same key.
-_CALIBRATION_CFG = ("real_camera_height_m", "real_depth_ruler_m", "real_depth_global_scale",
-                    "real_depth_edge_tau")
-
-
-def _raw_cfg(cfg: Config) -> Config:
-    """cfg without the calibrations and the edge filter: what the raw maps
-    depend on."""
-    import copy
-    c = copy.copy(cfg)
-    for k in _CALIBRATION_CFG:
-        setattr(c, k, None)
-    return c
-
-
-def _with_edges(parsed: dict, cfg: Config) -> dict:
-    """parsed["depth_edges"] from its (calibrated) depth under
-    Config.real_depth_edge_tau, as SceneParser.parse adds them."""
-    tau = getattr(cfg, "real_depth_edge_tau", None)
-    if tau:
-        parsed["depth_edges"] = depth_edges(parsed["depth_map"], tau)
-    return parsed
-
-
-def _calibrated(raw: dict, cfg: Config) -> dict:
-    """The raw maps at the photo's scale (SceneParser.calibrate_depth under
-    cfg) and with their depth edges: what SceneParser.parse returns."""
-    depth, calib = SceneParser(cfg).calibrate_depth(raw["depth_map"], raw["label_map"],
-                                                    raw["instance_map"])
-    return _with_edges({**raw, "depth_map": depth, **calib}, cfg)
+_EST_KEYS = EST_KEYS
+_CALIBRATION_CFG = CALIBRATION_CFG
+_raw_cfg = raw_geometry_cfg            # cfg without the calibrations and the edge filter
+_with_edges = with_depth_edges         # parsed["depth_edges"] under real_depth_edge_tau
+_calibrated = calibrate_estimated      # the raw maps at the photo's scale, with their edges
 
 
 def _run_estimators(parts: Pipeline2, image_np: np.ndarray,
-                    depth_model: Optional[str] = None) -> dict:
+                    depth_model: Optional[str] = None,
+                    seg_model: Optional[str] = None,
+                    depth: Optional[np.ndarray] = None) -> dict:
     """Depth Anything + Mask2Former on one RGB image (SceneParser, no gt_*):
     the raw maps, depth at the model's own scale (_calibrated does the rest).
-    depth_model: another depth checkpoint (_depth_model_for)."""
-    if depth_model is None:
-        return parts.parser.parse(image_np, calibrate=False)
-    return parts.parser.parse(image_np, calibrate=False, depth_model=depth_model)
+    depth_model / seg_model: other checkpoints (_depth_model_for /
+    _seg_model_for: the cross-fitted fine-tunes). depth (25 Nov): another
+    model's depth of this image, image-sized, used instead of Depth Anything's
+    (real_stereo --depth_dir); it is still calibrated like a predicted depth."""
+    kw = {k: v for k, v in (("depth_model", depth_model), ("seg_model", seg_model)) if v}
+    if depth is not None:
+        kw.pop("depth_model", None)
+        return parts.parser.parse(image_np, calibrate=False,
+                                  gt_depth=np.asarray(depth, np.float32), **kw)
+    return parts.parser.parse(image_np, calibrate=False, **kw)
 
 
-def _depth_model_for(cfg: Config, name: str) -> Optional[str]:
-    """The depth checkpoint for the frame of sample `name` under
-    Config.depth_crossfit_dir: the fold that never saw its town (an un-prefixed
-    legacy name counts as Config.legacy_town). None = Config.depth_model_id."""
-    root = getattr(cfg, "depth_crossfit_dir", None)
-    if not root:
-        return None
-    town = sample_town(name) or cfg.legacy_town
-    if not town:
-        raise ValueError(f"--depth_crossfit: sample {name!r} names no town")
-    return crossfit_depth_model(root, town)
+# The depth (segmenter) checkpoint for a sample's frame under
+# Config.depth_crossfit_dir (seg_crossfit_dir): the fold that never saw its
+# town. None = Config.depth_model_id (seg_model_id).
+_depth_model_for = depth_model_for
+_seg_model_for = seg_model_for
+
+
+def _estimated_raw(parts: Pipeline2, image_np: np.ndarray, cfg: Config, name: str,
+                   cache_dir: Optional[str] = None) -> Tuple[dict, bool]:
+    """(the estimators' RAW maps for one photo, whether the cache served them).
+    The cache is <cache_dir>/<hash of the raw geometry_tag>/<name>.npz, checked
+    against the photo's own hash (estimator_cache_folder / read_ /
+    write_estimator_cache: the folder and file format the training set reads
+    too). A file that holds another photo, or cannot be read, is recomputed."""
+    ddir = getattr(cfg, "depth_dir", None)     # 25 Nov: another model's depth (Config.depth_dir)
+    if ddir and getattr(cfg, "depth_crossfit_dir", None):
+        raise SystemExit("--depth_dir and --depth_crossfit both choose the depth: give one")
+    dm, sm = (None if ddir else _depth_model_for(cfg, name)), _seg_model_for(cfg, name)
+    if ddir:
+        run = lambda: _run_estimators(parts, image_np, None, sm,
+                                      depth=_export_depth(ddir, name, image_np.shape[:2]))
+    elif dm is None and sm is None:
+        run = lambda: _run_estimators(parts, image_np)
+    elif sm is None:
+        run = lambda: _run_estimators(parts, image_np, dm)
+    else:
+        run = lambda: _run_estimators(parts, image_np, dm, sm)
+    if not cache_dir:
+        return run(), False
+    d = estimator_cache_folder(cache_dir, cfg)
+    f = d / f"{name}.npz"
+    img_sha = photo_sha1(image_np)
+    if f.exists():
+        try:
+            raw = read_estimator_cache(f, img_sha)
+            if raw is not None:
+                return raw, True
+            log.warning(f"estimator cache {f} holds a different photo -- recomputing")
+        except Exception as e:                                   # noqa: BLE001
+            log.warning(f"estimator cache {f} is unreadable ({e}) -- recomputing")
+    parsed = run()
+    write_estimator_cache(d, name, parsed, img_sha, geometry_tag(_raw_cfg(cfg)))
+    return parsed, False
 
 
 def _estimated_parse(parts: Pipeline2, image_np: np.ndarray, cfg: Config, name: str,
@@ -1275,55 +1526,109 @@ def _estimated_parse(parts: Pipeline2, image_np: np.ndarray, cfg: Config, name: 
     paired comparison -- and the estimators run once per photo, not once per
     pass. The cache holds the raw maps; cfg's calibration and edge filter are
     applied after it (_calibrated), so they share it."""
-    dm = _depth_model_for(cfg, name)
-    run = (lambda: _run_estimators(parts, image_np)) if dm is None else (
-        lambda: _run_estimators(parts, image_np, dm))
-    if not cache_dir:
-        return _calibrated(run(), cfg)
-    import hashlib
-    tag = geometry_tag(_raw_cfg(cfg))
-    d = Path(cache_dir) / hashlib.sha1(json.dumps(tag, sort_keys=True).encode()).hexdigest()[:10]
-    f = d / f"{name}.npz"
-    img_sha = hashlib.sha1(np.ascontiguousarray(image_np).tobytes()).hexdigest()[:16]
-    if f.exists():
-        try:
-            with np.load(f, allow_pickle=False) as z:
-                if str(z["image_sha1"]) == img_sha:
-                    h = float(z["camera_height_est_m"])
-                    return _calibrated({**{k: z[k] for k in _EST_KEYS},
-                                        "depth_scale": float(z["depth_scale"]),
-                                        "camera_height_est_m": None if math.isnan(h) else h}, cfg)
-            log.warning(f"estimator cache {f} holds a different photo -- recomputing")
-        except Exception as e:                                   # noqa: BLE001
-            log.warning(f"estimator cache {f} is unreadable ({e}) -- recomputing")
-    parsed = run()
-    d.mkdir(parents=True, exist_ok=True)
-    if not (d / "geometry.json").exists():
-        (d / "geometry.json").write_text(json.dumps(tag, indent=2))
-    h = parsed.get("camera_height_est_m")
-    tmp = d / f".{name}.{os.getpid()}.npz"          # concurrent passes share the cache
-    np.savez_compressed(tmp, **{k: parsed[k] for k in _EST_KEYS},
-                        depth_scale=np.float64(parsed.get("depth_scale", 1.0)),
-                        camera_height_est_m=np.float64(np.nan if h is None else h),
-                        image_sha1=np.str_(img_sha))
-    os.replace(tmp, f)
-    return _calibrated(parsed, cfg)
+    return _calibrated(_estimated_raw(parts, image_np, cfg, name, cache_dir)[0], cfg)
+
+
+EST_LABELS = ("estimated", "gt")
 
 
 def scene_from_carla_batch_estimated(batch: dict, index: int, cfg: Config,
                                      parts: Pipeline2,
-                                     cache_dir: Optional[str] = None) -> SceneAssets:
+                                     cache_dir: Optional[str] = None,
+                                     labels: str = "estimated") -> SceneAssets:
     """
     A CARLA sample's source photo through the path a real photograph takes
     (scene_from_image): depth, labels and instances from the estimators,
     actors fitted to their masks without actors_meta. Reads the batch's
     src_rgb and sample_name only -- never src_depth, src_seg, src_instance or
     actors_meta_json.
+
+    labels="gt" (2026-11-13, the LABELS ORACLE of new_weekly_plan.txt Week 4
+    C): the estimators' DEPTH -- same calibration, same edges -- with the
+    simulator's labels and instance ids in place of the segmenter's. A
+    partial oracle, for one question: how much of what estimated geometry
+    costs the actors is the instances the segmenter misses. Still no
+    actors_meta: sizes and boxes are fitted, as for a photo.
     """
-    src_np = ((batch["src_rgb"][index].permute(1, 2, 0).numpy() + 1.0) / 2.0 * 255
-              ).astype(np.uint8)
+    if labels not in EST_LABELS:
+        raise SystemExit(f"est_labels must be one of {EST_LABELS}, got {labels!r}")
+    src_np = photo_from_tensor(batch["src_rgb"][index])    # the photo the cache is keyed on
     parsed = _estimated_parse(parts, src_np, cfg, batch["sample_name"][index], cache_dir)
+    if labels == "gt":
+        seg = batch["src_seg"][index, 0].numpy().astype(np.int32)       # simple 0-7 labels
+        inst = batch["src_instance"][index, 0].numpy().astype(np.int32)
+        parsed = dict(parsed, label_map=seg,
+                      instance_map=np.where((seg == 1) | (seg == 2), inst, 0).astype(np.int32))
     return _assemble(parts, parsed, src_np, cfg)
+
+
+def precompute_geometry(data_dir: str, geometry_cache: str,
+                        splits: Tuple[str, ...] = ("train", "val", "test"),
+                        cfg: Optional[Config] = None, depth_crossfit: Optional[str] = None,
+                        n_samples: int = 0, workers: int = 4,
+                        seg_crossfit: Optional[str] = None) -> dict:
+    """
+    Fill the estimator cache for every source photo of `splits` (2026-11-11,
+    plan Week 2-3 C: "precompute estimated depth / segmentation / instances
+    for train, val and test"). The retrain on estimated geometry reads these
+    maps in its DataLoader workers (Config.source_geometry,
+    CARLADataset._load_estimated) and refuses a missing one, so this runs
+    first, once, on a GPU.
+
+    It is _estimated_parse's own cache -- the same folder, files and photo
+    check -- so a split an evaluation already ran (eval_all --geometry
+    estimated --geometry_cache) is served, not recomputed, and what a training
+    batch gets is what the evaluation gets. The cache holds the RAW maps: the
+    calibration and the edge filter are applied on load, so they need no
+    precompute of their own. depth_crossfit: each frame's depth from the fold
+    that never saw its town (training towns: holdout_<Town>; any other: all/).
+    seg_crossfit (2026-11-16): the same for the labels and instances
+    (finetune_seg.py's folder). n_samples > 0: the first n of each split (a
+    smoke test).
+    -> {"folder", "geometry", "splits": {split: {"samples", "cached", "computed"}}}
+    """
+    import time
+    cfg = cfg or Config()
+    if getattr(cfg, "source_geometry", "gt") != "gt":
+        raise SystemExit("precompute_geometry reads the photos, not the estimators' maps: "
+                         "give it a Config with source_geometry = 'gt'")
+    if depth_crossfit:
+        crossfit_signature(depth_crossfit)               # refuses an unfinished folder
+        cfg.depth_crossfit_dir = str(depth_crossfit)
+    if seg_crossfit:
+        crossfit_signature(seg_crossfit)
+        cfg.seg_crossfit_dir = str(seg_crossfit)
+    tag = geometry_tag(_raw_cfg(cfg))
+    folder = estimator_cache_folder(geometry_cache, cfg)
+    log.info(f"precompute_geometry -> {folder}")
+    log.info(f"  estimators: {json.dumps(tag, sort_keys=True)}")
+    parts = Pipeline2(refinement_model=None, cfg=cfg, device="cpu")
+    out = {"folder": str(folder), "geometry": tag, "splits": {}}
+    for split in splits:
+        # lean="cache": the photo and the sample's name are all this reads.
+        ds = CARLADataset(data_dir, cfg, split=split, val_split=cfg.val_split, lean="cache")
+        n = len(ds) if n_samples <= 0 else min(n_samples, len(ds))
+        if n < len(ds):
+            ds = torch.utils.data.Subset(ds, list(range(n)))
+        loader = DataLoader(ds, batch_size=1, shuffle=False, num_workers=workers)
+        cached = computed = 0
+        t0 = time.time()
+        for k, batch in enumerate(loader):
+            photo = photo_from_tensor(batch["src_rgb"][0])
+            _raw, hit = _estimated_raw(parts, photo, cfg, batch["sample_name"][0],
+                                       geometry_cache)
+            cached += int(hit)
+            computed += int(not hit)
+            if (k + 1) % 500 == 0 or k + 1 == n:
+                dt = time.time() - t0
+                log.info(f"  [{split}] {k + 1}/{n}: {cached} cached, {computed} computed "
+                         f"| {dt / (k + 1):.2f} s per frame, about "
+                         f"{(n - k - 1) * dt / (k + 1) / 60:.0f} min left")
+        out["splits"][split] = {"samples": n, "cached": cached, "computed": computed}
+    total = sum(s["samples"] for s in out["splits"].values())
+    log.info(f"precompute_geometry done: {total} frames in {folder} "
+             f"({json.dumps(out['splits'])})")
+    return out
 
 
 # INSPECTING THE ESTIMATED SCENE (2026-10-30, plan Week 1 C). eval_all
@@ -1927,7 +2232,8 @@ def inspect_geometry(data_dir: str, output_dir: str, cfg: Optional[Config] = Non
                      fit_n: int = 300, variants: bool = True,
                      depth_model: Optional[str] = None, seg_model: Optional[str] = None,
                      edge_taus: Tuple[float, ...] = GEO_EDGE_TAUS, edge_base: str = "ruler",
-                     depth_crossfit: Optional[str] = None) -> dict:
+                     depth_crossfit: Optional[str] = None,
+                     depth_dir: Optional[str] = None) -> dict:
     """Where the estimated scene goes wrong, against the ground truth of the
     same frames (see GEO_IOU_CLASSES above). Writes <output_dir>/
     inspect_geometry.json (per sample + summary) and inspect_geometry.png
@@ -1957,11 +2263,14 @@ def inspect_geometry(data_dir: str, output_dir: str, cfg: Optional[Config] = Non
         raise ValueError(f"edge_base must be one of {GEO_EDGE_BASES}, got {edge_base!r}")
     if edge_base == "auto" and not fit_split:
         raise ValueError("edge_base='auto' picks on the fit frames: give fit_split")
-    if depth_crossfit and depth_model:
-        raise ValueError("depth_crossfit and depth_model both choose the depth model: give one")
+    if sum(bool(x) for x in (depth_crossfit, depth_model, depth_dir)) > 1:
+        raise ValueError("depth_crossfit, depth_model and depth_dir each choose the depth: "
+                         "give one")
     cfg = copy.copy(cfg or Config())
     if depth_model:
         cfg.depth_model_id = depth_model
+    if depth_dir:                                        # 25 Nov: another model's maps
+        cfg.depth_dir = str(depth_dir)
     if depth_crossfit:
         sig = crossfit_signature(depth_crossfit)        # refuses an unfinished folder
         cfg.depth_crossfit_dir = depth_crossfit
@@ -2110,7 +2419,8 @@ def inspect_geometry(data_dir: str, output_dir: str, cfg: Optional[Config] = Non
 #  RENDER + GENERATE
 # ─────────────────────────────────────────────────────────────────────────────
 def render_provenance(assets: SceneAssets, move: CameraMove,
-                      with_outside: bool = False, with_completed: bool = False) -> tuple:
+                      with_outside: bool = False, with_completed: bool = False,
+                      with_seen: bool = False, with_depth: bool = False) -> tuple:
     """
     Coarse render of the target view, plus the maps that make this project's
     claim measurable:
@@ -2143,6 +2453,16 @@ def render_provenance(assets: SceneAssets, move: CameraMove,
                          Not holes: like a vehicle box's unseen faces they are
                          a front-end guess, and this map keeps them labelled.
 
+    with_seen=True appends two more, last (CoarseRenderer._seen_view):
+      seen (H,W,3) uint8 : the camera's own pixels resampled -- every pixel a
+                         lifted point won re-coloured from the source photo
+                         by a backward warp, the sky holes warped at infinity
+                         -- and the coarse render elsewhere.
+      seen_sky (H,W) uint8 : the sky holes that warp filled (a subset of sky).
+    with_depth=True (29 Nov, warpback.py) appends one more, after everything:
+      depth (H,W) float32 : the target-frame Z of whatever landed, metres, 0 in
+                         holes (CoarseRenderer.render's return_depth).
+
     hole AND NOT sky is the stratum that carries this project's claim.
     Reporting the two together understates the model badly in one direction
     and flatters it in the other: sky is a large fraction of every hole mask
@@ -2151,10 +2471,14 @@ def render_provenance(assets: SceneAssets, move: CameraMove,
     measured contribution of the generative prior toward zero.
     """
     renderer = CoarseRenderer(assets.cfg)
-    coarse, hole, inst, sky, seg, outside, completed = renderer.render(
+    res = renderer.render(
         assets.persons, assets.vehicles, assets.background, assets.graph,
         move=move, return_instance_map=True, return_sky_mask=True,
-        return_seg=True, return_outside=True, return_completed=True)
+        return_seg=True, return_depth=with_depth, return_outside=True,
+        return_completed=True, return_seen=with_seen)
+    coarse, hole, inst, sky, seg = res[:5]
+    k = 6 if with_depth else 5                  # the renderer puts depth after seg
+    outside, completed, seen = res[k], res[k + 1], res[k + 2:]
     cfg = assets.cfg
     out = (_require_hwc3(coarse, "coarse render", cfg),
            _require_hw(hole, "hole mask", cfg),
@@ -2165,6 +2489,11 @@ def render_provenance(assets: SceneAssets, move: CameraMove,
         out = out + (_require_hw(outside, "outside mask", cfg),)
     if with_completed:
         out = out + (_require_hw(completed, "completed mask", cfg),)
+    if with_seen:
+        out = out + (_require_hwc3(seen[0], "seen render", cfg),
+                     _require_hw(seen[1], "seen sky mask", cfg))
+    if with_depth:                              # 29 Nov (warpback.py): last of all
+        out = out + (_require_hw(res[5], "target depth", cfg),)
     return out
 
 
@@ -2341,6 +2670,57 @@ def _compositional_inputs(bundle: Bundle, scene: SceneAssets, cond: torch.Tensor
     return cond, assets, move.encode(cfg)[None]
 
 
+@contextlib.contextmanager
+def _obj_refs_on(vae, obj):
+    """vae._obj_refs = obj while active: prov_decoder.decode_latents reads it."""
+    if obj is None:
+        yield
+        return
+    vae._obj_refs = obj
+    try:
+        yield
+    finally:
+        vae._obj_refs = None
+
+
+def _object_ref_assets(bundle: Bundle, scene: SceneAssets, move: CameraMove) -> dict:
+    """The object-reference decoder's own actor inputs (24 Nov): whole crops
+    and target boxes for up to 24 actors, extracted as prov_decoder prepare
+    extracts them for training -- whatever crops the refiner itself was
+    trained on (a "box" checkpoint gives 3-channel crops)."""
+    import pipeline2_compositional as pcomp
+    slc = pcomp.SLConfig()
+    slc.actor_crop, slc.max_actors = "whole", 24
+    parsed = scene.parsed
+    inst = parsed.get("instance_map")
+    inst = (np.zeros_like(parsed["label_map"]) if inst is None else np.asarray(inst)).astype(np.int32)
+    a = pcomp.extract_actor_assets(
+        scene.image, np.asarray(parsed["label_map"]).astype(np.int32), inst,
+        np.asarray(parsed["depth_map"]).astype(np.float32), move, bundle.cfg,
+        bundle.comp_bundle["renderer"], slc)
+    return {k: (torch.as_tensor(a[k])[None] if k != "n_actors" else torch.tensor([a[k]]))
+            for k in ("crops", "tgt_box", "n_actors")}
+
+
+def _ttf_offsets(bundle: Bundle, scene: SceneAssets, steps: int, seed: int = 0,
+                 lr: Optional[float] = None):
+    """Test-time token fitting (24 Nov, actor_levers.fit_actor_tokens): the
+    per-actor token offsets that make this refiner redraw the SOURCE photo at
+    a zero move with every actor blanked out of its ControlNet image. lr:
+    Adam's step (default Config.actor_ttf_lr, else 0.03). 24 Nov: on one val
+    frame 40 steps cut the loss 5% / 17% / 29% at 5e-3 / 0.03 / 0.1; on 8 val
+    frames 0.03 gave +0.29 per actor [+0.05, +0.62] in the target view and 0.1
+    only +0.16, losing 0.10 on seen pixels (it fits the source view too hard)."""
+    import actor_levers
+    lr = float(lr or getattr(bundle.cfg, "actor_ttf_lr", None) or 0.03)
+    zero = CameraMove(0.0, 0.0, 0.0, 0.0, 0.0, "inplace")
+    coarse0, hole0, _inst0, _sky0, seg0 = render_provenance(scene, zero)[:5]
+    cond0 = build_conditioning_image(coarse0, hole0, seg0).unsqueeze(0)
+    cond0, assets0, delta0 = _compositional_inputs(bundle, scene, cond0, zero)
+    return actor_levers.fit_actor_tokens(bundle.comp_bundle, cond0, delta0, assets0,
+                                         np.asarray(scene.image), steps=steps, seed=seed, lr=lr)
+
+
 @torch.no_grad()
 def _generate_compositional(bundle: Bundle, scene: SceneAssets,
                             cond: torch.Tensor, move: CameraMove,
@@ -2365,17 +2745,58 @@ def _generate_compositional(bundle: Bundle, scene: SceneAssets,
     import pipeline2_compositional as pcomp
 
     cfg = bundle.cfg
+    cond_frame = cond              # the scene expert's own copy (fused sampling)
     cond, assets, delta_v = _compositional_inputs(bundle, scene, cond, move)
+    b = bundle.comp_bundle
+    # 24 Nov, the object levers only this refiner can use (actor_levers.py,
+    # prov_decoder.ActorRefBranch). Each is off unless asked for, and then this
+    # path samples exactly as before.
+    delta = None
+    ttf = int(getattr(cfg, "actor_ttf_steps", 0) or 0)
+    if ttf > 0:
+        delta = _ttf_offsets(bundle, scene, ttf, lr=getattr(cfg, "actor_ttf_lr", None))
+    obj = None
+    pd = getattr(b["vae"], "prov_decoder", None)
+    if (pd is not None and getattr(pd, "obj", None) is not None
+            and not getattr(cfg, "no_obj_ref", False)):
+        import prov_decoder
+        obj = prov_decoder.obj_refs_from_assets(
+            _object_ref_assets(bundle, scene, move), cfg.image_h, cfg.image_w)
 
-    img, logvar = pcomp._run_sample(
-        bundle.comp_bundle, cond, delta_v, assets,
-        steps=num_inference_steps, generator=generator,
-        guidance_scale=bundle.guidance_scale,
-        known_blend=float(bundle.known_blend or 0.0),
-        # Always passed, None included (= the two-branch sampler), so a stale
-        # _run_sample fails loudly -- check_contracts refuses it up front.
-        actor_guidance=bundle.actor_guidance,
-    )
+    import actor_levers
+    sb = getattr(bundle, "scene_bundle", None)
+    if sb is not None and getattr(bundle, "scene_mode", "fuse") == "paste":
+        # 10 Dec, pasted sampling: each model's own sample from the view's
+        # noise; the object references reach the object sample's decode only.
+        with actor_levers.token_offsets(b["composer"], delta):
+            img, logvar = pcomp.run_sample_paste(
+                b, _scene_eps_fn(sb, scene, cond_frame, move), cond, delta_v, assets,
+                steps=num_inference_steps, generator=generator,
+                guidance_scale=bundle.guidance_scale,
+                known_blend=float(bundle.known_blend or 0.0),
+                obj_ctx=_obj_refs_on(b["vae"], obj),
+            )
+    else:
+        with actor_levers.token_offsets(b["composer"], delta), _obj_refs_on(b["vae"], obj):
+            if sb is not None:
+                # 2026-12-10, region-fused sampling (attach_scene_expert): this model on
+                # the actors' boxes, the scene expert's noise prediction elsewhere.
+                img, logvar = pcomp.run_sample_fused(
+                    b, _scene_eps_fn(sb, scene, cond_frame, move), cond, delta_v, assets,
+                    steps=num_inference_steps, generator=generator,
+                    guidance_scale=bundle.guidance_scale,
+                    known_blend=float(bundle.known_blend or 0.0), mask=None,
+                )
+            else:
+                img, logvar = pcomp._run_sample(
+                    b, cond, delta_v, assets,
+                    steps=num_inference_steps, generator=generator,
+                    guidance_scale=bundle.guidance_scale,
+                    known_blend=float(bundle.known_blend or 0.0),
+                    # Always passed, None included (= the two-branch sampler), so a stale
+                    # _run_sample fails loudly -- check_contracts refuses it up front.
+                    actor_guidance=bundle.actor_guidance,
+                )
 
     # (B,3,H,W) float in [-1,1]  ->  (H,W,3) uint8
     arr = img[0].detach().float().cpu().permute(1, 2, 0).numpy()
@@ -2513,10 +2934,35 @@ def _run_stamp() -> dict:
     that, so all of them now carry this.
     """
     import datetime
-    return {
+    stamp = {
         "slurm_job_id": os.environ.get("SLURM_JOB_ID"),
         "written_at": datetime.datetime.now().isoformat(timespec="seconds"),
     }
+    if os.environ.get(FRESH_ENV, "").strip():     # the declaration a fresh-town run ran under
+        stamp["fresh_declared"] = os.environ[FRESH_ENV].strip()
+    return stamp
+
+
+# ── The fresh test town (fresh_town_capture_plan.md section 5; 2026-11-12) ───
+# Config.fresh_towns is scored ONCE, by a plan declared before any run. Every
+# evaluation reaches a dataset through _val_iter, which refuses split "fresh"
+# until the declared job says so: FRESH_ENV set to the date the final
+# evaluation was declared (the job script exports it under the plan's text).
+# _run_stamp writes the value into every result, so a fresh-town number names
+# the declaration it was scored under.
+FRESH_ENV = "SCENELIFT_FRESH_DECLARED"
+EVAL_SPLITS = ("val", "test", "fresh")
+
+
+def require_fresh_declared(split: str, cfg: Optional[Config] = None) -> None:
+    if split != "fresh" or os.environ.get(FRESH_ENV, "").strip():
+        return
+    towns = ", ".join(getattr(cfg or Config(), "fresh_towns", ())) or "none listed"
+    raise SystemExit(
+        f"--split fresh is the untouched test town ({towns}). It is scored once, after the "
+        f"final evaluation is declared (fresh_town_capture_plan.md section 5), and until "
+        f"then nothing may read its frames. The declared job sets {FRESH_ENV}=<the date "
+        f"of the declaration>.")
 
 
 def _bbox_from_mask(mask: np.ndarray) -> Optional[List[int]]:
@@ -2647,12 +3093,30 @@ class PerceptualScorer:
             log.info(f"calibrated LPIPS off ({type(e).__name__}: {e}); "
                      f"`pip install lpips` to add it")
 
+    # lpips' VGG16 max-pools four times before its last slice: under 16 px on a
+    # side that slice gets an empty map and torch raises.
+    CAL_MIN_SIDE = 16
+
     @torch.no_grad()
     def distance_cal(self, a_uint8: np.ndarray, b_uint8: np.ndarray,
                      mask: Optional[np.ndarray] = None) -> Optional[float]:
         """Masked CALIBRATED LPIPS; None if unavailable or the mask is tiny."""
         if self.cal is None or (mask is not None and int(mask.sum()) < 64):
             return None
+        # SMALL CROPS (2026-11-23). Jobs 2242651 and 2242656, the first eval_all
+        # runs with `lpips` installed, died on a pedestrian box 8-15 px wide,
+        # which the per-actor filter keeps (short side >= 8). Reflect-pad both
+        # images to CAL_MIN_SIDE and score only the original pixels: each pad
+        # mirrors its own image, so it adds nothing the other lacks, and every
+        # image at least 16 px on both sides scores exactly as before.
+        h, w = a_uint8.shape[:2]
+        ph, pw = max(0, self.CAL_MIN_SIDE - h), max(0, self.CAL_MIN_SIDE - w)
+        if ph or pw:
+            pads = ((ph // 2, ph - ph // 2), (pw // 2, pw - pw // 2))
+            a_uint8 = np.pad(a_uint8, pads + ((0, 0),), mode="reflect")
+            b_uint8 = np.pad(b_uint8, pads + ((0, 0),), mode="reflect")
+            keep = np.ones((h, w), bool) if mask is None else mask.astype(bool)
+            mask = np.pad(keep, pads, mode="constant")
 
         def t(im):
             x = torch.from_numpy(im.astype(np.float32) / 127.5 - 1.0)
@@ -2845,7 +3309,11 @@ def _val_iter(data_dir: str, cfg: Config, n_samples: int, split: str = "val",
     lean=False explicitly: scene_from_carla_batch needs src_rgb / src_depth /
     src_instance / actors_meta, which --lean_data (added for training speed)
     deliberately does not load.
+
+    split "fresh" (2026-11-12): Config.fresh_towns, only under a declared
+    plan (require_fresh_declared).
     """
+    require_fresh_declared(split, cfg)
     ds = CARLADataset(data_dir, cfg, split=split, val_split=cfg.val_split, lean=False)
     if samples is not None:
         want = set(samples)
@@ -2907,6 +3375,26 @@ def _generate_for_eval(bundle: Bundle, assets: SceneAssets,
         return img, n
     return generate_view(bundle, assets, coarse, hole, seg, move,
                          num_inference_steps=num_inference_steps, seed=seed), 1
+
+
+def _mean_of_samples(sample, seed: int, mean_of: int) -> np.ndarray:
+    """One view, or the pixel mean of `mean_of` sampled views (7 Dec 2026).
+
+    PSNR is minimised by the conditional MEAN (see PerceptualScorer), and one
+    diffusion sample is a draw around it: for a calibrated sampler its expected
+    squared error is twice the mean's. The mean of K samples is the model's own
+    estimate of that mean -- the distortion end of the perception-distortion
+    trade-off, from the same weights, with no training. `sample(s)` returns
+    one uint8 view generated with sampler seed s. Sample j uses seed
+    seed * mean_of + j, so passes at different seeds never share a sample;
+    mean_of=1 is the single sample at `seed`, i.e. every earlier result."""
+    if mean_of <= 1:
+        return sample(seed)
+    acc = None
+    for j in range(mean_of):
+        img = sample(seed * mean_of + j).astype(np.float64)
+        acc = img if acc is None else acc + img
+    return np.clip(np.rint(acc / mean_of), 0, 255).astype(np.uint8)
 
 
 def eval_provenance(checkpoint: str, data_dir: str, output: str,
@@ -3024,7 +3512,8 @@ def eval_provenance(checkpoint: str, data_dir: str, output: str,
             **({"lpcal_disocc": _lpcal(percep, gen, tgt, disocc_b),
                 "coarse_lpcal_disocc": _lpcal(percep, coarse, tgt, disocc_b),
                 "lpcal_known": _lpcal(percep, gen, tgt, known_b),
-                "coarse_lpcal_known": _lpcal(percep, coarse, tgt, known_b)}
+                "coarse_lpcal_known": _lpcal(percep, coarse, tgt, known_b),
+                "lpcal_all": _lpcal(percep, gen, tgt)}
                if getattr(percep, "cal", None) is not None else {}),
         })
         if len(rows) % 10 == 0:
@@ -3132,6 +3621,7 @@ def _summarise_provenance(rows: List[dict]) -> dict:
             "disocc_frac": _mean([r["disocc_frac"] for r in subset]),
             "psnr_all": _mean([r["psnr_all"] for r in subset]),
             "ssim_all": _mean([r["ssim_all"] for r in subset]),
+            "lpcal_all": _mean([r.get("lpcal_all") for r in subset]),
             "psnr_known": _mean([r["psnr_known"] for r in subset]),
             "psnr_hole": _mean([r["psnr_hole"] for r in subset]),
             "coarse_psnr_known": _mean([r["coarse_psnr_known"] for r in subset]),
@@ -3634,6 +4124,27 @@ AMODAL_CATS = ((1, "observed"), (2, "occluded"), (3, "unseen"))
 AMODAL_PARTS = ("observed", "occluded", "unseen", "occluded_strict")
 AMODAL_LF_SIGMA = 3.0
 AMODAL_HID20 = 0.2
+# Silhouette and hidden-limb recall (2026-11-12, amodal_strategy.md F4 / F5;
+# eval_amodal(silhouette=True)). PSNR on a hidden part asks whether the colours
+# match; these ask whether a BODY is drawn there at all, which is what an
+# amodal front-end is for and what PSNR punishes a refiner's texture for. A
+# panoptic segmenter labels three images of each sample -- the generated view
+# ("model"), the coarse render and the real target photo ("target", its own
+# ceiling) -- and each actor records
+#   <part>_sil_<view>  the part's pixels the segmenter gives the actor's class
+#   sil_iou_<view>     the best IoU of one such segment with the actor's mask
+# and, where the capture recorded walker skeletons, per LIMB_CLASSES class
+#   limb_<class>_n / limb_<class>_<view>
+# the body bones (amodal_capture.is_body_bone) the real target shows ON the
+# walker, and how many of them land on a "person" pixel (within LIMB_REACH_PX)
+# in that view. The class is what the SOURCE photo showed of the bone (the
+# capture's SKEL_* code): "hidden" = something nearer was in front -- the limbs
+# an amodal method has to supply; "shown" = the photo had it; "out" = outside
+# the source frame. Bones sit inside the body, so this row has no outline band.
+SIL_VIEWS = ("model", "coarse", "target")
+LIMB_CLASSES = (("hidden", 1), ("shown", 2), ("out", 0))    # name, source-view SKEL_* code
+LIMB_REACH_PX = 1
+LIMB_MIN_BONES = 3        # compare_amodal's per-person limb row: at least this many bones
 
 
 def classify_actor_pixels(inst_id: int, tgt_inst: np.ndarray, tgt_depth: np.ndarray,
@@ -3846,6 +4357,207 @@ def _log_oracle_stats(mode: str, s: dict) -> None:
                 if mode == "mask_rgb_free" else ""))
 
 
+def _geometry_mode(cfg: Config, geometry: str, geometry_cache: Optional[str]) -> bool:
+    """True for geometry "estimated". Refuses an unknown mode, and the
+    estimators' cache or calibration without it (eval_all's rule)."""
+    if geometry not in ("gt", "estimated"):
+        raise SystemExit(f"geometry must be 'gt' or 'estimated', got {geometry!r}")
+    estimated = geometry == "estimated"
+    if not estimated and (geometry_cache or cfg.real_camera_height_m
+                          or getattr(cfg, "real_depth_ruler_m", None)
+                          or getattr(cfg, "real_depth_global_scale", None)
+                          or getattr(cfg, "real_depth_edge_tau", None)
+                          or getattr(cfg, "depth_crossfit_dir", None)
+                          or getattr(cfg, "seg_crossfit_dir", None)
+                          or getattr(cfg, "depth_dir", None)):
+        raise SystemExit("--geometry_cache, --camera_height, --depth_ruler, "
+                         "--depth_global_scale, --depth_edge_tau, --depth_crossfit, "
+                         "--seg_crossfit and --depth_dir apply "
+                         "to --geometry estimated only (ground-truth depth is never "
+                         "predicted, rescaled or filtered)")
+    return estimated
+
+
+def _est_labels_mode(estimated: bool, est_labels: str) -> None:
+    """--est_labels gt is the labels oracle of an ESTIMATED scene."""
+    if est_labels not in EST_LABELS:
+        raise SystemExit(f"est_labels must be one of {EST_LABELS}, got {est_labels!r}")
+    if est_labels == "gt" and not estimated:
+        raise SystemExit("--est_labels gt is the labels oracle of --geometry estimated: with "
+                         "ground-truth geometry the labels already are the simulator's")
+
+
+def _silhouette_maps(parts: Pipeline2, gen: np.ndarray, coarse: np.ndarray, tgt: np.ndarray,
+                     coarse_only: bool) -> dict:
+    """{view: (label map, instance map)} over SIL_VIEWS: the panoptic segmenter
+    (SceneParser.segment: simple labels, 1 = person, 2 = vehicle) on the
+    generated view, the coarse render and the real target photo. A coarse-only
+    run's "model" IS the coarse render: one pass for both."""
+    seg = parts.parser.segment
+    model = seg(gen)
+    return {"model": model, "coarse": model if coarse_only else seg(coarse), "target": seg(tgt)}
+
+
+# REVEAL EDITS (2026-11-14, eval_amodal(reveal=True)): remove the actors that
+# hide a person in the TARGET view, regenerate with the same seed, and score
+# the person's revealed part against the simulator's occluder-free re-render
+# of that view (amodal_data.target_view_composite) -- a counterfactual edit
+# with ground truth, which no real dataset can provide.
+REVEAL_MIN_SHARE = 0.5     # the removable actors hide at least this share of the strict hidden part
+REVEAL_MIN_OCC = 0.1       # an actor counts as an occluder when it hides >= this share of it
+
+
+def _reveal_rows(rec, gate, assets: SceneAssets, move: CameraMove, tgt: np.ndarray,
+                 tgt_inst: np.ndarray, tgt_depth: np.ndarray, inst_render: np.ndarray,
+                 gen: np.ndarray, bundle, coarse_only: bool, num_inference_steps: int,
+                 parts_sil, name: str, min_px: int) -> List[dict]:
+    """One row per person whose target-view hidden part is mostly hidden by
+    ACTORS of the scene: those actors are removed (apply_edit), the view is
+    rendered and generated again with the same seed, and the revealed part --
+    strictly hidden (something nearer in the real target, not the 1-2 px
+    outline band) by a removed actor -- is scored against the person's
+    occluder-free re-render: the edited view ("model"), its coarse render
+    ("coarse") and the unedited view ("before", which still shows the
+    occluder). rest_mad: the mean absolute change elsewhere (outside the
+    person's whole mask, the revealed part and the removed actors' own render
+    footprints) -- what the edit should NOT touch."""
+    from amodal_data import target_view_composite, BAND_ABS_TOL, BAND_REL_TOL
+    H, W = tgt.shape[:2]
+    actor_ids = {int(a["instance_id"]) for a in assets.actors}
+    lf = lambda a: cv2.GaussianBlur(a.astype(np.float32), (0, 0), AMODAL_LF_SIGMA)
+    rows: List[dict] = []
+    for j in range(rec.n):
+        if int(rec["cls"][j]) != 0 or not gate.usable(rec, j, "tgt"):
+            continue
+        iid = int(rec["inst_id"][j])
+        comp = target_view_composite(rec, j, tgt, tgt_inst)
+        if comp is None:
+            continue
+        (x0, y0, x1, y1), _rgb, m, d = rec.crop(j, "tgt")
+        dfull = np.full((H, W), np.inf, np.float32)
+        dfull[y0:y1, x0:x1][m] = d[m]
+        strict = comp["hidden"] & (tgt_depth < dfull - (BAND_ABS_TOL + BAND_REL_TOL * dfull))
+        n_strict = int(strict.sum())
+        if n_strict < min_px:
+            continue
+        ids, cnt = np.unique(tgt_inst[strict], return_counts=True)
+        occ = [int(o) for o, c in zip(ids, cnt)
+               if int(o) in actor_ids and int(o) != iid and c >= REVEAL_MIN_OCC * n_strict]
+        region = strict & np.isin(tgt_inst, occ) if occ else np.zeros_like(strict)
+        n_reg = int(region.sum())
+        if n_reg < max(min_px, REVEAL_MIN_SHARE * n_strict):
+            continue
+        edited = assets
+        for o in occ:
+            edited = apply_edit(edited, f"remove:{o}")
+        c1, h1, _i1, _s1, g1 = render_provenance(edited, move)
+        gen1 = c1 if coarse_only else generate_view(bundle, edited, c1, h1, g1, move,
+                                                     num_inference_steps=num_inference_steps)
+        img = comp["image"].astype(np.float64)
+        img_lf = lf(comp["image"])
+        sse = lambda a: float(((a[region].astype(np.float64) - img[region]) ** 2).sum())
+        lfsse = lambda a: float(((lf(a)[region] - img_lf[region]) ** 2).sum())
+        row = {"sample": name, "instance_id": iid, "occluders": occ,
+               "lifted": assets.actor_by_id(iid) is not None, **_move_row(move),
+               "strict_px": n_strict, "reveal_px": n_reg,
+               "reveal_covered_px": int((region & (h1 == 0)).sum()),
+               "reveal_sse_model": sse(gen1), "reveal_sse_coarse": sse(c1),
+               "reveal_sse_before": sse(gen),
+               "reveal_lfsse_model": lfsse(gen1), "reveal_lfsse_coarse": lfsse(c1),
+               "reveal_lfsse_before": lfsse(gen)}
+        still = ~(region | comp["amodal"] | np.isin(inst_render, occ))
+        row["rest_mad"] = (float(np.abs(gen1.astype(np.int16) - gen.astype(np.int16))[still].mean())
+                           if still.any() else None)
+        if parts_sil is not None:
+            lab = parts_sil.parser.segment(gen1)[0]
+            row["reveal_sil_model"] = int(((lab == 1) & region).sum())
+        rows.append(row)
+    return rows
+
+
+def _summarise_reveal(rows: List[dict]) -> dict:
+    """Pooled PSNR on the revealed parts (model, coarse, before), low-frequency
+    PSNR, silhouette recall, and the change elsewhere."""
+    def pooled(err, who):
+        sse = sum(r[f"reveal_{err}_{who}"] for r in rows)
+        npx = sum(r["reveal_px"] for r in rows)
+        return (round(10.0 * math.log10(255.0 ** 2 / (sse / (3.0 * npx))), 3)
+                if npx and sse > 0 else None)
+    out = {"people": len(rows), "frames": len({r["sample"] for r in rows}),
+           "px": int(sum(r["reveal_px"] for r in rows)),
+           "covered_frac": (round(sum(r["reveal_covered_px"] for r in rows)
+                                  / max(1, sum(r["reveal_px"] for r in rows)), 4) if rows else None),
+           "rest_mad": _mean([r.get("rest_mad") for r in rows])}
+    for who in ("model", "coarse", "before"):
+        out[f"psnr_{who}"] = pooled("sse", who)
+        out[f"psnr_lf_{who}"] = pooled("lfsse", who)
+    have = [r for r in rows if "reveal_sil_model" in r]
+    if have:
+        out["sil_recall_model"] = round(sum(r["reveal_sil_model"] for r in have)
+                                        / max(1, sum(r["reveal_px"] for r in have)), 4)
+    lifted = [r for r in rows if r.get("lifted")]
+    if lifted and len(lifted) < len(rows):
+        # people the scene lifted (the rest were too small in the photo to get a
+        # proxy, so nothing but invention can draw them)
+        out["lifted"] = _summarise_reveal(lifted)
+    return out
+
+
+def _best_segment_iou(mask: np.ndarray, label_map: np.ndarray, inst_map: np.ndarray,
+                      own_label: int) -> float:
+    """The best IoU of `mask` -- an actor's pixels in the real target -- with
+    ONE segment of its class in a segmenter's output; 0 when none touches it."""
+    ids = np.unique(inst_map[mask & (label_map == own_label)])
+    best, n = 0.0, int(mask.sum())
+    for k in ids[ids > 0]:
+        seg = inst_map == k
+        inter = int((seg & mask).sum())
+        best = max(best, inter / float(n + int(seg.sum()) - inter))
+    return round(best, 4)
+
+
+def _load_bones(sample_dir) -> Optional[dict]:
+    """A sample's skeletons.npz (amodal_capture.save_skeletons) with "body", the
+    mask of body bones -- or None: only the occlusion-rich captures have one."""
+    from amodal_capture import SKELETON_FILE, is_body_bone, load_skeletons
+    if not (Path(sample_dir) / SKELETON_FILE).is_file():
+        return None
+    sk = load_skeletons(sample_dir)
+    sk["body"] = np.array([is_body_bone(n) for n in sk["bone_names"]], bool)
+    return sk
+
+
+def _limb_counts(sk: dict, inst_id: int, tgt_inst: np.ndarray,
+                 person: Dict[str, np.ndarray]) -> dict:
+    """One walker's limb_* fields (see SIL_VIEWS above), or {} when the
+    skeleton file does not hold it. A bone counts when it is a body bone, the
+    capture calls it SHOWN in the target, and the real target's instance map
+    has THIS walker at its pixel -- so every counted bone is one the real
+    photo shows on the body. `person`: {view: the segmenter's person pixels,
+    grown by LIMB_REACH_PX}."""
+    from amodal_capture import SKEL_SHOWN
+    w = np.nonzero(np.asarray(sk["inst_id"]) == inst_id)[0]
+    if inst_id <= 0 or w.size == 0:
+        return {}
+    w = int(w[0])
+    H, W = tgt_inst.shape
+    uvz = np.asarray(sk["tgt_uvz"][w], np.float64)
+    ok = sk["body"] & (np.asarray(sk["tgt_vis"][w]) == SKEL_SHOWN) & np.isfinite(uvz).all(axis=1)
+    ui = np.round(np.where(ok, uvz[:, 0], 0)).astype(np.int64)
+    vi = np.round(np.where(ok, uvz[:, 1], 0)).astype(np.int64)
+    ok &= (ui >= 0) & (ui < W) & (vi >= 0) & (vi < H)
+    ui, vi = np.clip(ui, 0, W - 1), np.clip(vi, 0, H - 1)
+    ok &= tgt_inst[vi, ui] == inst_id
+    src_vis = np.asarray(sk["src_vis"][w])
+    out = {}
+    for cls, code in LIMB_CLASSES:
+        k = np.nonzero(ok & (src_vis == code))[0]
+        out[f"limb_{cls}_n"] = int(k.size)
+        for view in SIL_VIEWS:
+            out[f"limb_{cls}_{view}"] = int(person[view][vi[k], ui[k]].sum())
+    return out
+
+
 def eval_amodal(checkpoint: Optional[str], data_dir: str, output: str, n_samples: int = 0,
                 num_inference_steps: int = 30, mixed_precision: str = "no",
                 pretrained_model: Optional[str] = None,
@@ -3855,7 +4567,10 @@ def eval_amodal(checkpoint: Optional[str], data_dir: str, output: str, n_samples
                 use_ema: bool = True, allow_ema_mismatch: bool = False,
                 min_px: int = 20, actor_guidance: Optional[float] = None,
                 coarse_only: bool = False, amodal_completer: Optional[str] = None,
-                oracle: Optional[str] = None):
+                oracle: Optional[str] = None,
+                geometry: str = "gt", geometry_cache: Optional[str] = None,
+                silhouette: bool = False, proxy_carve: bool = False,
+                est_labels: str = "estimated", reveal: bool = False):
     """
     THE AMODAL MEASUREMENT (plan item G, made exact). For every actor with
     amodal ground truth, its pixels in the real target frame are split by
@@ -3886,11 +4601,51 @@ def eval_amodal(checkpoint: Optional[str], data_dir: str, output: str, n_samples
     it (amodal_oracle_hook); the run then measures that ceiling.
     "mask_rgb_free" (2026-10-30) is mask_rgb outside `allowed` too: what that
     rule costs.
+
+    geometry (2026-11-12): "estimated" lifts the source photo from the
+    estimators, as eval_all --geometry estimated does (the same cache, the
+    same calibration flags on cfg). What is SCORED does not change: the
+    actors, their target pixels and what the photo hid of them all come from
+    the simulator's ground truth, so a "gt" and an "estimated" run pair actor
+    for actor in compare_amodal. A person the segmenter missed gets no
+    completion and is scored as that.
+
+    silhouette (2026-11-12, amodal_strategy.md F4 and F5): also run the
+    panoptic segmenter (Config.seg_model_id) on the generated view, the coarse
+    render and the REAL target photo, and record
+      - per part, how many of its pixels the segmenter gives the actor's own
+        class (silhouette recall: is a body drawn where the hidden part is?);
+      - the best IoU of a segment of that class with the actor's target mask;
+      - with skeletons.npz (the occlusion-rich captures): of the body bones
+        the target shows on the walker, how many land on a "person" pixel,
+        split by what the SOURCE photo showed of each bone (_limb_counts).
+    The real photo's numbers are the segmenter's own ceiling.
+
+    proxy_carve (2026-11-12, coarse_only): render with the vehicle proxies cut
+    where the source photo saw past them (Config.proxy_carve). A checkpoint
+    run takes the setting from its checkpoint, like the completer.
+
+    reveal (2026-11-14): REVEAL EDITS scored against ground truth
+    (_reveal_rows): for each person the TARGET view shows partly behind other
+    actors, those actors are removed from the scene and the view generated
+    again (same seed); the revealed part is scored against the simulator's
+    re-render of the person with nothing in front. Rows in "reveal_records",
+    summary in "reveal"; compare_amodal pairs them. Ground-truth geometry only
+    (the occluders are matched by their simulator ids).
     """
     from amodal_data import has_amodal, load_amodal, AmodalGate, hidden_fraction
     from amodal_capture import Camera, tf_matrix
 
     cfg = cfg or Config()
+    estimated = _geometry_mode(cfg, geometry, geometry_cache)
+    _est_labels_mode(estimated, est_labels)
+    if reveal and estimated:
+        raise SystemExit("--reveal removes the actors that hide a person by their simulator "
+                         "instance ids; an estimated scene numbers its own. Run it with --geometry gt")
+    if estimated and oracle is not None:
+        raise SystemExit("--oracle puts ground truth in place of the completer's output for "
+                         "the people it matches by their simulator instance id; an estimated "
+                         "scene numbers its own instances. Run the oracles with --geometry gt")
     if oracle is not None:
         if oracle not in AMODAL_ORACLES:
             raise SystemExit(f"oracle must be one of {AMODAL_ORACLES}, got {oracle!r}")
@@ -3900,15 +4655,17 @@ def eval_amodal(checkpoint: Optional[str], data_dir: str, output: str, n_samples
                              "--amodal_completer (the completer it is compared with)")
     ostats = {k: 0 for k in _ORACLE_STAT_KEYS}
     if coarse_only:
-        apply_saved_frontend(cfg, {"amodal_completer": amodal_completer},
+        apply_saved_frontend(cfg, {"amodal_completer": amodal_completer,
+                                   "proxy_carve": bool(proxy_carve)},
                              source=f"--amodal_completer {amodal_completer}" if amodal_completer
                              else "coarse-only, no completer")
         bundle = None
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     else:
-        if amodal_completer:
-            raise SystemExit("--amodal_completer is for --coarse_only: a checkpoint renders "
-                             "with the completer it was trained on (apply_saved_frontend)")
+        if amodal_completer or proxy_carve:
+            raise SystemExit("--amodal_completer and --proxy_carve are for --coarse_only: a "
+                             "checkpoint renders with the completer and the renderer it was "
+                             "trained on (apply_saved_frontend)")
         bundle = load_bundle(checkpoint, pretrained_model, mixed_precision, cfg,
                              guidance_scale_override=guidance_scale,
                              known_blend_override=known_blend,
@@ -3918,7 +4675,8 @@ def eval_amodal(checkpoint: Optional[str], data_dir: str, output: str, n_samples
     percep = PerceptualScorer(device)
     gate = AmodalGate()
     records: List[dict] = []
-    n_samples_used = 0
+    reveal_records: List[dict] = []
+    n_samples_used = n_skeletons = 0
     failures = _FailureTracker("eval_amodal")
 
     for batch, i, parts in _val_iter(data_dir, cfg, n_samples, split):
@@ -3930,7 +4688,10 @@ def eval_amodal(checkpoint: Optional[str], data_dir: str, output: str, n_samples
             move = _move_from_batch(batch, i, cfg)
             rec = load_amodal(sd)
             hook = amodal_oracle_hook(rec, gate, oracle, cfg, ostats) if oracle else None
-            assets = scene_from_carla_batch(batch, i, cfg, parts, person_hook=hook)
+            assets = (scene_from_carla_batch_estimated(batch, i, cfg, parts, geometry_cache,
+                                                       labels=est_labels)
+                      if estimated else
+                      scene_from_carla_batch(batch, i, cfg, parts, person_hook=hook))
             coarse, hole, inst, sky, seg_t, completed = render_provenance(
                 assets, move, with_completed=True)
             gen = (coarse if coarse_only else
@@ -3953,6 +4714,15 @@ def eval_amodal(checkpoint: Optional[str], data_dir: str, output: str, n_samples
         src_depth = batch["src_depth"][i, 0].numpy()
         gen_lf, tgt_lf, coarse_lf = (cv2.GaussianBlur(a.astype(np.float32), (0, 0), AMODAL_LF_SIGMA)
                                      for a in (gen, tgt, coarse))
+        # Outside the try above on purpose: a segmenter that cannot load is not
+        # one awkward sample.
+        sil = _silhouette_maps(parts, gen, coarse, tgt, coarse_only) if silhouette else None
+        bones = _load_bones(sd) if silhouette else None
+        if bones is not None:
+            n_skeletons += 1
+            reach = np.ones((2 * LIMB_REACH_PX + 1,) * 2, np.uint8)
+            person_px = {v: cv2.dilate((sil[v][0] == 1).astype(np.uint8), reach).astype(bool)
+                         for v in SIL_VIEWS}
         for j in range(rec.n):
             if not gate.usable(rec, j, "src"):
                 continue
@@ -3977,6 +4747,9 @@ def eval_amodal(checkpoint: Optional[str], data_dir: str, output: str, n_samples
                 row[f"{key}_covered_px"] = int((m & (hole == 0)).sum())
                 row[f"{key}_completed_px"] = int((m & (completed > 0)).sum())
                 row[f"{key}_labelled_px"] = int((m & (seg_t == own_label)).sum())
+                if sil is not None:
+                    for view in SIL_VIEWS:
+                        row[f"{key}_sil_{view}"] = int((m & (sil[view][0] == own_label)).sum())
                 if n < min_px:
                     continue
                 g, t, c = gen[m].astype(np.float64), tgt[m].astype(np.float64), coarse[m].astype(np.float64)
@@ -3991,7 +4764,20 @@ def eval_amodal(checkpoint: Optional[str], data_dir: str, output: str, n_samples
                 row[f"{key}_vggp_model"] = (row[f"{key}_vggp_coarse"] if coarse_only else
                                             percep.distance(gen[y:y + h, x:x + w],
                                                             tgt[y:y + h, x:x + w], mask=mc))
+            if sil is not None:
+                for view in SIL_VIEWS:
+                    row[f"sil_iou_{view}"] = _best_segment_iou(lab > 0, sil[view][0],
+                                                               sil[view][1], own_label)
+                if bones is not None and own_label == 1:
+                    row.update(_limb_counts(bones, iid, tgt_inst, person_px))
             records.append(row)
+        if reveal:
+            try:
+                reveal_records.extend(_reveal_rows(
+                    rec, gate, assets, move, tgt, tgt_inst, tgt_depth, inst, gen, bundle,
+                    coarse_only, num_inference_steps, parts if silhouette else None, name, min_px))
+            except Exception as e:                               # noqa: BLE001
+                failures.record(f"{name} (reveal)", e)
         if n_samples_used % 25 == 0:
             log.info(f"  eval_amodal: {n_samples_used} samples, {len(records)} actors ...")
 
@@ -3999,9 +4785,12 @@ def eval_amodal(checkpoint: Optional[str], data_dir: str, output: str, n_samples
         failures.raise_summary("No actor with amodal ground truth was scored. Is --data_dir "
                                "a dataset collected by amodal_capture.py, with this split's town?")
     summary = _summarise_amodal(records)
-    label = (checkpoint if not coarse_only else
-             f"coarse render only, {'completer ' + cfg.amodal_completer_tag if cfg.amodal_completer else 'no completer'}"
-             + (f", ORACLE {oracle}" if oracle else ""))
+    label = ((checkpoint if not coarse_only else
+              f"coarse render only, {'completer ' + cfg.amodal_completer_tag if cfg.amodal_completer else 'no completer'}"
+              + (f", ORACLE {oracle}" if oracle else ""))
+             + (", ESTIMATED geometry" if estimated else "")
+             + (" with GROUND-TRUTH labels and instances" if est_labels == "gt" else "")
+             + (", vehicle proxies CUT" if getattr(cfg, "proxy_carve", False) else ""))
     out = {"checkpoint": checkpoint, "epoch": bundle.epoch if bundle else None, "split": split,
            "ema": bundle.ema_status if bundle else "n/a",
            "backend": bundle.backend if bundle else "coarse",
@@ -4009,13 +4798,36 @@ def eval_amodal(checkpoint: Optional[str], data_dir: str, output: str, n_samples
            "coarse_only": coarse_only, "amodal_completer": cfg.amodal_completer,
            "amodal_completer_tag": cfg.amodal_completer_tag,
            **({"oracle": oracle, "oracle_stats": ostats} if oracle else {}),
+           # absent = ground truth / not recorded, as in every earlier JSON
+           **({"geometry": geometry_tag(cfg)} if estimated else {}),
+           **({"est_labels": "gt"} if est_labels == "gt" else {}),
+           **({"trained_geometry": cfg._trained_geometry}
+              if getattr(cfg, "_trained_geometry", "") else {}),
+           **({"proxy_carve": True} if getattr(cfg, "proxy_carve", False) else {}),
+           **({"silhouette": {"seg_model": cfg.seg_model_id, "reach_px": LIMB_REACH_PX,
+                              "samples_with_skeletons": n_skeletons}} if silhouette else {}),
            **_run_stamp(),
            "n_samples": n_samples_used, "n_actors": len(records),
            "summary": summary, "records": records}
+    if reveal:
+        out["reveal"] = _summarise_reveal(reveal_records)
+        out["reveal_records"] = reveal_records
     Path(output).parent.mkdir(parents=True, exist_ok=True)
     with open(output, "w") as f:
         json.dump(out, f, indent=2)
     _print_amodal_table(summary, label)
+    if reveal:
+        rv = out["reveal"]
+        f2 = lambda v: "--" if v is None else f"{v:.2f}"
+        cov = "--" if rv["covered_frac"] is None else f"{rv['covered_frac']:.1%}"
+        log.info(f"REVEAL EDITS: {rv['people']} people in {rv['frames']} frames, {rv['px']} revealed "
+                 f"px ({cov} covered "
+                 f"by the edited coarse render). PSNR against the occluder-free re-render: edited "
+                 f"view {f2(rv['psnr_model'])} | its coarse render {f2(rv['psnr_coarse'])} | the "
+                 f"unedited view {f2(rv['psnr_before'])}; LF {f2(rv['psnr_lf_model'])} / "
+                 f"{f2(rv['psnr_lf_coarse'])} / {f2(rv['psnr_lf_before'])}"
+                 + (f"; silhouette recall {rv['sil_recall_model']:.1%}" if "sil_recall_model" in rv
+                    else "") + f"; change elsewhere {f2(rv['rest_mad'])} grey levels")
     if oracle:
         _log_oracle_stats(oracle, ostats)
     log.info(f"Wrote {output}")
@@ -4054,9 +4866,30 @@ def _summarise_amodal(records: List[dict]) -> dict:
                 have = [r[f"{key}_{what}_px"] for r in rs if f"{key}_{what}_px" in r]
                 out[key][f"{what}_frac"] = (round(sum(have) / npx, 4)
                                             if have and npx else None)
+            # 2026-11-12, silhouette recall pooled over the part's pixels (None
+            # for a run without --silhouette)
+            for view in SIL_VIEWS:
+                have = [r for r in rs if f"{key}_sil_{view}" in r]
+                tot = sum(r[f"{key}_px"] for r in have)
+                out[key][f"sil_recall_{view}"] = (
+                    round(sum(r[f"{key}_sil_{view}"] for r in have) / tot, 4) if tot else None)
         band = [r["occluded_band_px"] for r in rs if "occluded_band_px" in r]
         out["occluded"]["band_frac"] = (round(sum(band) / out["occluded"]["px"], 4)
                                         if band and out["occluded"]["px"] else None)
+        iou = {view: _mean([r.get(f"sil_iou_{view}") for r in rs]) for view in SIL_VIEWS}
+        if any(v is not None for v in iou.values()):
+            out["sil_iou"] = iou
+        limbs = {}
+        for cls, _code in LIMB_CLASSES:
+            have = [r for r in rs if r.get(f"limb_{cls}_n")]
+            n = sum(r[f"limb_{cls}_n"] for r in have)
+            if n:
+                limbs[cls] = {"people": len(have), "bones": int(n),
+                              **{f"recall_{view}": round(sum(r[f"limb_{cls}_{view}"]
+                                                             for r in have) / n, 4)
+                                 for view in SIL_VIEWS}}
+        if limbs:
+            out["limbs"] = limbs
         return out
 
     out = {"all": agg(records),
@@ -4126,10 +4959,49 @@ def _print_amodal_table(summary: dict, label: str = ""):
                      + ff(r.get("psnr_lf_coarse"), 9, 2) + ff(r.get("vggp_model"), 9, 4))
         log.info(f"  LF = PSNR after a Gaussian blur (sigma {AMODAL_LF_SIGMA:g} px) of both images: "
                  f"colour and shape, not texture")
+    per, veh = summary.get("person") or {}, summary.get("vehicle") or {}
+    if (per.get("observed") or {}).get("sil_recall_model") is not None:
+        h20 = summary.get("person_hid20") or {}
+        pc = lambda v, w=9: f"{v:>{w}.1%}" if isinstance(v, (int, float)) else f"{'--':>{w}}"
+        log.info("-" * 92)
+        log.info("SILHOUETTE RECALL (2026-11-12, amodal_strategy.md F4): the share of a part's "
+                 "pixels a panoptic")
+        log.info("segmenter gives the actor's own class, in the generated view, the coarse render "
+                 "and the real photo")
+        log.info(f"  {'':<34}{'px':>9}{'model':>9}{'coarse':>9}{'real photo':>12}")
+        for name, r in (("person  observed", per.get("observed")),
+                        ("person  occluded_strict", per.get("occluded_strict")),
+                        (f"  ... people >= {AMODAL_HID20:.0%} hidden",
+                         h20.get("occluded_strict")),
+                        ("person  unseen", per.get("unseen")),
+                        ("vehicle occluded_strict", veh.get("occluded_strict"))):
+            r = r or {}
+            log.info(f"  {name:<34}{r.get('px', 0):>9}" + pc(r.get("sil_recall_model"))
+                     + pc(r.get("sil_recall_coarse")) + pc(r.get("sil_recall_target"), 12))
+        iou = per.get("sil_iou") or {}
+        log.info(f"  best IoU of one person segment with the whole person, mean: model "
+                 f"{ff(iou.get('model'), 0, 3)}, coarse {ff(iou.get('coarse'), 0, 3)}, real photo "
+                 f"{ff(iou.get('target'), 0, 3)}")
+        if per.get("limbs"):
+            log.info("LIMBS (F5, captures with skeletons): of the body bones the real photo shows "
+                     "on the walker, the")
+            log.info("share landing on a person pixel, by what the SOURCE photo showed of the bone")
+            log.info(f"  {'':<22}{'people':>8}{'bones':>8}{'model':>9}{'coarse':>9}"
+                     f"{'real photo':>12}")
+            what = {"hidden": "hidden behind something", "shown": "shown",
+                    "out": "outside the frame"}
+            for stratum, st in (("person", per), (f">= {AMODAL_HID20:.0%} hidden", h20)):
+                for cls, _code in LIMB_CLASSES:
+                    r = (st.get("limbs") or {}).get(cls)
+                    if r:
+                        log.info(f"  {stratum + ' / ' + cls:<22}{r['people']:>8}{r['bones']:>8}"
+                                 + pc(r["recall_model"]) + pc(r["recall_coarse"])
+                                 + pc(r["recall_target"], 12) + f"   ({what[cls]})")
     log.info("=" * 92)
 
 
-def compare_amodal(paths: List[str], output: Optional[str] = None) -> dict:
+def compare_amodal(paths: List[str], output: Optional[str] = None,
+                   data_dir: Optional[str] = None, ci_unit: str = "auto") -> dict:
     """Paired comparison of eval_amodal runs on the SAME split: per actor
     (sample, instance_id) present in all runs, the difference in per-part
     PSNR and VGG against the FIRST run (run minus first), with a 95% CI.
@@ -4138,6 +5010,9 @@ def compare_amodal(paths: List[str], output: Optional[str] = None) -> dict:
     (the completer only touches people, so pooling hides its effect), and the
     CI resamples whole FRAMES (_cluster_bootstrap_ci), as the per-actor
     provenance table does -- an image's actors share its move and noise draw.
+    2026-11-09: whole CAMERA POSITIONS instead when every sample's camera.json
+    is under data_dir (ci_unit, as in compare), and a row with fewer than
+    ACTOR_CLUSTER_MIN_FRAMES clusters gets no '*'.
     Actors are visited in sorted order, so the CI is the same on every run.
     `vs_first` keeps its old shape and holds the "all" rows; `by_category`
     has all three."""
@@ -4148,13 +5023,19 @@ def compare_amodal(paths: List[str], output: Optional[str] = None) -> dict:
     keyed = [{(r["sample"], r["instance_id"]): r for r in run["records"]} for run in runs]
     common_keys = sorted(set(keyed[0]).intersection(*keyed[1:]) if len(keyed) > 1
                          else set(keyed[0]))
+    pos, unit = position_groups({k[0] for k in common_keys}, data_dir, ci_unit)
+    grp = (lambda s: pos[s]) if pos else (lambda s: s)
     out = {"runs": [{"path": p, "checkpoint": r.get("checkpoint"), "backend": r.get("backend"),
                      "epoch": r.get("epoch"),
-                     "amodal_completer_tag": r.get("amodal_completer_tag") or ""}
+                     "amodal_completer_tag": r.get("amodal_completer_tag") or "",
+                     "geometry": "estimated" if r.get("geometry") else "gt",
+                     "proxy_carve": bool(r.get("proxy_carve", False))}
                     for p, r in zip(paths, runs)],
-           "n_paired_actors": len(common_keys), "ci": "frame-cluster bootstrap",
-           "vs_first": {}, "by_category": {}}
-    log.info(f"compare_amodal: {len(common_keys)} actors present in all {len(runs)} runs")
+           "n_paired_actors": len(common_keys),
+           "ci": "position-cluster bootstrap" if pos else "frame-cluster bootstrap",
+           "ci_unit": unit, "vs_first": {}, "by_category": {}}
+    log.info(f"compare_amodal: {len(common_keys)} actors present in all {len(runs)} runs; "
+             f"CIs resample whole {'camera positions' if pos else 'frames'}")
 
     def psnr1(r, key, err="sse"):
         n, sse = r.get(f"{key}_px", 0), r.get(f"{key}_{err}_model")
@@ -4167,50 +5048,146 @@ def compare_amodal(paths: List[str], output: Optional[str] = None) -> dict:
             return r.get("category") == "person" and (r.get("src_hidden_frac") or 0.0) >= AMODAL_HID20
         return cat == "all" or r.get("category") == cat
 
+    def sil1(r, key):
+        """The part's silhouette recall in one run, for the actors the PSNR
+        row scores (the part has min_px pixels) -- or None."""
+        n = r.get(f"{key}_px", 0)
+        if not n or f"{key}_sil_model" not in r or f"{key}_sse_model" not in r:
+            return None
+        return r[f"{key}_sil_model"] / n
+
+    def paired(cat_keys, b, value):
+        """(n, clusters, mean, lo, hi) of value(run b) - value(first run) over
+        the actors where both have one."""
+        d, g = [], []
+        for k in cat_keys:
+            va, vb = value(keyed[0][k]), value(keyed[b][k])
+            if va is not None and vb is not None:
+                d.append(vb - va)
+                g.append(grp(k[0]))
+        m, lo, hi = _cluster_bootstrap_ci(d, g)
+        return len(d), len(set(g)), m, lo, hi
+
     fmt = lambda v: "--" if v is None else f"{v:+.3f}"
     # the suite's rows (occluded_strict, low-frequency PSNR, person_hid20) only
     # for runs that recorded them, so older pairings print as before
     new = all(any("occluded_strict_px" in r for r in run["records"]) for run in runs)
+    # ...and the silhouette rows (2026-11-12) only when every run has them
+    sil = all(any("sil_iou_model" in r for r in run["records"]) for run in runs)
+    if sil:
+        out["silhouette"] = {}
     for b in range(1, len(runs)):
-        by_cat = {}
+        by_cat, sil_cat = {}, {}
         for cat in ("all", "person", "vehicle") + (("person_hid20",) if new else ()):
             keys = [k for k in common_keys if in_cat(keyed[0][k], cat)]
             res = {}
             for key in (AMODAL_PARTS if new else tuple(k for _c, k in AMODAL_CATS)):
-                dp, gp, dv, gv, dl, gl = [], [], [], [], [], []
+                dp, gp, dv, gv, dl, gl, fp = [], [], [], [], [], [], []
                 for k in keys:
                     ra, rb = keyed[0][k], keyed[b][k]
                     pa, pb = psnr1(ra, key), psnr1(rb, key)
                     if pa is not None and pb is not None:
                         dp.append(pb - pa)
-                        gp.append(k[0])
+                        gp.append(grp(k[0]))
+                        fp.append(k[0])
                     va, vb = ra.get(f"{key}_vggp_model"), rb.get(f"{key}_vggp_model")
                     if va is not None and vb is not None:
                         dv.append(va - vb)          # positive = run b is better
-                        gv.append(k[0])
+                        gv.append(grp(k[0]))
                     la, lb = psnr1(ra, key, "lfsse"), psnr1(rb, key, "lfsse")
                     if la is not None and lb is not None:
                         dl.append(lb - la)
-                        gl.append(k[0])
+                        gl.append(grp(k[0]))
                 mp, lp, hp = _cluster_bootstrap_ci(dp, gp)
                 mv, lv, hv = _cluster_bootstrap_ci(dv, gv)
                 ml, ll, hl = _cluster_bootstrap_ci(dl, gl)
                 win = float(np.mean(np.asarray(dp) > 0)) if dp else None
-                res[key] = {"n_psnr": len(dp), "n_frames": len(set(gp)), "psnr_diff": mp,
+                n_cl = len(set(gp))
+                ok_n = n_cl >= ACTOR_CLUSTER_MIN_FRAMES
+                res[key] = {"n_psnr": len(dp), "n_frames": len(set(fp)), "n_clusters": n_cl,
+                            "interpretable": ok_n, "psnr_diff": mp,
                             "psnr_ci": [lp, hp], "psnr_win": win,
                             "n_vgg": len(dv), "vgg_gain": mv, "vgg_ci": [lv, hv]}
                 if new:
                     res[key].update(lf_psnr_diff=ml, lf_psnr_ci=[ll, hl])
-                sig = "*" if lp is not None and (lp > 0 or hp < 0) else " "
+                sig = "*" if ok_n and lp is not None and (lp > 0 or hp < 0) else " "
                 lfs = (f" | LF {fmt(ml)} [{fmt(ll)}, {fmt(hl)}]"
-                       + ("*" if ll is not None and (ll > 0 or hl < 0) else " ")) if new else ""
+                       + ("*" if ok_n and ll is not None and (ll > 0 or hl < 0) else " ")) \
+                    if new else ""
+                sils = ""
+                if sil:
+                    ns, cs, ms, ls, hs = paired(keys, b, lambda r: sil1(r, key))
+                    ok_s = cs >= ACTOR_CLUSTER_MIN_FRAMES
+                    res[key].update(n_sil=ns, sil_clusters=cs, sil_interpretable=ok_s,
+                                    sil_diff=ms, sil_ci=[ls, hs])
+                    sils = (f" | SIL recall {fmt(ms)} [{fmt(ls)}, {fmt(hs)}]"
+                            + ("*" if ok_s and ls is not None and (ls > 0 or hs < 0) else " ")
+                            + f"(n={ns})")
                 log.info(f"  {Path(paths[b]).name} - {Path(paths[0]).name} | {cat:<7} {key:<8} "
                          f"PSNR {fmt(mp)} [{fmt(lp)}, {fmt(hp)}]{sig} (n={len(dp)}, "
-                         f"{len(set(gp))} frames) | VGG gain {fmt(mv)} [{fmt(lv)}, {fmt(hv)}] "
-                         f"(n={len(dv)})" + lfs)
+                         f"{len(set(fp))} frames, {n_cl} {'positions' if pos else 'clusters'})"
+                         f" | VGG gain {fmt(mv)} [{fmt(lv)}, {fmt(hv)}] "
+                         f"(n={len(dv)})" + lfs + sils
+                         + ("" if ok_n else f"   <-- {n_cl} < {ACTOR_CLUSTER_MIN_FRAMES}, "
+                                            f"not interpretable"))
             by_cat[cat] = res
+            if sil:
+                # Whole-actor rows: the best-segment IoU, and per LIMB_CLASSES
+                # class the share of a person's bones found (people with at
+                # least LIMB_MIN_BONES of them; the count is the ground truth's,
+                # so it is the same in every run).
+                rows = {"sil_iou": paired(keys, b, lambda r: r.get("sil_iou_model"))}
+                for cls, _code in LIMB_CLASSES:
+                    def share(r, cls=cls):
+                        n = r.get(f"limb_{cls}_n", 0)
+                        return r[f"limb_{cls}_model"] / n if n >= LIMB_MIN_BONES else None
+                    rows[f"limb_{cls}"] = paired(keys, b, share)
+                sil_cat[cat] = {}
+                for name, (n, cl, m, lo, hi) in rows.items():
+                    if not n:
+                        continue
+                    ok_s = cl >= ACTOR_CLUSTER_MIN_FRAMES
+                    sil_cat[cat][name] = {"n": n, "n_clusters": cl, "interpretable": ok_s,
+                                          "diff": m, "ci": [lo, hi]}
+                    log.info(f"  {Path(paths[b]).name} - {Path(paths[0]).name} | {cat:<7} "
+                             f"{name:<12} {fmt(m)} [{fmt(lo)}, {fmt(hi)}]"
+                             + ("*" if ok_s and lo is not None and (lo > 0 or hi < 0) else " ")
+                             + f" (n={n}, {cl} {'positions' if pos else 'clusters'})"
+                             + ("" if ok_s else f"   <-- {cl} < {ACTOR_CLUSTER_MIN_FRAMES}, "
+                                                f"not interpretable"))
         out["vs_first"][paths[b]] = by_cat["all"]
         out["by_category"][paths[b]] = by_cat
+        if sil:
+            out["silhouette"][paths[b]] = sil_cat
+    # REVEAL EDITS (2026-11-14): runs made with --reveal pair person for person
+    # on the revealed part (the same pixels in every run: the ground truth's).
+    if len(runs) > 1 and all(run.get("reveal_records") for run in runs):
+        rk = [{(r["sample"], r["instance_id"]): r for r in run["reveal_records"]} for run in runs]
+        common_r = sorted(set(rk[0]).intersection(*rk[1:]))
+        out["reveal"] = {}
+
+        def rpsnr(r, err="sse"):
+            n, sse = r.get("reveal_px", 0), r.get(f"reveal_{err}_model")
+            return (10.0 * math.log10(255.0 ** 2 / (sse / (3.0 * n)))
+                    if n and sse is not None and sse > 0 else None)
+        for b in range(1, len(runs)):
+            res = {}
+            for err in ("sse", "lfsse"):
+                d, g = [], []
+                for k in common_r:
+                    pa, pb = rpsnr(rk[0][k], err), rpsnr(rk[b][k], err)
+                    if pa is not None and pb is not None:
+                        d.append(pb - pa)
+                        g.append(grp(k[0]))
+                m, lo, hi = _cluster_bootstrap_ci(d, g)
+                res[err] = {"n": len(d), "n_clusters": len(set(g)), "diff": m, "ci": [lo, hi]}
+            out["reveal"][paths[b]] = res
+            s, l_ = res["sse"], res["lfsse"]
+            log.info(f"  {Path(paths[b]).name} - {Path(paths[0]).name} | REVEAL (revealed part of "
+                     f"a person, occluders removed) PSNR {fmt(s['diff'])} [{fmt(s['ci'][0])}, "
+                     f"{fmt(s['ci'][1])}] | LF {fmt(l_['diff'])} [{fmt(l_['ci'][0])}, "
+                     f"{fmt(l_['ci'][1])}] (n={s['n']}, {s['n_clusters']} "
+                     f"{'positions' if pos else 'clusters'})")
     if output:
         Path(output).parent.mkdir(parents=True, exist_ok=True)
         with open(output, "w") as f:
@@ -4912,7 +5889,9 @@ def summarize(results_root: str, output: Optional[str] = None):
 # same central band of rows (eval_all --band_manifest), on one declared random
 # subset of the split. export_band writes both into manifest.json;
 # viewcrafter_band.py runs ViewCrafter on the export; eval_all --external_dir
-# scores what it wrote next to our own models.
+# scores what it wrote next to our own models. GEN3C (2026-11-21) takes the
+# same export at its own length and frame (--frames 121 --band 116 396 --size
+# 700 1280; gen3c_band.py), with each frame's hole mask (hole_<k>.png).
 VC_FRAMES = 25
 VC_SIZE = (576, 1024)                    # ViewCrafter_25's frame, (H, W)
 
@@ -4948,6 +5927,13 @@ def _split_iter(data_dir: str, cfg: Config, n_samples: int, split: str,
     return _val_iter(data_dir, cfg, n_samples, split, samples=samples)
 
 
+def _band_hole(hole: np.ndarray, band: Tuple[int, int], size: Tuple[int, int]) -> np.ndarray:
+    """The band's rows of an (H, W) hole mask, resized nearest-neighbour to `size`."""
+    y0, y1 = band
+    return cv2.resize(np.ascontiguousarray(hole[y0:y1]).astype(np.uint8),
+                      (size[1], size[0]), interpolation=cv2.INTER_NEAREST).astype(bool)
+
+
 def _band_up(img: np.ndarray, hole: Optional[np.ndarray], band: Tuple[int, int],
              size: Tuple[int, int]) -> np.ndarray:
     """The band's rows of an (H, W, 3) uint8 frame, resized to `size` (H, W).
@@ -4957,9 +5943,7 @@ def _band_up(img: np.ndarray, hole: Optional[np.ndarray], band: Tuple[int, int],
     up = cv2.resize(np.ascontiguousarray(img[y0:y1]), (size[1], size[0]),
                     interpolation=cv2.INTER_LINEAR)
     if hole is not None:
-        hm = cv2.resize(np.ascontiguousarray(hole[y0:y1]).astype(np.uint8),
-                        (size[1], size[0]), interpolation=cv2.INTER_NEAREST).astype(bool)
-        up[hm] = 0
+        up[_band_hole(hole, band, size)] = 0
     return up
 
 
@@ -4971,8 +5955,10 @@ def _subset_tag(samples: List[str]) -> str:
 def _write_vc_frames(assets: SceneAssets, move: CameraMove, band: Tuple[int, int],
                      size: Tuple[int, int], frames: int, cfg: Config, out: Path) -> np.ndarray:
     """<out>/frame_00.png (the photo) ... frame_<frames-1>.png (the coarse
-    render at `move`), each the band's rows resized to `size`, holes black.
-    Returns the target render's hole mask."""
+    render at `move`), each the band's rows resized to `size`, holes black;
+    and hole_<k>.png (255 = hole) for the renders, frames 1.. (GEN3C's masks:
+    a render's own black pixel is not a hole). Returns the target render's
+    hole mask."""
     hole_t = None
     for k in range(frames):
         if k == 0:
@@ -4985,6 +5971,9 @@ def _write_vc_frames(assets: SceneAssets, move: CameraMove, band: Tuple[int, int
             hole_t = hole
         frame = _band_up(_require_hwc3(img, "export frame", cfg), hole, band, size)
         cv2.imwrite(str(out / f"frame_{k:02d}.png"), frame[:, :, ::-1])
+        if hole is not None:
+            cv2.imwrite(str(out / f"hole_{k:02d}.png"),
+                        _band_hole(hole, band, size).astype(np.uint8) * 255)
     return hole_t
 
 
@@ -5027,7 +6016,8 @@ def export_band(data_dir: str, output_dir: str, n: int = 100, select_seed: int =
                 "frames": frames, "size": list(size), "target_frame": frames - 1,
                 "amodal_completer": getattr(cfg, "amodal_completer", None),
                 "amodal_completer_tag": getattr(cfg, "amodal_completer_tag", "") or "",
-                "holes": "black (0), as in ViewCrafter's point-cloud renders",
+                "holes": "black (0), as in ViewCrafter's point-cloud renders; "
+                         "hole_<k>.png (255 = hole) for frames 1..",
                 "path": "CameraMove.interpolate(k / (frames - 1)); last frame = the target move",
                 **_run_stamp()}
     old = out / "manifest.json"
@@ -5078,6 +6068,20 @@ def export_band(data_dir: str, output_dir: str, n: int = 100, select_seed: int =
     if failed:
         log.warning(f"export_band: {len(failed)} sample(s) failed: {sorted(failed)[:5]}")
     return manifest
+
+
+def _band_header(man: Optional[dict], data_dir: str, cfg: Config, split: str) -> dict:
+    """eval_all's record of a band manifest: its band and subset tag, which
+    compare and merge_seeds match on. A manifest of the whole frame and the
+    whole split cuts nothing (2026-11-20, Flash3D's export), so it records
+    neither and pairs with every full-frame, full-split run."""
+    if not man:
+        return {}
+    y0, y1 = (int(v) for v in man["band"])
+    if ((y0, y1) == (0, int(cfg.image_h))
+            and sorted(man["samples"]) == band_subset(data_dir, cfg, split, 0, 0)):
+        return {}
+    return {"band": [y0, y1], "subset": man["subset"]}
 
 
 def load_band_manifest(path: str) -> dict:
@@ -5439,39 +6443,263 @@ def _nearest(a: np.ndarray, h: int, w: int) -> np.ndarray:
     return a[np.ix_(ys, xs)]
 
 
+def calibrate_photo(raw: dict, cfg: Config) -> dict:
+    """
+    A real photo's raw maps, at the band's resolution (the canvas's focal
+    length), at the photo's scale and with their depth edges (2026-11-13).
+
+    PEOPLE FIRST, the reverse of SceneParser.calibrate_depth's order. A photo
+    names no camera height, and the height that calibration assumes (a
+    hand-held 1.5 m) is wrong by 2-6x for a photo taken from a balcony or a
+    bridge, which street photos of crowds often are; a standing adult is
+    ~1.7 m wherever the camera was. So: Config.real_depth_ruler_m when the
+    photo shows at least one person who can serve as a ruler (ruler_heights),
+    else Config.real_camera_height_m when it shows a ground plane, else the
+    depth model's own scale. Adds, besides calibrate_depth's keys:
+      ground_below_camera_m  the fitted ground's distance below the camera in
+          the CALIBRATED depth (None = no plausible ground): the camera height
+          the photo implies, for the record -- nothing reads it.
+    """
+    import copy
+    est = None
+    if getattr(cfg, "real_depth_ruler_m", None):
+        c = copy.copy(cfg)
+        c.real_camera_height_m = c.real_depth_global_scale = None
+        est = _calibrated(raw, c)
+        if est.get("depth_calibration") != "ruler":
+            est = None
+    if est is None:
+        est = _calibrated(raw, cfg)
+    g = SceneParser(cfg).ground_height(est["depth_map"], est["label_map"])
+    est["ground_below_camera_m"] = None if g is None else round(float(g), 3)
+    return est
+
+
+def _band_crop(rgb: np.ndarray, bh: int, bw: int) -> np.ndarray:
+    """The centre crop of a photo to a bh x bw band's aspect."""
+    h, w = rgb.shape[:2]
+    if w * bh > h * bw:                          # wider than the band: crop the sides
+        cw = int(round(h * bw / bh))
+        return rgb[:, (w - cw) // 2:(w - cw) // 2 + cw]
+    ch = int(round(w * bh / bw))                 # taller: crop top and bottom
+    return rgb[(h - ch) // 2:(h - ch) // 2 + ch]
+
+
+# A PHOTO WITH KNOWN INTRINSICS (2026-11-20, nuscenes_pairs.py). letterbox_photo
+# gives any photo the canvas's 70 deg; a camera whose K is known goes onto the
+# canvas camera exactly instead: scaled to its focal length, the principal
+# point on the canvas's, black where the photo has no pixels.
+PAIR_STATIC, PAIR_STILL_PERSON = 2, 4          # masks/<stem>.png bits (nuscenes_pairs.py)
+
+
+def photo_on_canvas(K, cfg: Config) -> np.ndarray:
+    """2x3 affine from a photo with intrinsics K (pixel i's centre at i) to the
+    canvas camera (cfg.focal_length, principal point cfg.cx, cfg.cy): a pixel
+    lands where the canvas camera sees the ray it saw."""
+    K = np.asarray(K, np.float64)
+    sx, sy = cfg.focal_length / K[0, 0], cfg.focal_length / K[1, 1]
+    return np.array([[sx, 0.0, cfg.cx - sx * K[0, 2]], [0.0, sy, cfg.cy - sy * K[1, 2]]])
+
+
+def _warp_affine_area(img: np.ndarray, M: np.ndarray, out_hw: Tuple[int, int],
+                      interp: int = cv2.INTER_LINEAR,
+                      border: int = cv2.BORDER_CONSTANT) -> np.ndarray:
+    """img through the scale-and-shift M into out_hw, black outside (or
+    `border`). When M shrinks, an area resize by its scale comes first (no
+    aliasing), then the exact affine for what is left (`interp`)."""
+    h, w = img.shape[:2]
+    sx, sy = float(M[0, 0]), float(M[1, 1])
+    src, ax, ay = img, 1.0, 1.0
+    if sx < 1.0 or sy < 1.0:
+        nw, nh = max(1, int(round(w * sx))), max(1, int(round(h * sy)))
+        src = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_AREA)
+        ax, ay = w / nw, h / nh                  # src pixel j sits at (j + 0.5) a - 0.5
+    M2 = np.float32([[sx * ax, 0.0, M[0, 2] + sx * (0.5 * ax - 0.5)],
+                     [0.0, sy * ay, M[1, 2] + sy * (0.5 * ay - 0.5)]])
+    return cv2.warpAffine(np.ascontiguousarray(src), M2, (out_hw[1], out_hw[0]),
+                          flags=interp, borderMode=border, borderValue=0)
+
+
+def place_photo(rgb: np.ndarray, K, cfg: Config,
+                band: Tuple[int, int]) -> Tuple[np.ndarray, np.ndarray]:
+    """band_canvas for a photo with intrinsics K: the canvas, and `view`, the
+    band's pixels the photo covers (one pixel in from its edge)."""
+    H, W = cfg.image_h, cfg.image_w
+    y0, y1 = band
+    M = photo_on_canvas(K, cfg)
+    canvas = _warp_affine_area(rgb, M, (H, W))
+    view = cv2.warpAffine(np.ones(rgb.shape[:2], np.uint8), np.float32(M), (W, H),
+                          flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    view = cv2.erode(view, np.ones((3, 3), np.uint8)).astype(bool)
+    view[:y0] = False
+    view[y1:] = False
+    canvas[~view] = 0
+    return canvas, view
+
+
+def place_photo_parsed(rgb: np.ndarray, K, cfg: Config, band: Tuple[int, int],
+                       parts: Pipeline2, parse_scale: int = 2,
+                       depth: Optional[np.ndarray] = None
+                       ) -> Tuple[np.ndarray, dict, np.ndarray]:
+    """letterbox_photo for a photo with intrinsics K: the canvas, the parsed
+    maps and `view`. The estimators see the photo alone, at parse_scale x the
+    canvas's scale; their maps come back through the same placement (nearest;
+    depth carried past the photo's edge so its border is no depth edge), are
+    calibrated in the band at the canvas's focal length, which is now the
+    photo's own, and only `view` is valid. depth (25 Nov): another model's
+    metric depth of the photo (any size; real_stereo --depth_dir), brought to
+    the estimators' size by nearest neighbour and used instead of theirs."""
+    canvas, view = place_photo(rgb, K, cfg, band)
+    H, W = cfg.image_h, cfg.image_w
+    y0, y1 = band
+    M = photo_on_canvas(K, cfg)
+    h, w = rgb.shape[:2]
+    ps = max(1, int(parse_scale))
+    hh, ww = max(1, int(round(h * M[1, 1] * ps))), max(1, int(round(w * M[0, 0] * ps)))
+    hi = cv2.resize(rgb, (ww, hh), interpolation=cv2.INTER_AREA if ww < w else cv2.INTER_CUBIC)
+    raw = _run_estimators(parts, np.ascontiguousarray(hi),
+                          depth=None if depth is None else _nearest(np.asarray(depth), hh, ww))
+    maps = {}
+    for k in _EST_KEYS:
+        arr = np.asarray(raw[k])
+        ax, ay = w / arr.shape[1], h / arr.shape[0]   # a map pixel j at photo (j + 0.5) a - 0.5
+        Mk = np.float32([[M[0, 0] * ax, 0.0, M[0, 2] + M[0, 0] * (0.5 * ax - 0.5)],
+                         [0.0, M[1, 1] * ay, M[1, 2] + M[1, 1] * (0.5 * ay - 0.5)]])
+        border = cv2.BORDER_REPLICATE if k == "depth_map" else cv2.BORDER_CONSTANT
+        maps[k] = cv2.warpAffine(arr.astype(np.float32), Mk, (W, H), flags=cv2.INTER_NEAREST,
+                                 borderMode=border, borderValue=0)[y0:y1].astype(arr.dtype)
+    parsed = _parsed_in_band(calibrate_photo(maps, cfg), cfg, band)
+    parsed["valid"] &= view
+    return canvas, parsed, view
+
+
+# AN EXTERNAL MODEL'S VIEW OF A PAIR (2026-11-21; flash3d_carla.py export_pairs):
+# the target camera rendered at the size its input photo was resized to. It goes
+# onto the canvas through the same placement as the target photo, with the
+# render's own K (_resized_K), so the two line up pixel for pixel.
+def _resized_K(K, native_hw: Sequence[int], hw: Sequence[int]) -> np.ndarray:
+    """K (pixel i's centre at i) of a photo resized from native_hw to hw by a
+    centre-aligned resize (PIL, cv2): x' = (x + 0.5) s - 0.5."""
+    K = np.array(K, np.float64)
+    sy, sx = float(hw[0]) / float(native_hw[0]), float(hw[1]) / float(native_hw[1])
+    K[0, 0] *= sx
+    K[1, 1] *= sy
+    K[0, 2] = (K[0, 2] + 0.5) * sx - 0.5
+    K[1, 2] = (K[1, 2] + 0.5) * sy - 0.5
+    return K
+
+
+def place_render(img: np.ndarray, K, native_hw: Sequence[int], cfg: Config) -> np.ndarray:
+    """An external model's view of a pair's target camera, img at any size the
+    photo (native_hw, intrinsics K) was resized to: on the canvas where
+    place_photo puts the target photo. Lanczos (as Flash3D's CARLA views were
+    brought to the frame); edges replicated, so it covers all of the target's
+    view."""
+    M = photo_on_canvas(_resized_K(K, native_hw, img.shape[:2]), cfg)
+    return _warp_affine_area(img, M, (cfg.image_h, cfg.image_w), interp=cv2.INTER_LANCZOS4,
+                             border=cv2.BORDER_REPLICATE)
+
+
+def _pairs_tag(calib: dict) -> str:
+    """flash3d_carla.pairs_tag: the pairs' moves and intrinsics, hashed (the
+    SHA-1 of their sorted JSON, 12 hex digits)."""
+    import hashlib
+    key = {"moves": calib.get("moves") or {}, "intrinsics": calib.get("intrinsics") or {}}
+    return hashlib.sha1(json.dumps(key, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def _pair_flags(path: Path, K, cfg: Config) -> Optional[Dict[str, np.ndarray]]:
+    """masks/<stem>.png (photo-sized bits: PAIR_STATIC, PAIR_STILL_PERSON) placed
+    on the canvas as the photo is; None without the file."""
+    path = Path(path)
+    if not path.is_file():
+        return None
+    f = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    if f is None or f.ndim != 2:
+        raise SystemExit(f"{path}: not a one-channel mask")
+    g = cv2.warpAffine(f, np.float32(photo_on_canvas(K, cfg)), (cfg.image_w, cfg.image_h),
+                       flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    return {"static": (g & PAIR_STATIC) > 0, "still": (g & PAIR_STILL_PERSON) > 0}
+
+
+def _export_depth(depth_dir: str, name: str,
+                  hw: Optional[Tuple[int, int]] = None) -> np.ndarray:
+    """--depth_dir (25 Nov): <depth_dir>/<name>.npz's "depth", a photo's depth
+    in metres from another model (flash3d_carla.py export_depth), as float32;
+    with hw, brought to that size by nearest neighbour."""
+    f = Path(depth_dir) / f"{name}.npz"
+    if not f.is_file():
+        raise SystemExit(f"--depth_dir: no {f} (export_depth covers this photo?)")
+    with np.load(f) as z:
+        d = np.asarray(z["depth"], np.float32)
+    if d.ndim != 2 or not np.isfinite(d).all() or float(d.min()) <= 0:
+        raise SystemExit(f"{f}: not a positive, finite (H, W) depth map")
+    if hw is not None and tuple(d.shape) != tuple(hw):
+        d = _nearest(d, int(hw[0]), int(hw[1]))
+    return d
+
+
+def band_canvas(rgb: np.ndarray, cfg: Config, band: Tuple[int, int]) -> np.ndarray:
+    """letterbox_photo's canvas alone (no estimators): the photo centre-cropped
+    to the band's aspect, resized into its rows, black elsewhere."""
+    y0, y1 = band
+    canvas = np.zeros((cfg.image_h, cfg.image_w, 3), np.uint8)
+    canvas[y0:y1] = cv2.resize(_band_crop(rgb, y1 - y0, cfg.image_w), (cfg.image_w, y1 - y0),
+                               interpolation=cv2.INTER_AREA)
+    return canvas
+
+
 def letterbox_photo(rgb: np.ndarray, cfg: Config, band: Tuple[int, int], parts: Pipeline2,
-                    parse_scale: int = 2) -> Tuple[np.ndarray, dict]:
+                    parse_scale: int = 2,
+                    depth: Optional[np.ndarray] = None) -> Tuple[np.ndarray, dict]:
     """The photo in a cfg.image_h x cfg.image_w canvas: centre-cropped to the
     band's aspect, resized into the band's rows, black elsewhere. The
     estimators see the photo alone, at parse_scale x the band's size (more
     pixels per person than the canvas has); their maps come back by nearest
-    neighbour into the band, and parsed["valid"] marks those rows as the only
-    observed ones."""
+    neighbour into the band, are calibrated there (calibrate_photo: the
+    canvas's focal length and the pixel scale every threshold was set at), and
+    parsed["valid"] marks those rows as the only observed ones. depth (13 Dec,
+    real_photo --depth_dir): another model's metric depth of that crop (any
+    size), brought to the estimators' size by nearest neighbour and used
+    instead of theirs, as place_photo_parsed does for a pair."""
     y0, y1 = band
     bh, bw = y1 - y0, cfg.image_w
-    h, w = rgb.shape[:2]
-    if w * bh > h * bw:                          # wider than the band: crop the sides
-        cw = int(round(h * bw / bh))
-        rgb = rgb[:, (w - cw) // 2:(w - cw) // 2 + cw]
-    else:                                        # taller: crop top and bottom
-        ch = int(round(w * bh / bw))
-        rgb = rgb[(h - ch) // 2:(h - ch) // 2 + ch]
+    rgb = _band_crop(rgb, bh, bw)
     strip = cv2.resize(rgb, (bw, bh), interpolation=cv2.INTER_AREA)
     hi = (cv2.resize(rgb, (bw * parse_scale, bh * parse_scale), interpolation=cv2.INTER_AREA)
           if parse_scale > 1 else strip)
-    est = _run_estimators(parts, np.ascontiguousarray(hi))
-    H, W = cfg.image_h, cfg.image_w
-    canvas = np.zeros((H, W, 3), np.uint8)
+    if depth is None:
+        raw = _run_estimators(parts, np.ascontiguousarray(hi))
+    else:
+        raw = _run_estimators(parts, np.ascontiguousarray(hi),
+                              depth=_nearest(np.asarray(depth, np.float32), *hi.shape[:2]))
+    est = calibrate_photo({k: _nearest(np.asarray(raw[k]), bh, bw) for k in _EST_KEYS}, cfg)
+    canvas = np.zeros((cfg.image_h, cfg.image_w, 3), np.uint8)
     canvas[y0:y1] = strip
+    return canvas, _parsed_in_band(est, cfg, band)
+
+
+def _parsed_in_band(est: dict, cfg: Config, band: Tuple[int, int]) -> dict:
+    """The parsed maps of a photo in the band's rows: est (band-sized,
+    calibrated) in a cfg.image_h x cfg.image_w frame, valid in those rows."""
+    y0, y1 = band
+    H, W = cfg.image_h, cfg.image_w
     parsed = {"depth_map": np.ones((H, W), np.float32), "label_map": np.zeros((H, W), np.int32),
               "instance_map": np.zeros((H, W), np.int32),
               "confidence": np.zeros((H, W), np.float32), "valid": np.zeros((H, W), bool),
+              "depth_predicted": True,
               "depth_scale": float(est.get("depth_scale", 1.0)),
-              "camera_height_est_m": est.get("camera_height_est_m")}
+              "camera_height_est_m": est.get("camera_height_est_m"),
+              "depth_calibration": est.get("depth_calibration", "none"),
+              "ruler_people": int(est.get("ruler_people", 0)),
+              "ground_below_camera_m": est.get("ground_below_camera_m")}
     for k in _EST_KEYS:
-        parsed[k][y0:y1] = _nearest(np.asarray(est[k]), bh, bw)
+        parsed[k][y0:y1] = est[k]
+    if est.get("depth_edges") is not None:       # found inside the band: its border is no edge
+        parsed["depth_edges"] = np.zeros((H, W), bool)
+        parsed["depth_edges"][y0:y1] = est["depth_edges"]
     parsed["valid"][y0:y1] = True
-    return canvas, parsed
+    return parsed
 
 
 def real_photo(image: str, checkpoints: List[str], inputs_dir: str, output_dir: str,
@@ -5480,7 +6708,16 @@ def real_photo(image: str, checkpoints: List[str], inputs_dir: str, output_dir: 
                size: Tuple[int, int] = VC_SIZE, seed: int = 0,
                num_inference_steps: int = 30, mixed_precision: str = "no",
                pretrained_model: Optional[str] = None, parse_scale: int = 2,
-               cfg: Optional[Config] = None) -> dict:
+               cfg: Optional[Config] = None, prov_decoder: Optional[str] = None,
+               gen3c_inputs_dir: Optional[str] = None,
+               flash3d_pairs_dir: Optional[str] = None,
+               depth_ruler: Optional[float] = None,
+               depth_edge_tau: Optional[float] = None,
+               depth_fallback: Optional[float] = None,
+               proxy_carve: Optional[bool] = None,
+               depth_dir: Optional[str] = None,
+               depth_as_is: bool = False,
+               only_moves: Optional[List[str]] = None) -> dict:
     """
     One real photo through the declared moves (real_moves):
       <inputs_dir>/<move>/frame_00..NN.png + meta.json and manifest.json --
@@ -5493,16 +6730,62 @@ def real_photo(image: str, checkpoints: List[str], inputs_dir: str, output_dir: 
     The person completer is the first checkpoint's; a checkpoint trained with
     another is refused (apply_saved_frontend). The scene is built once, so
     every model, ViewCrafter included, gets identical renders.
+
+    EVERY BASELINE ON ONE PHOTO (2026-11-29). From the same scene:
+      - prov_decoder: the provenance decoder every checkpoint decodes through.
+      - <output_dir>/seen|keep/<move>.png: the camera's own pixels resampled
+        (render_provenance with_seen: each lifted point's pixel by a backward
+        warp, the sky warped at infinity) and where they reach (255) -- the
+        figure's "<model>+seen" column, KEEP_SEEN's composite.
+      - gen3c_inputs_dir: GEN3C's inputs (gen3c_band.py): 121 frames at
+        700 x 1280 from the band's centre rows 116-396, inside this photo's
+        band, so GEN3C sees the same renders as every other model.
+      - flash3d_pairs_dir: Flash3D's inputs (flash3d_carla.py export_pairs):
+        left/<move>.png, the photo cropped as the letterbox crops it, and
+        calib.json with each move and the crop's K (the canvas camera's 70 deg
+        brought back to the crop). Flash3D lifts it with its own depth.
+    The photo's scale as real_photos sets it (people as rulers, then the
+    camera height, then the depth model's scale times depth_fallback; depth
+    edges above depth_edge_tau not lifted; vehicle proxies carved): None takes
+    real_photos' default (REAL_RULER_M, REAL_EDGE_TAU, REAL_FALLBACK_FACTOR,
+    REAL_PROXY_CARVE, defined below this function), 0 switches one off.
+
+    THE PAPER'S REAL-PHOTO DEPTH (2026-12-13). depth_dir: flash3d_carla.py
+    export_depth's folder for this photo's Flash3D pairs (an earlier run's
+    flash3d_pairs_dir: the same band crop and K), UniDepth's metric depth of
+    the crop, lifted instead of Depth Anything's; a folder made from another
+    crop or K is refused (_real_photo_depth). depth_as_is: no people ruler,
+    camera height or fallback factor, as real_stereo --depth_as_is on nuScenes.
+    only_moves: these declared moves only (GEN3C costs ~13 min a move).
     """
     if not checkpoints:
         raise SystemExit("real_photo needs at least one checkpoint")
+    if depth_as_is and not depth_dir:
+        raise SystemExit("--depth_as_is needs --depth_dir")
+    if only_moves is not None:
+        declared = list(real_moves(1.0))
+        if (not only_moves or len(set(only_moves)) != len(only_moves)
+                or any(m not in declared for m in only_moves)):
+            raise SystemExit(f"--moves {only_moves}: each at most once, from {declared}")
     names = list(names) if names else [Path(c).parent.name for c in checkpoints]
     if len(names) != len(checkpoints) or len(set(names)) != len(names):
         raise SystemExit(f"--names must give one distinct name per checkpoint, got {names}")
     if {"coarse", "hole"} & set(names):
         raise SystemExit("--names may not be 'coarse' or 'hole' (output folders)")
+    depth_ruler = REAL_RULER_M if depth_ruler is None else depth_ruler
+    depth_edge_tau = REAL_EDGE_TAU if depth_edge_tau is None else depth_edge_tau
+    depth_fallback = REAL_FALLBACK_FACTOR if depth_fallback is None else depth_fallback
+    proxy_carve = REAL_PROXY_CARVE if proxy_carve is None else proxy_carve
     cfg = cfg or Config()
     cfg.real_camera_height_m = camera_height or None
+    cfg.real_depth_ruler_m = depth_ruler or None
+    cfg.real_depth_edge_tau = depth_edge_tau or None
+    # Config.real_depth_global_scale DIVIDES the depth; never CARLA's value here.
+    cfg.real_depth_global_scale = (1.0 / float(depth_fallback)) if depth_fallback else None
+    if depth_as_is:                        # 13 Dec: the nuScenes setting
+        cfg.real_camera_height_m = cfg.real_depth_ruler_m = cfg.real_depth_global_scale = None
+    if prov_decoder:                       # 29 Nov: every model decodes through it
+        cfg.prov_decoder = prov_decoder
     bgr = cv2.imread(image)
     if bgr is None:
         raise SystemExit(f"cannot read the photo {image}")
@@ -5510,13 +6793,19 @@ def real_photo(image: str, checkpoints: List[str], inputs_dir: str, output_dir: 
     sha = hashlib.sha1(Path(image).read_bytes()).hexdigest()[:16]
     band = default_band(cfg, size)
     y0, y1 = band
+    if gen3c_inputs_dir and not (y0 <= GEN3C_BAND[0] and GEN3C_BAND[1] <= y1):
+        raise SystemExit(f"GEN3C's rows {GEN3C_BAND} must lie inside this photo's band {band}")
+    rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    depth, depth_rec = _real_photo_depth(depth_dir, rgb, band, cfg) if depth_dir else (None, None)
+    if depth_rec:
+        depth_rec["as_is"] = bool(depth_as_is)
 
     # The front-end first: the scene is built with the completer the
     # checkpoints were trained on.
     bundle = load_bundle(checkpoints[0], pretrained_model, mixed_precision, cfg)
+    cfg.proxy_carve = bool(proxy_carve)
     parts = Pipeline2(refinement_model=None, cfg=cfg, device="cpu")
-    canvas, parsed = letterbox_photo(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), cfg, band, parts,
-                                     parse_scale)
+    canvas, parsed = letterbox_photo(rgb, cfg, band, parts, parse_scale, depth=depth)
     assets = _assemble(parts, parsed, canvas, cfg)
     if render_provenance(assets, CameraMove())[1].astype(bool)[~parsed["valid"]].mean() < 0.9:
         raise SystemExit("the rows outside the photo render as geometry from the source view: "
@@ -5524,6 +6813,8 @@ def real_photo(image: str, checkpoints: List[str], inputs_dir: str, output_dir: 
                          "(BackgroundModule.lift_mask) -- sync it")
     pivot = float(pivot_m) if pivot_m else _real_pivot(assets, cfg)
     moves = real_moves(pivot)
+    if only_moves is not None:             # 13 Dec: the declared order, small to large
+        moves = {k: v for k, v in moves.items() if k in only_moves}
     samples = sorted(moves)
 
     inp, out = Path(inputs_dir), Path(output_dir)
@@ -5533,20 +6824,21 @@ def real_photo(image: str, checkpoints: List[str], inputs_dir: str, output_dir: 
                 "frames": frames, "size": list(size), "target_frame": frames - 1,
                 "amodal_completer": getattr(cfg, "amodal_completer", None),
                 "amodal_completer_tag": getattr(cfg, "amodal_completer_tag", "") or "",
-                "geometry": geometry_tag(cfg), "pivot_m": round(pivot, 3),
+                "geometry": geometry_tag(cfg), "depth": depth_rec, "pivot_m": round(pivot, 3),
                 "moves": {k: m.as_dict() for k, m in moves.items()},
-                "holes": "black (0), as in ViewCrafter's point-cloud renders",
+                "holes": "black (0), as in ViewCrafter's point-cloud renders; "
+                         "hole_<k>.png (255 = hole) for frames 1..",
                 "path": "CameraMove.interpolate(k / (frames - 1)); last frame = the target move",
                 **_run_stamp()}
     old = inp / "manifest.json"
     if old.exists():
         prev = json.loads(old.read_text())
         for k in ("image_sha1", "subset", "band", "frames", "size", "amodal_completer_tag",
-                  "geometry", "moves"):
+                  "geometry", "depth", "moves"):
             if prev.get(k) != manifest[k]:
                 raise SystemExit(f"{old} was written with another {k}: use a new directory "
                                  f"(ViewCrafter's outputs for it would no longer match)")
-    for d in (inp, out / "coarse", out / "hole"):
+    for d in (inp, out / "coarse", out / "hole", out / "seen", out / "keep"):
         d.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(out / "canvas.png"), canvas[:, :, ::-1])
     renders = {}
@@ -5554,8 +6846,12 @@ def real_photo(image: str, checkpoints: List[str], inputs_dir: str, output_dir: 
         mv = moves[name]
         (inp / name).mkdir(exist_ok=True)
         hole_t = _write_vc_frames(assets, mv, band, size, frames, cfg, inp / name)
-        coarse, hole, _inst, _sky, seg_t = render_provenance(assets, mv)
+        coarse, hole, _inst, _sky, seg_t, seen, seen_sky = render_provenance(
+            assets, mv, with_seen=True)
         renders[name] = (coarse, hole, seg_t)
+        cv2.imwrite(str(out / "seen" / f"{name}.png"), seen[:, :, ::-1])
+        cv2.imwrite(str(out / "keep" / f"{name}.png"),
+                    ((hole == 0) | seen_sky.astype(bool)).astype(np.uint8) * 255)
         (inp / name / "meta.json").write_text(json.dumps({
             "sample": name, "move": mv.as_dict(), **_move_row(mv), "band": [y0, y1],
             "frames": frames, "size": list(size),
@@ -5563,6 +6859,10 @@ def real_photo(image: str, checkpoints: List[str], inputs_dir: str, output_dir: 
         cv2.imwrite(str(out / "coarse" / f"{name}.png"), coarse[:, :, ::-1])
         cv2.imwrite(str(out / "hole" / f"{name}.png"), hole.astype(np.uint8) * 255)
     old.write_text(json.dumps(manifest, indent=2))
+    if gen3c_inputs_dir:
+        _real_photo_gen3c_inputs(assets, moves, samples, manifest, cfg, Path(gen3c_inputs_dir))
+    if flash3d_pairs_dir:
+        _real_photo_flash3d_pairs(rgb, moves, samples, band, cfg, Path(flash3d_pairs_dir))
 
     models = {}
     for ci, (ck, nm) in enumerate(zip(checkpoints, names)):
@@ -5592,7 +6892,11 @@ def real_photo(image: str, checkpoints: List[str], inputs_dir: str, output_dir: 
                                       for n in samples},
             "models": models, "seed": seed, "num_inference_steps": num_inference_steps,
             "amodal_completer_tag": manifest["amodal_completer_tag"],
-            "geometry": manifest["geometry"], "inputs_dir": str(inp), **_run_stamp()}
+            "geometry": manifest["geometry"], "depth": depth_rec, "inputs_dir": str(inp),
+            **({"prov_decoder": prov_decoder} if prov_decoder else {}),
+            **({"gen3c_inputs_dir": str(Path(gen3c_inputs_dir).resolve())} if gen3c_inputs_dir else {}),
+            **({"flash3d_pairs_dir": str(Path(flash3d_pairs_dir).resolve())} if flash3d_pairs_dir else {}),
+            **_run_stamp()}
     (out / "real_photo.json").write_text(json.dumps(info, indent=2))
     log.info(f"real_photo: {info['persons']} people and {info['vehicles']} vehicles found; "
              f"depth x{info['depth_scale']} (ground {info['camera_height_est_m']} m below the "
@@ -5601,9 +6905,170 @@ def real_photo(image: str, checkpoints: List[str], inputs_dir: str, output_dir: 
     return info
 
 
+GEN3C_FRAMES, GEN3C_SIZE, GEN3C_BAND = 121, (700, 1280), (116, 396)   # gen3c_band.py's export
+
+
+def _real_photo_gen3c_inputs(assets: SceneAssets, moves: Dict[str, CameraMove],
+                             samples: List[str], vc_manifest: dict, cfg: Config,
+                             gdir: Path) -> None:
+    """GEN3C's inputs for real_photo's moves from the SAME scene: export_band's
+    layout at GEN3C's 121 frames, 700 x 1280, rows 116-396 (gen3c_band.py)."""
+    man = {**vc_manifest, "band": list(GEN3C_BAND), "frames": GEN3C_FRAMES,
+           "size": list(GEN3C_SIZE), "target_frame": GEN3C_FRAMES - 1,
+           "for": "gen3c_band.py run", **_run_stamp()}
+    old = gdir / "manifest.json"
+    if old.exists():
+        prev = json.loads(old.read_text())
+        for k in ("image_sha1", "subset", "band", "frames", "size", "amodal_completer_tag",
+                  "geometry", "depth", "moves"):
+            if prev.get(k) != man.get(k):
+                raise SystemExit(f"{old} was written with another {k}: use a new directory "
+                                 f"(GEN3C's outputs for it would no longer match)")
+    gdir.mkdir(parents=True, exist_ok=True)
+    for name in samples:
+        (gdir / name).mkdir(exist_ok=True)
+        hole_t = _write_vc_frames(assets, moves[name], GEN3C_BAND, GEN3C_SIZE, GEN3C_FRAMES,
+                                  cfg, gdir / name)
+        (gdir / name / "meta.json").write_text(json.dumps({
+            "sample": name, "move": moves[name].as_dict(), **_move_row(moves[name]),
+            "band": list(GEN3C_BAND), "frames": GEN3C_FRAMES, "size": list(GEN3C_SIZE),
+            "target_hole_frac_band": round(float(hole_t[GEN3C_BAND[0]:GEN3C_BAND[1]].mean()), 4)},
+            indent=2))
+    old.write_text(json.dumps(man, indent=2))
+    log.info(f"real_photo: GEN3C's inputs ({len(samples)} moves, {GEN3C_FRAMES} frames each) -> {gdir}")
+
+
+def _crop_and_K(rgb: np.ndarray, band: Tuple[int, int],
+                cfg: Config) -> Tuple[np.ndarray, List[List[float]]]:
+    """The photo's crop to the band's aspect (letterbox_photo's) and its K: the
+    canvas camera brought back to the crop (_real_photo_flash3d_pairs)."""
+    y0, y1 = band
+    crop = _band_crop(rgb, y1 - y0, cfg.image_w)
+    hc, wc = crop.shape[:2]
+    sx, sy = cfg.image_w / wc, (y1 - y0) / hc
+    f = cfg.focal_length
+    return crop, [[f / sx, 0.0, (cfg.cx + 0.5) / sx - 0.5],
+                  [0.0, f / sy, (cfg.cy - y0 + 0.5) / sy - 0.5],
+                  [0.0, 0.0, 1.0]]
+
+
+def _real_photo_depth(depth_dir: str, rgb: np.ndarray, band: Tuple[int, int],
+                      cfg: Config) -> Tuple[np.ndarray, dict]:
+    """real_photo --depth_dir (13 Dec): (the crop's depth in metres, a record).
+    The folder is flash3d_carla.py export_depth's for real_photo's Flash3D
+    pairs: export.json names the pairs, whose left/<move>.png is the photo's
+    band crop and whose calib.json gave UniDepth its K. Both must be this
+    photo's crop (within JPEG decoders' rounding) and this canvas's K, else
+    the depth would belong to another photo or camera."""
+    d = Path(depth_dir)
+    meta_p = d / "export.json"
+    if not meta_p.is_file():
+        raise SystemExit(f"--depth_dir {d}: no export.json "
+                         f"(flash3d_carla.py export_depth writes one)")
+    meta = json.loads(meta_p.read_text())
+    pdir = Path(meta.get("pairs_dir") or "")
+    if meta.get("kind") != "depth" or not meta.get("pairs_dir") \
+            or not (pdir / "calib.json").is_file():
+        raise SystemExit(f"--depth_dir {d}: not export_depth's folder for real_photo's Flash3D "
+                         f"pairs (kind {meta.get('kind')}, pairs {meta.get('pairs_dir')})")
+    stems = sorted(p.stem for p in d.glob("*.npz"))
+    if not stems:
+        raise SystemExit(f"--depth_dir {d}: no depth maps")
+    stem = stems[0]                        # every pair there is the same photo
+    crop, K = _crop_and_K(rgb, band, cfg)
+    left = _read_photo(pdir / "left" / f"{stem}.png")
+    if left is None or left.shape != crop.shape \
+            or float(np.abs(left.astype(np.float32) - crop).mean()) > 1.0:
+        raise SystemExit(f"--depth_dir {d}: {pdir / 'left' / (stem + '.png')} is not this "
+                         f"photo's band crop {crop.shape[1]}x{crop.shape[0]}")
+    Kd = (json.loads((pdir / "calib.json").read_text()).get("intrinsics") or {}).get(stem)
+    if Kd is None or not np.allclose(np.asarray(Kd, np.float64), np.asarray(K), rtol=0, atol=1e-6):
+        raise SystemExit(f"--depth_dir {d}: UniDepth was given K {Kd}, this canvas's crop has {K}")
+    depth = _export_depth(str(d), stem)
+    if depth.shape != crop.shape[:2]:
+        raise SystemExit(f"--depth_dir {d}: {stem}.npz is {depth.shape}, the crop "
+                         f"{crop.shape[:2]}")
+    return depth, {"dir": str(d.resolve()), "model": meta.get("model"), "map": f"{stem}.npz",
+                   "median_m": round(float(np.median(depth)), 3)}
+
+
+def _real_photo_flash3d_pairs(rgb: np.ndarray, moves: Dict[str, CameraMove], samples: List[str],
+                              band: Tuple[int, int], cfg: Config, fdir: Path) -> None:
+    """Flash3D's inputs (flash3d_carla.py export_pairs) for real_photo's moves:
+    left/<move>.png, the photo cropped as the letterbox crops it, and
+    calib.json with each move and that crop's K. The letterbox resizes the
+    crop into the band, a centre-aligned resize (pixel i's centre at i), so
+    the canvas camera's ray through (u, v) is the crop's through
+    x = (u + 0.5) / s_x - 0.5, y = (v - y0 + 0.5) / s_y - 0.5."""
+    crop, K = _crop_and_K(rgb, band, cfg)
+    hc, wc = crop.shape[:2]
+    (fdir / "left").mkdir(parents=True, exist_ok=True)
+    for name in samples:
+        cv2.imwrite(str(fdir / "left" / f"{name}.png"), crop[:, :, ::-1])
+    calib = {"baseline_m": 1.0, "moves": {n: moves[n].as_dict() for n in samples},
+             "intrinsics": {n: K for n in samples},
+             "note": "real_photo's moves on one photo; no target photo exists"}
+    (fdir / "calib.json").write_text(json.dumps(calib, indent=2))
+    log.info(f"real_photo: Flash3D's inputs ({len(samples)} moves; the crop {wc}x{hc}, "
+             f"fx {K[0][0]:.1f}) -> {fdir}")
+
+
+def _band_tile(img: np.ndarray, th: int, tw: int,
+               whole: bool = False) -> Tuple[np.ndarray, np.ndarray]:
+    """An outside model's view as a (th, tw) tile of the band: resized to the
+    tile's width at its own aspect, centred in the rows if it is shorter (GEN3C
+    sees rows 116-396 of the band 112-400). Returns (tile, the rows it fills).
+    whole: the view spans the band's whole crop at another pixel aspect, both
+    centre-aligned resizes of the same crop (Flash3D renders the crop at its
+    training focal with each side rounded to 32: 224 x 384 for 1125 x 2000),
+    so it is resized to the tile on each axis and fills every row."""
+    h, w = img.shape[:2]
+    if whole:
+        shrink = h >= th and w >= tw
+        return (cv2.resize(img, (tw, th), interpolation=cv2.INTER_AREA if shrink
+                           else cv2.INTER_LINEAR), np.ones(th, bool))
+    nh = int(round(h * tw / w))
+    if nh > th + 1:
+        raise ValueError(f"a {h}x{w} view is taller than the band's {th}x{tw}")
+    nh = min(nh, th)
+    if abs(nh - th) <= 1:
+        nh = th
+    rs = cv2.resize(img, (tw, nh), interpolation=cv2.INTER_AREA)
+    tile = np.zeros((th, tw, 3), np.uint8)
+    top = (th - nh) // 2
+    tile[top:top + nh] = rs
+    rows = np.zeros(th, bool)
+    rows[top:top + nh] = True
+    return tile, rows
+
+
+def _external_whole(d: Path, th: int, tw: int, info: dict) -> bool:
+    """True for a flash3d_carla.py export_pairs folder (export.json, kind
+    "pairs"): its views span the band's whole crop (_band_tile's whole). The
+    export must come from this scene's pairs (real_photo's flash3d_pairs_dir)
+    and its photo must be the band's crop, else another scene would be placed."""
+    p = d / "export.json"
+    meta = json.loads(p.read_text()) if p.is_file() else {}
+    if meta.get("kind") != "pairs":
+        return False
+    nh, nw = (int(v) for v in meta["native_hw"])
+    if abs(nh * tw / nw - th) > 1.0:
+        raise SystemExit(f"{p}: its photo is {nh}x{nw}, not the crop of a {th}x{tw} band")
+    want = info.get("flash3d_pairs_dir")
+    if want and Path(meta["pairs_dir"]).resolve() != Path(want).resolve():
+        raise SystemExit(f"{p}: rendered from {meta['pairs_dir']}, but this real_photo run wrote "
+                         f"its Flash3D inputs to {want}")
+    return True
+
+
 def real_photo_figure(inputs_dir: str, output_dir: str, output: str,
                       external_dir: Optional[str] = None,
-                      external_name: str = "viewcrafter") -> dict:
+                      external_name: str = "viewcrafter",
+                      externals: Optional[Dict[str, str]] = None,
+                      keep_seen: bool = False,
+                      seen_externals: Optional[List[str]] = None,
+                      seen_telea: bool = False,
+                      columns: Optional[List[str]] = None) -> dict:
     """
     The real-photo comparison in one image: a row per move -- the photo, the
     coarse render every model was given (holes black), each checkpoint's view
@@ -5612,30 +7077,104 @@ def real_photo_figure(inputs_dir: str, output_dir: str, output: str,
     own input the model kept. A single photo has no target view, so that is
     the one number it allows (on Town05 it showed ViewCrafter redrawing what
     it was given). Writes <output> (PNG) and the same name with .json.
+
+    29 Nov, the fair version of KEEP_SEEN: seen_externals adds '<name>+seen'
+    after each named outside model (the camera's pixels kept, that model's
+    view in the holes; only models given our renders, so the holes are the
+    same), and seen_telea a 'seen+telea' column (the holes by cv2 Telea, r5,
+    as real_stereo's seen_inpaint). On the pixels the render had, every +seen
+    column is the seen render, so their kept PSNR is equal: compare the holes.
+
+    13 Dec, one version of each model: columns names exactly the views after
+    the photo and the coarse input, in order -- a checkpoint's name,
+    '<checkpoint>+seen', 'seen+telea', an outside model's name or '<outside
+    model>+seen' (keep_seen, seen_externals and seen_telea then stay off). The
+    rows follow the declared moves, small to large.
     """
     inp, out = Path(inputs_dir), Path(output_dir)
     man = load_band_manifest(str(inp / "manifest.json"))
     info = json.loads((out / "real_photo.json").read_text())
     y0, y1 = (int(v) for v in man["band"])
     canvas = cv2.imread(str(out / "canvas.png"))[:, :, ::-1]
-    names = list(info["models"]) + ([external_name] if external_dir else [])
+    exts = dict(externals or {})
+    if external_dir:
+        exts = {external_name: external_dir, **exts}
+    models = list(info["models"])
+    th, tw = y1 - y0, canvas.shape[1]
+    whole = {m: _external_whole(Path(d), th, tw, info) for m, d in exts.items()}
+    plus = lambda n: n[:-len("+seen")] if n.endswith("+seen") else None
+    if columns:                                  # 13 Dec: exactly these, in this order
+        if keep_seen or seen_externals or seen_telea:
+            raise SystemExit("--columns names every column: leave --keep_seen, --seen_externals "
+                             "and --seen_telea off")
+        if len(set(columns)) != len(columns):
+            raise SystemExit(f"--columns {columns}: a column twice")
+        for n in columns:
+            if not (n in models or n in exts or n == "seen+telea" or plus(n) in models
+                    or plus(n) in exts):
+                raise SystemExit(f"--columns {n}: not a checkpoint ({models}), an outside model "
+                                 f"({list(exts)}), one of them +seen, or seen+telea")
+        seen_of = None
+        seen_ext = [plus(n) for n in columns if plus(n) in exts]
+    else:
+        seen_of = models[0] if keep_seen and models else None   # the method: its KEEP_SEEN view
+        seen_ext = list(seen_externals or [])
+        for e in seen_ext:
+            if e not in exts:
+                raise SystemExit(f"--seen_externals {e}: not one of the outside models "
+                                 f"({list(exts)})")
+    for e in seen_ext:
+        if whole[e]:
+            raise SystemExit(f"{e}+seen: {e} lifts the photo itself, so its holes are not ours; "
+                             f"a +seen composite would mix two geometries")
+    names = (list(columns) if columns else
+             models[:1] + ([f"{seen_of}+seen"] if seen_of else [])
+             + (["seen+telea"] if seen_telea else []) + models[1:]
+             + [n for e in exts for n in ([e, f"{e}+seen"] if e in seen_ext else [e])])
+    need_seen = any(plus(n) is not None or n == "seen+telea" for n in names)
+    if need_seen and not (out / "seen").is_dir():
+        raise SystemExit(f"{out}/seen: none (a real_photo run from before 29 Nov): no +seen column")
     cols = ["photo", "coarse input"] + names
     kept = {m: {} for m in names}
+    order = list(man.get("moves") or {})         # real_moves' order: small to large
+    samples = sorted(man["samples"], key=lambda s: order.index(s) if s in order else len(order))
     rows = []
-    for s in man["samples"]:
+    for s in samples:
         coarse = cv2.imread(str(out / "coarse" / f"{s}.png"))[:, :, ::-1][y0:y1]
         known = cv2.imread(str(out / "hole" / f"{s}.png"), cv2.IMREAD_GRAYSCALE)[y0:y1] == 0
         shown = coarse.copy()
         shown[~known] = 0
-        views = [cv2.imread(str(out / m / f"{s}.png"))[:, :, ::-1][y0:y1]
-                 for m in info["models"]]
-        if external_dir:
-            views.append(_external_view(external_dir, s, (y1 - y0, canvas.shape[1])))
-        for m, v in zip(names, views):
-            kept[m][s] = _masked_psnr_uint8(v, coarse, known)
+        if need_seen:
+            seen = np.ascontiguousarray(cv2.imread(str(out / "seen" / f"{s}.png"))[:, :, ::-1][y0:y1])
+            keep = cv2.imread(str(out / "keep" / f"{s}.png"), cv2.IMREAD_GRAYSCALE)[y0:y1] > 0
+        views, fills, tiles = [], [], {}
+
+        def ext_tile(e):                         # an outside model's tile, once per row
+            if e not in tiles:
+                tiles[e] = _band_tile(cv2.imread(str(Path(exts[e]) / f"{s}.png"))[:, :, ::-1],
+                                      th, tw, whole=whole[e])
+            return tiles[e]
+        for m in names:
+            if m in exts:
+                v, filled = ext_tile(m)
+            elif m == "seen+telea":
+                v = np.where(keep[..., None], seen,
+                             cv2.inpaint(seen, (~keep).astype(np.uint8), 5, cv2.INPAINT_TELEA))
+                filled = np.ones(th, bool)
+            elif plus(m) in exts:
+                ev, filled = ext_tile(plus(m))
+                v = np.where(keep[..., None], seen, ev)
+            elif plus(m) in models:                # KEEP_SEEN's composite of a checkpoint
+                gen = cv2.imread(str(out / plus(m) / f"{s}.png"))[:, :, ::-1][y0:y1]
+                v, filled = np.where(keep[..., None], seen, gen), np.ones(th, bool)
+            else:
+                v, filled = cv2.imread(str(out / m / f"{s}.png"))[:, :, ::-1][y0:y1], np.ones(th, bool)
+            views.append(np.ascontiguousarray(v))
+            fills.append(filled)
+        for m, v, filled in zip(names, views, fills):
+            kept[m][s] = _masked_psnr_uint8(v, coarse, known & filled[:, None])
         rows.append((s, [canvas[y0:y1], shown] + views))
 
-    th, tw = y1 - y0, canvas.shape[1]
     head = 28
     grid = np.zeros((head + th * len(rows), tw * len(cols), 3), np.uint8)
     font = cv2.FONT_HERSHEY_SIMPLEX
@@ -5654,23 +7193,1112 @@ def real_photo_figure(inputs_dir: str, output_dir: str, output: str,
                     cv2.LINE_AA)
     Path(output).parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(output), grid[:, :, ::-1])
-    res = {"samples": man["samples"], "columns": cols, "kept_psnr": kept,
+    res = {"samples": samples, "columns": cols, "columns_chosen": bool(columns), "kept_psnr": kept,
            "mean_kept_psnr": {m: (float(np.mean([v for v in kept[m].values() if v is not None]))
                                   if any(v is not None for v in kept[m].values()) else None)
                               for m in names},
-           "external_dir": external_dir, "image": info["image"], **_run_stamp()}
+           "externals": exts, "externals_whole_crop": whole, "keep_seen_of": seen_of,
+           "seen_externals": seen_ext, "seen_telea": bool(seen_telea), "image": info["image"],
+           "note": "kept = PSNR against OUR coarse render on the pixels it had; for an outside "
+                   "model that lifts the photo itself (Flash3D) it measures agreement with our "
+                   "geometry, not what it kept of its own input; every '+seen' column is the "
+                   "seen render on those pixels, so their kept PSNR is equal: compare the holes",
+           **_run_stamp()}
     Path(output).with_suffix(".json").write_text(json.dumps(res, indent=2))
     log.info("")
     log.info("REAL PHOTO: PSNR against each model's own coarse render on the pixels it had "
              "(how much of its input it kept; no target exists)")
-    log.info(f"{'model':<40}" + "".join(f"{s:>14}" for s in man["samples"]) + f"{'mean':>10}")
+    log.info(f"{'model':<40}" + "".join(f"{s:>14}" for s in samples) + f"{'mean':>10}")
     for m in names:
         log.info(f"{m:<40}" + "".join(f"{kept[m][s]:>14.2f}" if kept[m][s] is not None
-                                      else f"{'-':>14}" for s in man["samples"])
+                                      else f"{'-':>14}" for s in samples)
                  + (f"{res['mean_kept_psnr'][m]:>10.2f}" if res['mean_kept_psnr'][m] is not None
                     else f"{'-':>10}"))
     log.info(f"Wrote {output} and {Path(output).with_suffix('.json')}")
     return res
+
+
+REAL_ZERO = "zero"                 # the move that does not move: the photo itself is the target
+REAL_MIN_PEOPLE_PX = 64
+REAL_RULER_M = 1.7                 # a standing adult: the people a photo shows are its ruler
+REAL_EDGE_TAU = 0.02               # the depth-edge filter of the estimated-geometry runs
+# A photo with nothing to measure (a dense crowd hides every pair of feet and
+# the ground with them) is scaled by this factor: what the photos that COULD
+# be measured needed. 13 Nov, real_photos/, base depth model, 70 deg assumed:
+# the 19 photos with rulers needed x0.60 (median; x0.29-1.64), and where the
+# ruler and a hand-held camera's height could both be read they agreed (Queen
+# St: 14 rulers, x0.51, the ground then 1.40 m below the camera). CARLA's val
+# views needed x0.69. The model's own scale would leave such a scene about
+# 1.7x too large and every declared move that much too small.
+REAL_FALLBACK_FACTOR = 0.6
+# The vehicle-proxy cut is ON for photos (13 Nov, by the reading declared that
+# day): on the 46 photos the zero-move coarse render moved toward the photo by
+# +1.28 dB on every covered pixel, +1.94 on vehicle pixels and +0.37 on people.
+REAL_PROXY_CARVE = True
+
+
+def read_name_list(path: Optional[str]) -> List[str]:
+    """One file name per line; blank lines and lines starting with # are
+    skipped. Names with spaces or brackets need no quoting this way."""
+    if not path:
+        return []
+    return [ln.strip() for ln in Path(path).read_text(encoding="utf-8").splitlines()
+            if ln.strip() and not ln.strip().startswith("#")]
+
+
+def _read_photo(path) -> Optional[np.ndarray]:
+    """(H, W, 3) uint8 RGB, or None. Through numpy, so a path with spaces or
+    non-ASCII characters reads on Windows too."""
+    try:
+        bgr = cv2.imdecode(np.fromfile(str(path), dtype=np.uint8), cv2.IMREAD_COLOR)
+    except (OSError, ValueError):
+        return None
+    return None if bgr is None else cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+
+
+# What the frozen autoencoder alone hands back of a photo, at the canvas's
+# resolution and at twice it: {name: scale}. Every refiner here re-encodes the
+# whole frame, so "vae" is the ceiling of its zero rows, and "vae_x2" is what a
+# pass over a region at twice the resolution could keep.
+REAL_REFERENCES = {"vae": 1, "vae_x2": 2}
+# The reference rows: the zero move against the photo, on every covered pixel,
+# on people and on vehicles. "coarse" is the coarse render itself -- what every
+# refiner is handed at a still camera -- and needs no checkpoint.
+REAL_REF_ROWS = ("zero", "zero_people", "zero_vehicles")
+
+
+def _zero_rows(img: np.ndarray, canvas: np.ndarray, hole: np.ndarray, seg: np.ndarray,
+               band: Tuple[int, int]) -> dict:
+    """REAL_REF_ROWS of `img` against the photo (`canvas`) at the zero move."""
+    y0, y1 = band
+    known = hole[y0:y1] == 0
+    row = {"zero": _masked_psnr_uint8(img[y0:y1], canvas[y0:y1], known)}
+    for key, lab in (("zero_people", 1), ("zero_vehicles", 2)):
+        m = known & (seg[y0:y1] == lab)
+        row[key] = (_masked_psnr_uint8(img[y0:y1], canvas[y0:y1], m)
+                    if int(m.sum()) >= REAL_MIN_PEOPLE_PX else None)
+    return row
+
+
+def vae_reference(bundle: Bundle, image: np.ndarray, band: Tuple[int, int],
+                  scale: int = 1) -> Optional[np.ndarray]:
+    """`image` ((H, W, 3) uint8) with its band of rows sent through the
+    bundle's autoencoder and nothing else: upsampled `scale` x (bicubic),
+    encoded (the posterior's mean), decoded, brought back (area). The band is
+    widened to whole latent cells. None when the bundle has no autoencoder."""
+    vae = getattr(bundle, "vae", None)
+    if vae is None:
+        return None
+    y0, y1 = band
+    a, b = (y0 // 8) * 8, min(image.shape[0], -(-y1 // 8) * 8)
+    crop = np.ascontiguousarray(image[a:b])
+    h, w = crop.shape[:2]
+    if h % 8 or w % 8:
+        raise ValueError(f"vae_reference: the band {h}x{w} is not whole latent cells")
+    if scale > 1:
+        crop = cv2.resize(crop, (w * scale, h * scale), interpolation=cv2.INTER_CUBIC)
+    x = (torch.from_numpy(crop).permute(2, 0, 1)[None].float() / 127.5 - 1.0)
+    x = x.to(bundle.device, bundle.weight_dtype)
+    with torch.no_grad():
+        y = vae.decode(vae.encode(x).latent_dist.mean, return_dict=False)[0]
+    y = ((y[0].float().clamp(-1.0, 1.0) + 1.0) * 127.5).round().permute(1, 2, 0)
+    y = np.ascontiguousarray(y.cpu().numpy().astype(np.uint8))
+    if scale > 1:
+        y = cv2.resize(y, (w, h), interpolation=cv2.INTER_AREA)
+    out = image.copy()
+    out[a:b] = y
+    return out
+
+
+STEREO_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
+CITYSCAPES_BASELINE_M = 0.22       # Cityscapes' nominal stereo baseline (Cordts et al., 2016)
+
+
+def stereo_from_cityscapes(left_root: str, right_root: str, out_dir: str, split: str = "val",
+                           camera_root: Optional[str] = None,
+                           baseline: float = CITYSCAPES_BASELINE_M, limit: int = 0) -> dict:
+    """
+    real_stereo's pairs_dir from Cityscapes (2026-11-19, G4's real test with a
+    true target): every <split> image under leftImg8bit/ with its
+    rightImg8bit/ partner (rectified, 2048 x 1024), written as
+    left/<city>_<seq>_<frame>.png and right/<same>.png, and calib.json:
+      baselines_m      each pair's baseline in metres: extrinsic.baseline of
+                       camera/<split>/<city>/<stem>_camera.json, or the
+                       nominal `baseline` where that file is absent (listed
+                       in "nominal_pairs"; all of them without --camera)
+      baseline_m       their median (real_stereo's for a pair not listed)
+      camera_height_m  the median extrinsic.z, metres (None without --camera)
+    Val by default: the panoptic segmenter was trained on Cityscapes train,
+    not val. Files are copied (one already there at the same size is kept),
+    so the folder can be moved to Sol on its own. A left image without its
+    right partner is skipped and listed.
+    """
+    import shutil
+    src = Path(left_root) / split
+    if not src.is_dir():
+        raise SystemExit(f"{src}: no such folder (expected leftImg8bit/{split}/<city>/...)")
+    if not 0.01 <= float(baseline) <= 5.0:
+        raise SystemExit(f"baseline {baseline} m is not a stereo baseline")
+    out = Path(out_dir)
+    (out / "left").mkdir(parents=True, exist_ok=True)
+    (out / "right").mkdir(parents=True, exist_ok=True)
+    lefts = sorted(src.glob("*/*_leftImg8bit.png"))
+    if limit and limit > 0:
+        lefts = lefts[:limit]
+    baselines, heights, nominal, skipped = {}, [], [], []
+    for lp in lefts:
+        city, stem = lp.parent.name, lp.name[:-len("_leftImg8bit.png")]
+        rp = Path(right_root) / split / city / f"{stem}_rightImg8bit.png"
+        if not rp.is_file():
+            skipped.append(stem)
+            continue
+        cj = Path(camera_root) / split / city / f"{stem}_camera.json" if camera_root else None
+        if cj is not None and cj.is_file():
+            ext = json.loads(cj.read_text())["extrinsic"]
+            b = float(ext["baseline"])
+            heights.append(float(ext["z"]))
+            if not 0.01 <= b <= 5.0:
+                raise SystemExit(f"{cj}: baseline {b} m is not a stereo baseline")
+        else:
+            b = float(baseline)
+            nominal.append(stem)
+        for side, f in (("left", lp), ("right", rp)):
+            dst = out / side / f"{stem}.png"
+            if not (dst.is_file() and dst.stat().st_size == f.stat().st_size):
+                shutil.copyfile(f, dst)
+        baselines[stem] = round(b, 6)
+    if not baselines:
+        raise SystemExit(f"{src}: no left image with a right partner under {right_root}")
+    calib = {"source": "cityscapes", "split": split,
+             "baseline_m": float(np.median(list(baselines.values()))),
+             "baselines_m": baselines,
+             "camera_height_m": float(np.median(heights)) if heights else None,
+             "n_pairs": len(baselines), "nominal_pairs": nominal, "skipped": skipped,
+             "left_root": str(Path(left_root).resolve()),
+             "right_root": str(Path(right_root).resolve()),
+             "camera_root": str(Path(camera_root).resolve()) if camera_root else None}
+    (out / "calib.json").write_text(json.dumps(calib, indent=1))
+    log.info(f"stereo_cityscapes: {len(baselines)} {split} pairs -> {out} | baseline median "
+             f"{calib['baseline_m']:.4f} m ({len(nominal)} nominal) | camera height "
+             f"{calib['camera_height_m']} | {len(skipped)} without a right image")
+    return calib
+
+
+def real_stereo(pairs_dir: str, checkpoints: List[str], output_dir: str,
+                names: Optional[List[str]] = None, seed: int = 0, num_inference_steps: int = 30,
+                mixed_precision: str = "no", pretrained_model: Optional[str] = None,
+                parse_scale: int = 2, limit: int = 0, cfg: Optional[Config] = None,
+                camera_height: Optional[float] = 1.5,
+                depth_ruler: Optional[float] = REAL_RULER_M,
+                depth_edge_tau: Optional[float] = REAL_EDGE_TAU,
+                depth_fallback: Optional[float] = REAL_FALLBACK_FACTOR,
+                proxy_carve: bool = REAL_PROXY_CARVE,
+                externals: Optional[Dict[str, str]] = None,
+                prov_decoder: Optional[str] = None,
+                levers: Optional[dict] = None,
+                depth_dir: Optional[str] = None,
+                depth_as_is: bool = False,
+                keep_seen: bool = False,
+                depth_scale: float = 1.0,
+                seen_blur: Optional[List[float]] = None,
+                subset: int = 0, mean_of: int = 1) -> dict:
+    """
+    mean_of (7 Dec 2026): every model's view is the pixel mean of K samples
+    (_mean_of_samples, as eval_all --mean_of); its +seen composite is built
+    from that mean. Recorded in the JSON when > 1.
+
+    REAL STEREO PAIRS (2026-11-14, idea 3's test): a novel view with a REAL
+    target. pairs_dir holds left/<name> and right/<name> (rectified, same
+    names) and calib.json {"baseline_m": B}, optionally with "baselines_m"
+    {<name's stem>: B} for pairs whose baseline differs (2026-11-19;
+    stereo_from_cityscapes writes both). Each left photo is lifted exactly
+    as real_photos lifts a photo (letterbox, estimators, people-as-rulers
+    scale), moved B metres to the right (CameraMove tx = B, "lateral"), and
+    every model's view is scored against the right photo, letterboxed the same
+    way, in the band's rows: "all", "covered" (where the coarse render had
+    the photo), "people" (the segmenter's people in the RIGHT photo, at least
+    REAL_MIN_PEOPLE_PX of them) and a VGG distance. Two references need no
+    model: the coarse render ("coarse") and the left photo itself ("left",
+    the do-nothing copy). Paired differences resample whole pairs.
+
+    The metric scale is the photo's own (the ruler absorbs a wrong focal
+    length: people come out 1.7 m tall at the canvas's assumed 70 deg, which
+    keeps the parallax of a B-metre step right). A stereo baseline is short,
+    so this scores real-image fidelity under a small lateral move, with little
+    disocclusion: it is a check on transfer (claim C3), not on amodal
+    completion.
+
+    PAIRS WITH TRUE POSES (2026-11-20, nuscenes_pairs.py), from these optional
+    calib.json keys, each {stem: ...}:
+      - "moves": a CameraMove record, used instead of the step right.
+      - "intrinsics": the photo goes onto the canvas camera (place_photo_parsed
+        / place_photo) instead of being letterboxed, and only the pixels the
+        target photo covers are scored.
+      - "camera_heights_m": that pair's camera height for the calibration.
+      - "pairs"[stem]["scene"]: the intervals resample scenes, not pairs.
+    With masks/<stem>.png there are two more rows: "static" (the target's
+    pixels where nothing annotated moved) and "static_people" (the
+    segmenter's people inside a still pedestrian's box).
+
+    EXTERNAL VIEWS (2026-11-21): externals {name: folder} of <stem>.png, an
+    outside model's view of each pair's target camera (flash3d_carla.py
+    export_pairs), scored beside the models and paired with them. A pair with
+    intrinsics places it with place_render (its render size gives its K);
+    without, it is letterboxed like the right photo. Every pair needs its
+    view, and a folder whose export.json names other pairs is refused.
+    With `lpips` installed every row also has "lpips" (calibrated, the band).
+
+    ANOTHER DEPTH MODEL (2026-11-25; plan PUSH c): depth_dir holds <stem>.npz,
+    "depth" (H, W) in metres, another model's depth of each left photo
+    (flash3d_carla.py export_depth: UniDepth, Flash3D's depth model, from the
+    photo with its true K). The photos are lifted with it instead of Depth
+    Anything's; the segmenter still runs. Pairs with intrinsics only, and its
+    export.json must carry these pairs' tag. depth_as_is: no people ruler,
+    camera height (calib.json's included) or fallback factor -- the depth at
+    its model's own scale (UniDepth's is metric with the true K). depth_scale
+    (27 Nov) multiplies that depth: one global factor, to be fitted on
+    TRAINING pairs only (nuscenes_train), never on the test pairs.
+
+    KEEP THE CAMERA'S PIXELS (2026-11-27; plan PUSH e): keep_seen adds rows,
+    every one from the same generations (nothing extra is generated):
+      - "<model>+seen": the model's view with the camera's own pixels put back
+        -- render_provenance's `seen` (each lifted point's pixel resampled
+        from the source photo by a backward warp, the sky holes warped at
+        infinity) wherever the coarse render was covered or that sky warp
+        landed; the model only where neither reached (the disocclusions).
+      - "seen": that seen render alone (grey in the disocclusions).
+      - "seen_inpaint": seen, the disocclusions filled by cv2.inpaint
+        (Telea, radius 5) -- no model at all, the classical reference.
+    and two more PSNR rows for every model and reference: "sky" (the sky
+    holes the warp filled) and "dis" (what neither reached), with each pair's
+    "shares" of the band (covered / sky / dis). The refiner itself still sees
+    the coarse render it was trained on (given seen or seen_inpaint instead,
+    on the local mini, it gained nothing: 27 Nov, plan PUSH e).
+    seen_blur (keep_seen only): "seen_inpaint@<sigma>" rows, seen_inpaint
+    under a Gaussian blur of each sigma (px) -- the perception-distortion
+    curve against the externals. A characterisation, not a chosen setting.
+    """
+    names = list(names) if names else [Path(c).parent.name for c in checkpoints]
+    depth_scale = float(depth_scale)
+    if depth_scale != 1.0 and (not depth_dir or not 0.5 <= depth_scale <= 2.0):
+        raise SystemExit(f"depth_scale {depth_scale}: needs --depth_dir and a factor in [0.5, 2]")
+    seen_blur = [float(b) for b in (seen_blur or [])]
+    if seen_blur and (not keep_seen or any(not 0.0 < b <= 5.0 for b in seen_blur)):
+        raise SystemExit(f"seen_blur {seen_blur}: needs keep_seen and sigmas in (0, 5] px")
+    if int(mean_of) < 1:
+        raise SystemExit(f"mean_of {mean_of}: needs an integer >= 1")
+    if len(names) != len(checkpoints) or len(set(names)) != len(names):
+        raise SystemExit(f"--names must give one distinct name per checkpoint, got {names}")
+    externals = {str(k): str(v) for k, v in (externals or {}).items()}
+    taken = sorted(set(externals) & (set(names) | {"coarse", "left"}))
+    if taken:
+        raise SystemExit(f"external names {taken} are taken (a model's name, coarse or left)")
+    root = Path(pairs_dir)
+    with open(root / "calib.json") as f:
+        calib = json.load(f)
+    baseline = float(calib["baseline_m"])
+    per_pair = {str(k): float(v) for k, v in (calib.get("baselines_m") or {}).items()}
+    for b in [baseline] + list(per_pair.values()):
+        if not 0.01 <= b <= 5.0:
+            raise SystemExit(f"{root / 'calib.json'}: a baseline of {b} m is not a stereo "
+                             f"baseline in metres")
+    moves = {str(k): v for k, v in (calib.get("moves") or {}).items()}
+    intr = {str(k): np.asarray(v, np.float64) for k, v in (calib.get("intrinsics") or {}).items()}
+    heights = {str(k): float(v) for k, v in (calib.get("camera_heights_m") or {}).items()}
+    clusters = {str(k): str(v.get("scene", k)) for k, v in (calib.get("pairs") or {}).items()}
+    lefts = sorted(p for p in (root / "left").iterdir() if p.suffix.lower() in STEREO_SUFFIXES)
+    pairs = [(p, root / "right" / p.name) for p in lefts if (root / "right" / p.name).is_file()]
+    if subset and subset > 1:
+        # 1 Dec: a fixed ~1/k of the pairs spread over the scenes, the photos
+        # flash3d_carla.py export_depth --subset k exported (a selection set
+        # drawn from TRAINING pairs, so a choice never peeks at the test).
+        from flash3d_carla import subset_keep
+        pairs = [(lp, rp) for lp, rp in pairs if subset_keep(lp.stem, subset)]
+    if limit and limit > 0:
+        pairs = pairs[:limit]
+    if not pairs:
+        raise SystemExit(f"{root}: no left/<name> with a right/<name> beside it")
+    tag = _pairs_tag(calib)
+    for en, ed in externals.items():
+        meta_p = Path(ed) / "export.json"
+        if meta_p.is_file():
+            got_tag = json.loads(meta_p.read_text()).get("pairs_tag")
+            if got_tag is not None and got_tag != tag:
+                raise SystemExit(f"{ed} holds views of other pairs (pairs_tag {got_tag}; "
+                                 f"{root}'s is {tag}): export them for these pairs")
+        else:
+            log.warning(f"real_stereo: {ed} has no export.json, so nothing says its views are "
+                        f"of these pairs")
+        lacking = [lp.stem for lp, _ in pairs if not (Path(ed) / f"{lp.stem}.png").is_file()]
+        if lacking:
+            raise SystemExit(f"{ed} lacks {len(lacking)} of the {len(pairs)} pairs' views "
+                             f"(<stem>.png), e.g. {lacking[:3]}")
+    depth_meta = None
+    if depth_dir:                          # 25 Nov: another model's depth of each left photo
+        meta_p = Path(depth_dir) / "export.json"
+        if not meta_p.is_file():
+            raise SystemExit(f"{depth_dir}: no export.json (flash3d_carla.py export_depth writes one)")
+        depth_meta = json.loads(meta_p.read_text())
+        if depth_meta.get("pairs_tag") != tag:
+            raise SystemExit(f"{depth_dir} holds the depth of other pairs (pairs_tag "
+                             f"{depth_meta.get('pairs_tag')}; {root}'s is {tag})")
+        no_k = [lp.stem for lp, _ in pairs if lp.stem not in intr]
+        if no_k:
+            raise SystemExit(f"--depth_dir needs every pair's intrinsics; {len(no_k)} have none, "
+                             f"e.g. {no_k[:3]}")
+        lacking = [lp.stem for lp, _ in pairs if not (Path(depth_dir) / f"{lp.stem}.npz").is_file()]
+        if lacking:
+            raise SystemExit(f"{depth_dir} lacks {len(lacking)} of the {len(pairs)} pairs' depth "
+                             f"(<stem>.npz), e.g. {lacking[:3]}")
+        log.info(f"real_stereo: the photos lifted with {depth_meta.get('model', '?')}'s depth "
+                 f"from {depth_dir}{' as is' if depth_as_is else ''}")
+    cfg = cfg or Config()
+    cfg.real_camera_height_m = camera_height or None
+    cfg.real_depth_ruler_m = depth_ruler or None
+    cfg.real_depth_edge_tau = depth_edge_tau or None
+    cfg.real_depth_global_scale = (1.0 / float(depth_fallback)) if depth_fallback else None
+    if depth_as_is:
+        cfg.real_camera_height_m = cfg.real_depth_ruler_m = cfg.real_depth_global_scale = None
+    if prov_decoder:                       # 23 Nov: every model here decodes through it
+        cfg.prov_decoder = prov_decoder
+    for k, v in (levers or {}).items():    # 24 Nov, the object levers (compositional only)
+        setattr(cfg, k, v)
+    band = default_band(cfg)
+    y0, y1 = band
+    bundle = load_bundle(checkpoints[0], pretrained_model, mixed_precision, cfg) if checkpoints else None
+    cfg.proxy_carve = bool(proxy_carve)
+    parts = Pipeline2(refinement_model=None, cfg=cfg, device="cpu")
+    percep = PerceptualScorer(torch.device("cuda" if torch.cuda.is_available() else "cpu"))
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    rows, scenes = {}, []
+
+    def score(img, tgt, hole, people, mask=None, extra=None):
+        """mask: {"view": the target photo's pixels[, "static", "still"]} for a
+        placed photo; outside "view" nothing is scored, VGG included. extra:
+        {key: (H,W) bool}, more PSNR rows inside the band (keep_seen's)."""
+        band_m = np.zeros(img.shape[:2], bool)
+        band_m[y0:y1] = True
+        if mask is not None:
+            band_m &= mask["view"]
+            img = np.where(mask["view"][..., None], img, tgt)
+        cov = band_m & (hole == 0)
+        ppl = band_m & people
+        res = {"all": _masked_psnr_uint8(img, tgt, band_m),
+               "covered": _masked_psnr_uint8(img, tgt, cov) if cov.any() else None,
+               "people": (_masked_psnr_uint8(img, tgt, ppl)
+                          if int(ppl.sum()) >= REAL_MIN_PEOPLE_PX else None),
+               "vgg": percep.distance(img[y0:y1], tgt[y0:y1])}
+        lpc = _lpcal(percep, img[y0:y1], tgt[y0:y1])
+        if lpc is not None:
+            res["lpips"] = lpc
+        for k, m in (extra or {}).items():
+            em = band_m & m
+            res[k] = _masked_psnr_uint8(img, tgt, em) if int(em.sum()) >= 64 else None
+        if mask is not None and "static" in mask:
+            st = band_m & mask["static"]
+            sp = st & mask["still"] & people
+            res["static"] = _masked_psnr_uint8(img, tgt, st) if st.any() else None
+            res["static_people"] = (_masked_psnr_uint8(img, tgt, sp)
+                                    if int(sp.sum()) >= REAL_MIN_PEOPLE_PX else None)
+        return res
+
+    for lp, rp in pairs:
+        pid = re.sub(r"[^A-Za-z0-9_.-]+", "_", lp.stem)[:60] or "pair"
+        l_rgb, r_rgb = _read_photo(lp), _read_photo(rp)
+        if l_rgb is None or r_rgb is None or l_rgb.shape != r_rgb.shape:
+            rows[pid] = {"error": "unreadable, or the two images differ in size"}
+            continue
+        if not depth_as_is:
+            cfg.real_camera_height_m = heights.get(lp.stem, camera_height) or None
+        K = intr.get(lp.stem)
+        if K is not None:
+            canvas, parsed, _ = place_photo_parsed(
+                l_rgb, K, cfg, band, parts, parse_scale,
+                depth=_export_depth(depth_dir, lp.stem) * depth_scale if depth_dir else None)
+            target, view = place_photo(r_rgb, K, cfg, band)
+            mask = {"view": view, **(_pair_flags(root / "masks" / f"{lp.stem}.png", K, cfg) or {})}
+        else:
+            canvas, parsed = letterbox_photo(l_rgb, cfg, band, parts, parse_scale)
+            target, mask = band_canvas(r_rgb, cfg, band), None
+        assets = _assemble(parts, parsed, canvas, cfg)
+        b = per_pair.get(lp.stem, baseline)
+        move = (CameraMove.from_camera_json({"move": moves[lp.stem]}) if lp.stem in moves
+                else CameraMove(tx=b, move_type="lateral"))
+        coarse, hole, _inst, _sky, seg, *seen_maps = render_provenance(
+            assets, move, with_seen=keep_seen)
+        people = parts.parser.segment(target)[0] == 1
+        seen = keep = extra = None
+        if keep_seen:                      # 27 Nov: the camera's own pixels, resampled
+            seen, seen_sky = seen_maps[0], seen_maps[1].astype(bool)
+            keep = (hole == 0) | seen_sky
+            extra = {"sky": seen_sky, "dis": ~keep}
+        rows[pid] = {"left": lp.name, "baseline_m": b, "move": move.as_dict(),
+                     "cluster": clusters.get(lp.stem, pid), "persons": len(assets.persons),
+                     "depth_calibration": parsed["depth_calibration"],
+                     "reference": {"coarse": score(coarse, target, hole, people, mask, extra),
+                                   "left": score(canvas, target, np.zeros_like(hole), people,
+                                                 mask, extra)},
+                     "scores": {}}
+        if keep_seen:
+            inp = np.where(keep[..., None], seen,
+                           cv2.inpaint(seen, (~keep).astype(np.uint8), 5, cv2.INPAINT_TELEA))
+            rows[pid]["reference"]["seen"] = score(seen, target, hole, people, mask, extra)
+            rows[pid]["reference"]["seen_inpaint"] = score(inp, target, hole, people, mask, extra)
+            for b in seen_blur:
+                rows[pid]["reference"][f"seen_inpaint@{b:g}"] = score(
+                    cv2.GaussianBlur(inp, (0, 0), b), target, hole, people, mask, extra)
+            bm = np.zeros(hole.shape, bool)
+            bm[y0:y1] = True
+            if mask is not None:
+                bm &= mask["view"]
+            nb = max(1, int(bm.sum()))
+            rows[pid]["shares"] = {"covered": float((bm & (hole == 0)).sum() / nb),
+                                   "sky": float((bm & seen_sky).sum() / nb),
+                                   "dis": float((bm & ~keep).sum() / nb)}
+            cv2.imwrite(str(out / f"{pid}_seen.png"), seen[:, :, ::-1])
+            cv2.imwrite(str(out / f"{pid}_seen_inpaint.png"), inp[:, :, ::-1])
+        for en, ed in externals.items():
+            ext = _read_photo(Path(ed) / f"{lp.stem}.png")
+            if ext is None:
+                raise SystemExit(f"{Path(ed) / (lp.stem + '.png')}: unreadable")
+            gen = (place_render(ext, K, r_rgb.shape[:2], cfg) if K is not None
+                   else band_canvas(ext, cfg, band))
+            rows[pid]["scores"][en] = score(gen, target, hole, people, mask, extra)
+            cv2.imwrite(str(out / f"{pid}_{en}.png"), gen[:, :, ::-1])
+        scenes.append((pid, assets, coarse, hole, seg, target, people, move, mask,
+                       seen, keep, extra))
+        cv2.imwrite(str(out / f"{pid}_target.png"), target[:, :, ::-1])
+        cv2.imwrite(str(out / f"{pid}_coarse.png"), coarse[:, :, ::-1])
+    for ci, (ck, nm) in enumerate(zip(checkpoints, names)):
+        if ci:
+            del bundle
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+            bundle = load_bundle(ck, pretrained_model, mixed_precision, cfg)
+            cfg.proxy_carve = bool(proxy_carve)
+        for (pid, assets, coarse, hole, seg, target, people, move, mask,
+             seen, keep, extra) in scenes:
+            gen = _mean_of_samples(
+                lambda s: generate_view(bundle, assets, coarse, hole, seg, move,
+                                        num_inference_steps=num_inference_steps, seed=s),
+                seed, mean_of)
+            rows[pid]["scores"][nm] = score(gen, target, hole, people, mask, extra)
+            cv2.imwrite(str(out / f"{pid}_{nm}.png"), gen[:, :, ::-1])
+            if keep_seen:
+                comp = np.where(keep[..., None], seen, gen)
+                rows[pid]["scores"][f"{nm}+seen"] = score(comp, target, hole, people, mask, extra)
+                cv2.imwrite(str(out / f"{pid}_{nm}+seen.png"), comp[:, :, ::-1])
+        log.info(f"real_stereo: {nm} done on {len(scenes)} pairs")
+    ok = [pid for pid, *_ in scenes]
+    keys = ("all", "covered", "people", "vgg")
+    if keep_seen:
+        keys += ("sky", "dis")
+    if any("static" in rows[p]["reference"]["coarse"] for p in ok):
+        keys += ("static", "static_people")
+    if any("lpips" in rows[p]["reference"]["coarse"] for p in ok):
+        keys += ("lpips",)
+    get = lambda pid, who, k: (rows[pid]["scores"].get(who) or rows[pid]["reference"].get(who) or {}).get(k)
+    whos = (list(names) + ([f"{n}+seen" for n in names] if keep_seen else []) + list(externals)
+            + ["coarse", "left"] + (["seen", "seen_inpaint"] if keep_seen else [])
+            + [f"seen_inpaint@{b:g}" for b in seen_blur])
+    summary = {w: {k: _mean([get(p, w, k) for p in ok]) for k in keys} for w in whos}
+    paired = {}
+    for i, a in enumerate(whos):
+        for b in whos[i + 1:]:
+            res = {}
+            for k in keys:
+                d = [(get(p, a, k) - get(p, b, k), p) for p in ok
+                     if get(p, a, k) is not None and get(p, b, k) is not None]
+                m, lo, hi = _cluster_bootstrap_ci([x for x, _ in d],
+                                                  [rows[g]["cluster"] for _, g in d])
+                res[k] = {"n": len(d), "diff": m, "ci": [lo, hi]}
+            paired[f"{a} - {b}"] = res
+    n_clusters = len({rows[p]["cluster"] for p in ok})
+    result = {"pairs_dir": str(root.resolve()), "baseline_m": baseline,
+              "per_pair_baselines": bool(per_pair), "per_pair_moves": bool(moves),
+              "per_pair_intrinsics": bool(intr), "n_pairs": len(ok), "n_clusters": n_clusters,
+              "pairs_tag": tag, "externals": externals,
+              **({"prov_decoder": prov_decoder} if prov_decoder else {}),
+              **({"object_levers": {k: v for k, v in levers.items() if v}}
+                 if levers and any(levers.values()) else {}),
+              **({"depth_dir": str(Path(depth_dir).resolve()),
+                  "depth_model": depth_meta.get("model")} if depth_dir else {}),
+              **({"depth_as_is": True} if depth_as_is else {}),
+              **({"subset": int(subset)} if subset and subset > 1 else {}),
+              **({"keep_seen": True} if keep_seen else {}),
+              **({"depth_scale": depth_scale} if depth_scale != 1.0 else {}),
+              **({"seen_blur": seen_blur} if seen_blur else {}),
+              **({"mean_of": int(mean_of)} if int(mean_of) > 1 else {}),
+              "band": [y0, y1], "seed": seed, "num_inference_steps": num_inference_steps,
+              "summary": summary, "paired": paired, "pairs": rows, **_run_stamp()}
+    (out / "real_stereo.json").write_text(json.dumps(result, indent=2))
+    wd = {k: max(9, len(k) + 2) for k in keys}
+    f2 = lambda v, n=9: f"{v:>{n}.3f}" if isinstance(v, (int, float)) else f"{'-':>{n}}"
+    if moves:
+        log.info(f"REAL PAIRS: {len(ok)} pairs, each its own camera move (median {baseline:g} m), "
+                 f"against the target photo on its own pixels (PSNR dB; vgg = distance, lower "
+                 f"is better); intervals over {n_clusters} scenes")
+    else:
+        log.info(f"REAL STEREO: {len(ok)} pairs, a {baseline:g} m step right"
+                 f"{' (median; each pair its own)' if per_pair else ''}, against the right "
+                 f"photo (PSNR dB; vgg = distance, lower is better)")
+    log.info(f"{'':<34}" + "".join(f"{k:>{wd[k]}}" for k in keys))
+    for w in whos:
+        log.info(f"{w:<34}" + "".join(f2(summary[w][k], wd[k]) for k in keys))
+    f3 = lambda v: "--" if v is None else f"{v:+.3f}"
+    for pair, res in paired.items():
+        log.info(f"  {pair}: " + " | ".join(
+            f"{k} {f3(res[k]['diff'])} [{f3(res[k]['ci'][0])}, {f3(res[k]['ci'][1])}]"
+            for k in keys if res[k]["diff"] is not None))
+    log.info(f"Wrote {out / 'real_stereo.json'}")
+    return result
+
+
+# ── 1 Dec (IROS): do the people survive the camera move? ─────────────────────
+# A person detector that this pipeline never uses (the scene parser is
+# Mask2Former) judges real_stereo's saved views against the real target photo.
+# Its people in the target are the reference: a view keeps a person when it
+# shows one at the same place (IoU >= PED_IOU_MIN). Declared 1 Dec, before any
+# result: these thresholds, the rows (pooled recall and precision, scenes
+# resampled) and the reading in new_weekly_plan.txt.
+PED_SCORE_MIN = 0.5
+PED_IOU_MIN = 0.5
+PED_MIN_H = 16          # canvas pixels; smaller people are below the detector's reach
+
+
+def person_detector(device=None):
+    """(detect, name). detect(rgb (H, W, 3) uint8) -> (N, 4) xyxy boxes of
+    COCO's person, score >= PED_SCORE_MIN, best first. torchvision's Faster
+    R-CNN v2 (COCO box AP 46.7). Its weights come from torchvision's DEFAULT,
+    downloaded once into TORCH_HOME on a login node."""
+    from torchvision.models.detection import (FasterRCNN_ResNet50_FPN_V2_Weights,
+                                              fasterrcnn_resnet50_fpn_v2)
+    dev = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    w = FasterRCNN_ResNet50_FPN_V2_Weights.DEFAULT
+    model = fasterrcnn_resnet50_fpn_v2(weights=w, box_score_thresh=PED_SCORE_MIN).to(dev).eval()
+
+    @torch.no_grad()
+    def detect(rgb: np.ndarray) -> np.ndarray:
+        x = torch.from_numpy(np.ascontiguousarray(rgb)).permute(2, 0, 1).float().div(255.0)
+        o = model([x.to(dev)])[0]
+        keep = (o["labels"] == 1) & (o["scores"] >= PED_SCORE_MIN)
+        order = torch.argsort(o["scores"][keep], descending=True)
+        return o["boxes"][keep][order].cpu().numpy().astype(np.float64)
+    return detect, f"torchvision fasterrcnn_resnet50_fpn_v2 ({w})"
+
+
+def _people_in(boxes: np.ndarray, region: np.ndarray) -> np.ndarray:
+    """The boxes at least PED_MIN_H tall whose centre lies in region (H, W)."""
+    boxes = np.asarray(boxes, np.float64).reshape(-1, 4)
+    if not len(boxes):
+        return boxes
+    H, W = region.shape
+    cx = np.clip(((boxes[:, 0] + boxes[:, 2]) / 2).astype(int), 0, W - 1)
+    cy = np.clip(((boxes[:, 1] + boxes[:, 3]) / 2).astype(int), 0, H - 1)
+    return boxes[region[cy, cx] & (boxes[:, 3] - boxes[:, 1] >= PED_MIN_H)]
+
+
+def _match_people(ref: np.ndarray, pred: np.ndarray, iou_min: float = PED_IOU_MIN) -> int:
+    """True positives: each predicted person, best first, takes the unmatched
+    reference person it overlaps most, if their IoU is at least iou_min."""
+    if not len(ref) or not len(pred):
+        return 0
+    x0 = np.maximum(pred[:, None, 0], ref[None, :, 0])
+    y0 = np.maximum(pred[:, None, 1], ref[None, :, 1])
+    x1 = np.minimum(pred[:, None, 2], ref[None, :, 2])
+    y1 = np.minimum(pred[:, None, 3], ref[None, :, 3])
+    inter = np.clip(x1 - x0, 0, None) * np.clip(y1 - y0, 0, None)
+    area = lambda b: (b[:, 2] - b[:, 0]) * (b[:, 3] - b[:, 1])
+    iou = inter / np.maximum(area(pred)[:, None] + area(ref)[None, :] - inter, 1e-9)
+    free, tp = np.ones(len(ref), bool), 0
+    for i in range(len(pred)):
+        cand = np.where(free, iou[i], -1.0)
+        j = int(np.argmax(cand))
+        if cand[j] >= iou_min:
+            free[j] = False
+            tp += 1
+    return tp
+
+
+def ped_check(runs: List[str], whos: List[str], output: str, detector=None,
+              cfg: Optional[Config] = None, n_boot: int = 2000, seed: int = 0) -> dict:
+    """
+    DO THE PEOPLE SURVIVE THE MOVE (2026-12-01, for the IROS paper): a person
+    detector on real_stereo's saved views (<run>/<pair>_<name>.png, the
+    placed target <pair>_target.png) of the same pairs. Every image is scored
+    where real_stereo scores it: the band's pixels the target photo covers
+    (the rest black in both), people at least PED_MIN_H tall with their centre
+    there. The detector's people in the real target are the reference; a view
+    keeps one when it shows a person at IoU >= PED_IOU_MIN (one-to-one).
+    Rows per view, pooled over pairs: recall (kept / the target's people),
+    precision (kept / the view's people) and F1, each with a 95% interval
+    that resamples whole scenes (real_stereo's clusters), and paired
+    differences against whos[0] on the same draws. Several runs may hold the
+    views (e.g. WB2's run and the 27 Nov run with ControlNet and both
+    Flash3Ds): they must score the same pairs (one pairs tag, one band). Each
+    view is read from the first run that scores it. detector: a callable
+    rgb -> boxes, for tests; default person_detector().
+    """
+    cfg = cfg or Config()
+    metas = []
+    for r in runs:
+        p = Path(r) / "real_stereo.json"
+        if not p.is_file():
+            raise SystemExit(f"{r}: no real_stereo.json (a real_stereo output folder)")
+        metas.append((Path(r), json.loads(p.read_text())))
+    tags = {m.get("pairs_tag") for _, m in metas}
+    bands = {tuple(m.get("band") or ()) for _, m in metas}
+    if len(tags) != 1 or len(bands) != 1:
+        raise SystemExit(f"ped_check: the runs score different pairs (tags {sorted(map(str, tags))}, "
+                         f"bands {sorted(bands)})")
+    band = tuple(int(v) for v in bands.pop())
+    if band != tuple(default_band(cfg)):
+        raise SystemExit(f"ped_check: the runs' band {band} is not this config's {default_band(cfg)}")
+    ok = lambda m: {p for p, v in m["pairs"].items() if "error" not in v}
+    pids = sorted(set.intersection(*[ok(m) for _, m in metas]))
+    if not pids:
+        raise SystemExit("ped_check: no pair is in every run")
+    if len(set(whos)) != len(whos):
+        raise SystemExit(f"ped_check: --whos repeats a name: {whos}")
+    src = {}
+    for w in whos:
+        for d, m in metas:
+            v = m["pairs"][pids[0]]
+            if w in (v.get("scores") or {}) or w in (v.get("reference") or {}):
+                src[w] = d
+                break
+        else:
+            raise SystemExit(f"ped_check: no run scores '{w}' (names: a model, <model>+seen, an "
+                             f"external, coarse, seen or seen_inpaint)")
+    d0, m0 = metas[0]
+    root = Path(m0["pairs_dir"])
+    calib = json.loads((root / "calib.json").read_text())
+    intr = {str(k): np.asarray(v, np.float64) for k, v in (calib.get("intrinsics") or {}).items()}
+    if detector is None:
+        detector, det_name = person_detector()
+    else:
+        det_name = getattr(detector, "__name__", "a given detector")
+    rows = {}
+    for n, pid in enumerate(pids):
+        left = m0["pairs"][pid]["left"]
+        K = intr.get(Path(left).stem)
+        tgt = _read_photo(d0 / f"{pid}_target.png")
+        if tgt is None:
+            raise SystemExit(f"{d0 / (pid + '_target.png')}: missing or unreadable")
+        region = np.zeros(tgt.shape[:2], bool)
+        region[band[0]:band[1]] = True
+        if K is not None:
+            rgb = _read_photo(root / "right" / left)
+            if rgb is None:
+                raise SystemExit(f"{root / 'right' / left}: missing or unreadable")
+            region &= place_photo(np.zeros_like(rgb), K, cfg, band)[1]
+        ref = _people_in(detector(np.where(region[..., None], tgt, 0).astype(np.uint8)), region)
+        views = {}
+        for w in whos:
+            img = _read_photo(src[w] / f"{pid}_{w}.png")
+            if img is None or img.shape != tgt.shape:
+                raise SystemExit(f"{src[w] / (pid + '_' + w + '.png')}: missing, unreadable or "
+                                 f"not the target's size")
+            pred = _people_in(detector(np.where(region[..., None], img, 0).astype(np.uint8)),
+                              region)
+            views[w] = [_match_people(ref, pred), int(len(pred))]
+        rows[pid] = {"cluster": m0["pairs"][pid].get("cluster", pid), "n_ref": int(len(ref)),
+                     "views": views}
+        if (n + 1) % 50 == 0:
+            log.info(f"ped_check: {n + 1}/{len(pids)} pairs")
+    clusters = sorted({r["cluster"] for r in rows.values()})
+    ci = {c: i for i, c in enumerate(clusters)}
+    sums = np.zeros((len(clusters), len(whos), 3))          # tp, n_ref, n_pred per scene
+    for r in rows.values():
+        for k, w in enumerate(whos):
+            sums[ci[r["cluster"]], k] += (r["views"][w][0], r["n_ref"], r["views"][w][1])
+
+    def rates(s):                                           # s: (..., whos, 3) summed
+        with np.errstate(invalid="ignore", divide="ignore"):
+            rec = s[..., 0] / s[..., 1]
+            pre = s[..., 0] / s[..., 2]
+            f1 = 2 * rec * pre / (rec + pre)
+        return {"recall": rec, "precision": pre, "f1": f1}
+    point = rates(sums.sum(0))
+    rng = np.random.default_rng(seed)
+    draws = rates(np.stack([sums[rng.integers(0, len(clusters), len(clusters))].sum(0)
+                            for _ in range(n_boot)]))
+    fl = lambda v: None if not np.isfinite(v) else round(float(v), 4)
+    iv = lambda d: [fl(np.nanpercentile(d, 2.5)), fl(np.nanpercentile(d, 97.5))]
+    summary = {w: {**{k: fl(point[k][i]) for k in point},
+                   **{f"{k}_ci": iv(draws[k][:, i]) for k in point},
+                   "people_kept": int(sums[:, i, 0].sum()), "people_shown": int(sums[:, i, 2].sum())}
+               for i, w in enumerate(whos)}
+    paired = {f"{w} - {whos[0]}": {k: {"diff": fl(point[k][i] - point[k][0]),
+                                       "ci": iv(draws[k][:, i] - draws[k][:, 0])} for k in point}
+              for i, w in enumerate(whos) if i}
+    result = {"runs": [str(d.resolve()) for d, _ in metas], "whos": whos,
+              "sources": {w: str(d) for w, d in src.items()}, "pairs_tag": tags.pop(),
+              "detector": det_name, "score_min": PED_SCORE_MIN, "iou_min": PED_IOU_MIN,
+              "min_height_px": PED_MIN_H, "band": list(band), "n_pairs": len(rows),
+              "n_clusters": len(clusters), "n_people": int(sum(r["n_ref"] for r in rows.values())),
+              "pairs_with_people": int(sum(r["n_ref"] > 0 for r in rows.values())),
+              "summary": summary, "paired": paired, "pairs": rows, **_run_stamp()}
+    Path(output).parent.mkdir(parents=True, exist_ok=True)
+    Path(output).write_text(json.dumps(result, indent=2))
+    log.info(f"PEOPLE THROUGH THE MOVE: {result['n_people']} people in {result['pairs_with_people']} "
+             f"of {len(rows)} target photos ({det_name}); recall / precision / F1, scenes "
+             f"resampled over {len(clusters)}")
+    f3 = lambda v: "  -  " if v is None else f"{v:.3f}"
+    for w in whos:
+        s = summary[w]
+        log.info(f"  {w:<60} " + "  ".join(f"{k} {f3(s[k])} [{f3(s[k + '_ci'][0])}, "
+                                            f"{f3(s[k + '_ci'][1])}]" for k in point))
+    for pr, res in paired.items():
+        log.info(f"  {pr}: " + " | ".join(
+            f"{k} {res[k]['diff']:+.3f} [{res[k]['ci'][0]:+.3f}, {res[k]['ci'][1]:+.3f}]"
+            if res[k]["diff"] is not None and None not in res[k]["ci"] else f"{k} --"
+            for k in point))
+    log.info(f"Wrote {output}")
+    return result
+
+
+def vae_only_bundle(pretrained_model: Optional[str] = None, mixed_precision: str = "no"):
+    """The frozen autoencoder alone, shaped like a Bundle for vae_reference
+    (vae, device, weight_dtype): the autoencoder rows need no refiner, so a
+    run without checkpoints can still score them. None when it cannot load."""
+    from types import SimpleNamespace
+    from diffusers import AutoencoderKL
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    wd = {"no": torch.float32, "fp16": torch.float16, "bf16": torch.bfloat16}[mixed_precision]
+    try:
+        vae = AutoencoderKL.from_pretrained(pretrained_model or DEFAULT_PRETRAINED_MODEL,
+                                            subfolder="vae").to(device, wd).eval()
+    except Exception as e:                                       # noqa: BLE001
+        log.warning(f"vae_only_bundle: the autoencoder did not load ({e}) -- no autoencoder rows")
+        return None
+    return SimpleNamespace(vae=vae, device=device, weight_dtype=wd)
+
+
+def real_photos(image_dir: str, checkpoints: List[str], inputs_dir: Optional[str],
+                output_dir: str, names: Optional[List[str]] = None,
+                camera_height: Optional[float] = 1.5, seed: int = 0,
+                num_inference_steps: int = 30, mixed_precision: str = "no",
+                pretrained_model: Optional[str] = None, parse_scale: int = 2,
+                exclude: Optional[List[str]] = None, limit: int = 0,
+                amodal_completer: Optional[str] = None,
+                frames: int = VC_FRAMES, size: Tuple[int, int] = VC_SIZE,
+                cfg: Optional[Config] = None,
+                depth_ruler: Optional[float] = REAL_RULER_M,
+                depth_edge_tau: Optional[float] = REAL_EDGE_TAU,
+                depth_fallback: Optional[float] = REAL_FALLBACK_FACTOR,
+                proxy_carve: bool = REAL_PROXY_CARVE) -> dict:
+    """
+    real_photo over a FOLDER (2026-11-13, plan D): every readable .jpg / .jpeg /
+    .png / .webp in image_dir, in name order, through the declared moves
+    (real_moves) and the ZERO move. Each photo's scene is built once, each
+    checkpoint is loaded once, and every model gets identical renders.
+
+      <output_dir>/<photo>/canvas.png, coarse|hole/<move>.png, <name>/<move>.png
+      <inputs_dir>/<photo>/<move>/frame_NN.png + manifest.json   (ViewCrafter's
+          inputs per photo, export_band's layout; skipped with inputs_dir=None)
+      <output_dir>/real_photos.json   the scores
+
+    A photo has no target view, so two things can be scored, both in the
+    photo's band of rows and on the pixels the coarse render covers:
+      kept   PSNR against the model's own coarse render, the mean over the
+             declared moves: how much of what it was given it kept (the one
+             number real_photo_figure reports);
+      zero   PSNR against the PHOTO at the zero move, the only row with a real
+             target: a camera that does not move should hand the photo back.
+    Each also on the pixels the scene calls a person (kept_people, zero_people;
+    at least REAL_MIN_PEOPLE_PX of them). Per model the mean over photos, and
+    for every pair of models the paired difference with a 95% interval that
+    resamples whole photos.
+
+    The zero rows have a ceiling that no model here can pass, and it is scored
+    beside them (REAL_REFERENCES, vae_reference; the first checkpoint's
+    autoencoder, or the frozen one alone without checkpoints): "vae", the photo
+    through the frozen autoencoder alone, and
+    "vae_x2", the same at twice the resolution. Their difference on people is
+    what the autoencoder costs the small people of a street photo.
+
+    checkpoints=[] builds the scenes and renders only (no refiner needed): the
+    photos' QA and ViewCrafter's inputs; amodal_completer then names the
+    front-end. `exclude`: file names to leave out (not a real photo, a
+    duplicate); `limit`: the first N photos.
+
+    The photos' scale (calibrate_photo): people as rulers at depth_ruler
+    metres, else the ground camera_height metres below the camera, else the
+    depth model's scale times depth_fallback (REAL_FALLBACK_FACTOR; "global"
+    in the photo's row); depth edges above depth_edge_tau are not lifted.
+    Each photo's row says which it got. 0 / None switches one off.
+
+    proxy_carve (on by default, REAL_PROXY_CARVE) builds the photos' scenes
+    with the vehicle proxies cut where the photo saw past them
+    (Config.proxy_carve), whatever the checkpoints were trained with: a
+    photo's segmenter merges neighbouring cars, and the
+    merged box paints a slab over the cars behind it even at the zero move.
+    The reference row "coarse" -- the coarse render against the photo at the
+    zero move -- measures exactly that, with or without a checkpoint.
+    """
+    names = list(names) if names else [Path(c).parent.name for c in checkpoints]
+    if len(names) != len(checkpoints) or len(set(names)) != len(names):
+        raise SystemExit(f"--names must give one distinct name per checkpoint, got {names}")
+    if {"coarse", "hole"} & set(names):
+        raise SystemExit("--names may not be 'coarse' or 'hole' (output folders)")
+    if checkpoints and amodal_completer:
+        raise SystemExit("--amodal_completer is for a run without checkpoints: with them the "
+                         "front-end is the first checkpoint's")
+    cfg = cfg or Config()
+    cfg.real_camera_height_m = camera_height or None
+    cfg.real_depth_ruler_m = depth_ruler or None
+    cfg.real_depth_edge_tau = depth_edge_tau or None
+    # Config.real_depth_global_scale DIVIDES the depth; never CARLA's value here.
+    cfg.real_depth_global_scale = (1.0 / float(depth_fallback)) if depth_fallback else None
+    band = default_band(cfg, size)
+    y0, y1 = band
+    skip = set(exclude or [])
+    files = sorted(f for f in Path(image_dir).iterdir()
+                   if f.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")
+                   and f.name not in skip)
+    if limit and limit > 0:
+        files = files[:limit]
+    if not files:
+        raise SystemExit(f"no photo (.jpg / .jpeg / .png / .webp) in {image_dir}")
+
+    bundle = None
+    if checkpoints:           # the front-end first: scenes are built with ITS completer
+        bundle = load_bundle(checkpoints[0], pretrained_model, mixed_precision, cfg)
+    else:
+        apply_saved_frontend(cfg, {"amodal_completer": amodal_completer},
+                             source=f"--amodal_completer {amodal_completer}"
+                             if amodal_completer else "scenes only, no completer")
+    # The photos' renderer setting, re-asserted after every checkpoint load
+    # (each restores the one it was trained with): one setting per process.
+    trained_carve = bool(getattr(cfg, "proxy_carve", False))
+    cfg.proxy_carve = bool(proxy_carve)
+    if proxy_carve != trained_carve:
+        log.info(f"real_photos: vehicle proxies {'CUT' if proxy_carve else 'whole'} for the "
+                 f"photos; the checkpoints were trained {'with' if trained_carve else 'without'} "
+                 f"the cut")
+    parts = Pipeline2(refinement_model=None, cfg=cfg, device="cpu")
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    import hashlib
+    scenes, photos, used = [], {}, set()
+    for f in files:
+        pid = re.sub(r"[^A-Za-z0-9_.-]+", "_", f.stem)[:60] or "photo"
+        while pid in used:
+            pid += "_"
+        used.add(pid)
+        rgb = _read_photo(f)
+        if rgb is None:
+            photos[pid] = {"file": f.name, "error": "unreadable"}
+            log.warning(f"real_photos: cannot read {f.name} -- left out")
+            continue
+        try:
+            canvas, parsed = letterbox_photo(rgb, cfg, band, parts, parse_scale)
+            assets = _assemble(parts, parsed, canvas, cfg)
+            pivot = _real_pivot(assets, cfg)
+            moves = {REAL_ZERO: CameraMove(), **real_moves(pivot)}
+            renders = {}
+            for d in (out / pid / "coarse", out / pid / "hole"):
+                d.mkdir(parents=True, exist_ok=True)
+            cv2.imwrite(str(out / pid / "canvas.png"), canvas[:, :, ::-1])
+            for name, mv in moves.items():
+                coarse, hole, _inst, _sky, seg_t = render_provenance(assets, mv)
+                renders[name] = (coarse, hole, seg_t)
+                cv2.imwrite(str(out / pid / "coarse" / f"{name}.png"), coarse[:, :, ::-1])
+                cv2.imwrite(str(out / pid / "hole" / f"{name}.png"), hole.astype(np.uint8) * 255)
+            if inputs_dir:
+                inp = Path(inputs_dir) / pid
+                samples = [n for n in moves if n != REAL_ZERO]
+                for name in samples:
+                    (inp / name).mkdir(parents=True, exist_ok=True)
+                    _write_vc_frames(assets, moves[name], band, size, frames, cfg, inp / name)
+                (inp / "manifest.json").write_text(json.dumps({
+                    "samples": samples, "subset": _subset_tag(samples), "n": len(samples),
+                    "split": "real", "image": f.name, "band": [y0, y1],
+                    "frame_hw": [cfg.image_h, cfg.image_w], "frames": frames,
+                    "size": list(size), "target_frame": frames - 1,
+                    "amodal_completer": getattr(cfg, "amodal_completer", None),
+                    "amodal_completer_tag": getattr(cfg, "amodal_completer_tag", "") or "",
+                    "geometry": geometry_tag(cfg), "pivot_m": round(pivot, 3),
+                    "moves": {k: moves[k].as_dict() for k in samples},
+                    "holes": "black (0), as in ViewCrafter's point-cloud renders; "
+                         "hole_<k>.png (255 = hole) for frames 1..",
+                    **_run_stamp()}, indent=2))
+        except Exception as e:                                   # noqa: BLE001
+            photos[pid] = {"file": f.name, "error": f"{type(e).__name__}: {e}"[:200]}
+            log.warning(f"real_photos: {f.name} failed ({e}) -- left out")
+            continue
+        photos[pid] = {
+            "file": f.name, "sha1": hashlib.sha1(f.read_bytes()).hexdigest()[:16],
+            "size_wh": [int(rgb.shape[1]), int(rgb.shape[0])],
+            "persons": len(assets.persons), "vehicles": len(assets.vehicles),
+            "depth_scale": parsed["depth_scale"],
+            "depth_calibration": parsed["depth_calibration"],
+            "ruler_people": parsed["ruler_people"],
+            "camera_height_est_m": parsed["camera_height_est_m"],
+            "ground_below_camera_m": parsed["ground_below_camera_m"],
+            "pivot_m": round(pivot, 3),
+            "hole_frac_band": {n: round(float(renders[n][1][y0:y1].mean()), 4) for n in moves},
+            "reference": {"coarse": _zero_rows(renders[REAL_ZERO][0], canvas,
+                                               renders[REAL_ZERO][1], renders[REAL_ZERO][2], band)},
+            "scores": {}}
+        scenes.append((pid, canvas, assets, moves, renders))
+        log.info(f"real_photos: {pid}: {len(assets.persons)} people, {len(assets.vehicles)} "
+                 f"vehicles, depth x{parsed['depth_scale']:.3f} by {parsed['depth_calibration']} "
+                 f"({parsed['ruler_people']} rulers), pivot {pivot:.1f} m")
+    if not scenes:
+        raise SystemExit("real_photos: no photo could be lifted")
+
+    # The autoencoder's own ceiling for the zero rows, once (every checkpoint
+    # shares the frozen autoencoder). A failure here costs the reference rows,
+    # not the run.
+    ref_failed = None
+    # Without checkpoints the autoencoder is loaded on its own (vae_only_bundle).
+    ref_bundle = bundle if bundle is not None else vae_only_bundle(pretrained_model, mixed_precision)
+    for pid, canvas, assets, moves, renders in scenes:
+        if ref_bundle is None or getattr(ref_bundle, "vae", None) is None or ref_failed:
+            break
+        _c0, hole0, seg0 = renders[REAL_ZERO]
+        row = {}
+        for key, sc_ in REAL_REFERENCES.items():
+            try:
+                img = vae_reference(ref_bundle, canvas, band, sc_)
+            except Exception as e:                               # noqa: BLE001
+                ref_failed = f"{key}: {type(e).__name__}: {e}"[:200]
+                log.warning(f"real_photos: the autoencoder reference failed ({ref_failed}) "
+                            f"-- no autoencoder rows")
+                break
+            cv2.imwrite(str(out / pid / f"{key}.png"), img[:, :, ::-1])
+            row[key] = _zero_rows(img, canvas, hole0, seg0, band)
+        if not ref_failed:
+            photos[pid]["reference"].update(row)
+
+    models = {}
+    for ci, (ck, nm) in enumerate(zip(checkpoints, names)):
+        if ci:
+            del bundle
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+            bundle = load_bundle(ck, pretrained_model, mixed_precision, cfg)
+            cfg.proxy_carve = bool(proxy_carve)
+        models[nm] = {"checkpoint": ck, "backend": bundle.backend, "epoch": bundle.epoch,
+                      "ema": bundle.ema_status}
+        for pid, canvas, assets, moves, renders in scenes:
+            (out / pid / nm).mkdir(exist_ok=True)
+            kept, kept_p, sc = [], [], {}
+            for name, mv in moves.items():
+                coarse, hole, seg_t = renders[name]
+                gen, _n = _generate_for_eval(bundle, assets, coarse, hole, seg_t, mv,
+                                             num_inference_steps, 0.0, 4.0, seed=seed)
+                gen = _require_hwc3(gen, "generated view", cfg)
+                cv2.imwrite(str(out / pid / nm / f"{name}.png"), gen[:, :, ::-1])
+                known = hole[y0:y1] == 0
+                people = known & (seg_t[y0:y1] == 1)
+                ref = canvas if name == REAL_ZERO else coarse
+                a = _masked_psnr_uint8(gen[y0:y1], ref[y0:y1], known)
+                b = (_masked_psnr_uint8(gen[y0:y1], ref[y0:y1], people)
+                     if int(people.sum()) >= REAL_MIN_PEOPLE_PX else None)
+                if name == REAL_ZERO:
+                    sc["zero"], sc["zero_people"] = a, b
+                else:
+                    kept.append(a)
+                    kept_p.append(b)
+            for key, vals in (("kept", kept), ("kept_people", kept_p)):
+                vals = [v for v in vals if v is not None]
+                sc[key] = float(np.mean(vals)) if vals else None
+            photos[pid]["scores"][nm] = sc
+        log.info(f"real_photos: {nm} ({bundle.backend}, epoch {bundle.epoch}) done on "
+                 f"{len(scenes)} photos")
+
+    rows = ("kept", "kept_people", "zero", "zero_people")
+    ok = [pid for pid, *_ in scenes]
+    summary = {nm: {r: _mean([photos[p]["scores"][nm].get(r) for p in ok]) for r in rows}
+               for nm in names}
+    pairs = {}
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            res = {}
+            for r in rows:
+                d = [(photos[p]["scores"][a][r] - photos[p]["scores"][b][r], p) for p in ok
+                     if photos[p]["scores"][a].get(r) is not None
+                     and photos[p]["scores"][b].get(r) is not None]
+                m, lo, hi = _cluster_bootstrap_ci([x for x, _ in d], [g for _, g in d])
+                res[r] = {"n_photos": len(d), "diff": m, "ci": [lo, hi]}
+            pairs[f"{a} - {b}"] = res
+    zrows = ("zero", "zero_people")
+    ref_of = lambda pid, key, r: (photos[pid].get("reference") or {}).get(key, {}).get(r)
+    reference = {key: {r: _mean([ref_of(pid, key, r) for pid in ok]) for r in REAL_REF_ROWS}
+                 for key in ["coarse"] + list(REAL_REFERENCES)
+                 if any(ref_of(pid, key, "zero") is not None for pid in ok)}
+    ref_pairs = {}
+
+    def _paired(get_a, get_b, rows_=zrows):
+        res = {}
+        for r in rows_:
+            d = [(get_a(pid, r) - get_b(pid, r), pid) for pid in ok
+                 if get_a(pid, r) is not None and get_b(pid, r) is not None]
+            m, lo, hi = _cluster_bootstrap_ci([x for x, _ in d], [g for _, g in d])
+            res[r] = {"n_photos": len(d), "diff": m, "ci": [lo, hi]}
+        return res
+    if all(k in reference for k in REAL_REFERENCES):
+        ref_pairs["vae_x2 - vae"] = _paired(lambda pid, r: ref_of(pid, "vae_x2", r),
+                                            lambda pid, r: ref_of(pid, "vae", r), REAL_REF_ROWS)
+    if "vae" in reference:
+        for nm in names:
+            ref_pairs[f"{nm} - vae"] = _paired(
+                lambda pid, r, nm=nm: photos[pid]["scores"][nm].get(r),
+                lambda pid, r: ref_of(pid, "vae", r))
+    calib = {}
+    for pid in ok:
+        calib[photos[pid]["depth_calibration"]] = calib.get(photos[pid]["depth_calibration"], 0) + 1
+    unscaled = [photos[pid]["file"] for pid in ok if photos[pid]["depth_calibration"] == "none"]
+    if unscaled and (cfg.real_depth_ruler_m or cfg.real_camera_height_m):
+        log.warning(f"real_photos: {len(unscaled)} photo(s) show neither a person who can serve "
+                    f"as a ruler nor a ground plane -- lifted at the depth model's own scale: "
+                    f"{unscaled}")
+    result = {"image_dir": str(Path(image_dir).resolve()), "n_photos": len(ok),
+              "left_out": sorted(skip), "moves": list(scenes[0][3]), "band": [y0, y1],
+              "camera_height_m": cfg.real_camera_height_m,
+              "depth_ruler_m": cfg.real_depth_ruler_m, "depth_edge_tau": cfg.real_depth_edge_tau,
+              "depth_fallback": depth_fallback or None, "proxy_carve": bool(proxy_carve),
+              "calibration": calib, "seed": seed,
+              "num_inference_steps": num_inference_steps,
+              "amodal_completer_tag": getattr(cfg, "amodal_completer_tag", "") or "",
+              "geometry": geometry_tag(cfg), "models": models, "summary": summary,
+              "pairs": pairs, "reference": reference, "reference_pairs": ref_pairs,
+              "reference_failed": ref_failed, "photos": photos, **_run_stamp()}
+    (out / "real_photos.json").write_text(json.dumps(result, indent=2))
+    log.info("")
+    log.info(f"REAL PHOTOS: {len(ok)} photos ({len(photos) - len(ok)} left out), seed {seed}. "
+             f"PSNR on the pixels the coarse render covers, dB")
+    log.info("scale: " + ", ".join(f"{n} by {k}" for k, n in sorted(calib.items()))
+             + f" | vehicle proxies {'cut' if proxy_carve else 'whole'}")
+    f2r = lambda v: f"{v:>9.2f}" if v is not None else f"{'-':>9}"
+    log.info(f"{'at the zero move, against the photo':<44}{'all':>9}{'people':>9}{'vehicles':>9}")
+    for key, vals in reference.items():
+        log.info(f"{key:<44}" + "".join(f2r(vals[r]) for r in REAL_REF_ROWS))
+    if names:
+        log.info(f"{'model':<44}{'kept':>8}{'people':>8}{'zero':>8}{'people':>8}")
+        f2 = lambda v: f"{v:>8.2f}" if v is not None else f"{'-':>8}"
+        for nm in names:
+            log.info(f"{nm:<44}" + "".join(f2(summary[nm][r]) for r in rows))
+        for key, vals in reference.items():
+            log.info(f"{key + (' (the autoencoder alone)' if key in REAL_REFERENCES else ' render'):<44}"
+                     f"{'-':>8}{'-':>8}" + "".join(f2(vals[r]) for r in zrows))
+        log.info("kept = against the model's own coarse render (declared moves); zero = against "
+                 "the photo at the zero move")
+        f3 = lambda v: "--" if v is None else f"{v:+.2f}"
+        for pair, res in pairs.items():
+            log.info(f"  {pair}: " + " | ".join(
+                f"{r} {f3(res[r]['diff'])} [{f3(res[r]['ci'][0])}, {f3(res[r]['ci'][1])}] "
+                f"(n={res[r]['n_photos']})" for r in rows))
+        for pair, res in ref_pairs.items():
+            log.info(f"  {pair}: " + " | ".join(
+                f"{r} {f3(res[r]['diff'])} [{f3(res[r]['ci'][0])}, {f3(res[r]['ci'][1])}] "
+                f"(n={res[r]['n_photos']})" for r in res))
+    log.info(f"Wrote {out / 'real_photos.json'}")
+    return result
 
 
 def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
@@ -5687,9 +8315,16 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
              actor_guidance: Optional[float] = None,
              seed: int = 0, band_manifest: Optional[str] = None,
              external_dir: Optional[str] = None, external_name: str = "viewcrafter",
-             geometry: str = "gt", geometry_cache: Optional[str] = None):
+             geometry: str = "gt", geometry_cache: Optional[str] = None,
+             est_labels: str = "estimated", mean_of: int = 1,
+             fuse_scene: Optional[str] = None, fuse_mode: str = "fuse"):
     """
     eval_provenance and eval_identity in a SINGLE pass.
+
+    fuse_scene (2026-12-10): region-fused sampling -- `checkpoint` (compositional)
+    on the actors' boxes, this checkpoint's model everywhere else
+    (attach_scene_expert); recorded as run_setup["fuse_scene"]. fuse_mode:
+    "fuse" (one trajectory) or "paste" (two samples, blended in pixels).
 
     They were two commands doing the same expensive work twice. Both iterate
     the same validation split, parse the same scenes, render the same coarse
@@ -5728,11 +8363,21 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
     actor in compare, and an actor the estimators missed is scored as a miss
     rather than dropped. The header records the estimators (geometry_tag);
     Config.real_camera_height_m rescales their depth (None = their own scale).
+    `est_labels` = "gt" (2026-11-13): the labels oracle, the estimators' depth
+    with the simulator's labels and instances (scene_from_carla_batch_estimated).
+    `mean_of` (2026-12-07): score the pixel mean of K sampled views instead of
+    one (_mean_of_samples) -- every image, provenance and per-actor row alike.
+    Recorded in the header when > 1, so merge_seeds refuses to mix K's.
     """
     cfg = cfg or Config()
     if geometry not in ("gt", "estimated"):
         raise SystemExit(f"geometry must be 'gt' or 'estimated', got {geometry!r}")
+    mean_of = int(mean_of)
+    if mean_of < 1 or (external_dir and mean_of != 1):
+        raise SystemExit(f"mean_of {mean_of}: needs an integer >= 1, and 1 with --external_dir "
+                         f"(an external image is one fixed output)")
     estimated = geometry == "estimated"
+    _est_labels_mode(estimated, est_labels)
     if estimated and external_dir:
         raise SystemExit("--geometry estimated samples a checkpoint; external images were "
                          "rendered from whatever front-end their band manifest records")
@@ -5740,9 +8385,12 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
                           or getattr(cfg, "real_depth_ruler_m", None)
                           or getattr(cfg, "real_depth_global_scale", None)
                           or getattr(cfg, "real_depth_edge_tau", None)
-                          or getattr(cfg, "depth_crossfit_dir", None)):
+                          or getattr(cfg, "depth_crossfit_dir", None)
+                          or getattr(cfg, "seg_crossfit_dir", None)
+                          or getattr(cfg, "depth_dir", None)):
         raise SystemExit("--geometry_cache, --camera_height, --depth_ruler, "
-                         "--depth_global_scale, --depth_edge_tau and --depth_crossfit apply "
+                         "--depth_global_scale, --depth_edge_tau, --depth_crossfit, "
+                         "--seg_crossfit and --depth_dir apply "
                          "to --geometry estimated only (ground-truth depth is never "
                          "predicted, rescaled or filtered)")
     man = load_band_manifest(band_manifest) if band_manifest else None
@@ -5771,8 +8419,14 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
                              known_blend_override=known_blend,
                              use_ema=use_ema,
                              allow_ema_mismatch=allow_ema_mismatch,
-                             actor_guidance_override=actor_guidance)
+                             actor_guidance_override=actor_guidance,
+                             fuse_scene=fuse_scene, fuse_mode=fuse_mode)
         device = bundle.device
+    if fuse_mode != "fuse" and not fuse_scene:
+        raise SystemExit(f"--fuse_mode {fuse_mode} needs --fuse_scene")
+    if fuse_scene and external_dir:
+        raise SystemExit("--fuse_scene samples with two models; it has no meaning for "
+                         "--external_dir images")
     percep = PerceptualScorer(device)
     embedder = ActorEmbedder(device)
 
@@ -5785,7 +8439,8 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
             # assets_gt defines WHICH actors are scored and where; assets is the
             # scene the model is given. The same object unless --geometry estimated.
             assets_gt = scene_from_carla_batch(batch, i, cfg, parts)
-            assets = (scene_from_carla_batch_estimated(batch, i, cfg, parts, geometry_cache)
+            assets = (scene_from_carla_batch_estimated(batch, i, cfg, parts, geometry_cache,
+                                                       labels=est_labels)
                       if estimated else assets_gt)
             coarse, hole, inst, sky, seg_t, outside = render_provenance(
                 assets, move, with_outside=True)
@@ -5794,9 +8449,16 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
                 gen, n_steps = _external_view(external_dir, batch["sample_name"][i],
                                               (band[1] - band[0], cfg.image_w)), 1
             else:
-                gen, n_steps = _generate_for_eval(bundle, assets, coarse, hole, seg_t,
-                                                  move, num_inference_steps,
-                                                  max_step_deg, max_step_m, seed=seed)
+                steps = []
+
+                def _one(s):
+                    img, n = _generate_for_eval(bundle, assets, coarse, hole, seg_t,
+                                                move, num_inference_steps,
+                                                max_step_deg, max_step_m, seed=s)
+                    steps.append(n)
+                    return img
+                gen = _mean_of_samples(_one, seed, mean_of)
+                n_steps = steps[-1]
             tgt = _to_uint8(batch["tgt_rgb"][i])
             inst_gt = render_provenance(assets_gt, move)[2] if estimated else inst
             recs = actor_records(assets_gt, inst_gt, move)
@@ -5859,10 +8521,13 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
             "lpips_inside": percep.distance(gen, tgt, inside_b),
             "coarse_lpips_inside": percep.distance(coarse, tgt, inside_b),
             "gen_steps": n_steps,
+            # lpcal_all (2026-12-08): calibrated LPIPS over the whole image, the
+            # perceptual number NVS papers report beside PSNR and SSIM.
             **({"lpcal_disocc": _lpcal(percep, gen, tgt, disocc_b),
                 "coarse_lpcal_disocc": _lpcal(percep, coarse, tgt, disocc_b),
                 "lpcal_known": _lpcal(percep, gen, tgt, known_b),
-                "coarse_lpcal_known": _lpcal(percep, coarse, tgt, known_b)}
+                "coarse_lpcal_known": _lpcal(percep, coarse, tgt, known_b),
+                "lpcal_all": _lpcal(percep, gen, tgt)}
                if getattr(percep, "cal", None) is not None else {}),
         })
 
@@ -5917,15 +8582,31 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
     run_setup = {"split": split, "max_step_deg": max_step_deg, "max_step_m": max_step_m,
                  "num_inference_steps": num_inference_steps,
                  "mixed_precision": mixed_precision}
-    if man:
-        # merge_seeds refuses to average passes whose band or subset differ.
-        run_setup.update(band=[int(band[0]), int(band[1])], subset=man["subset"])
+    if mean_of > 1:                  # absent = one sample, as in every earlier JSON
+        run_setup["mean_of"] = mean_of
+    fuse_head = scene_expert_header(bundle)
+    if fuse_head:                    # absent = one model, as in every earlier JSON
+        run_setup["fuse_scene"] = fuse_head
+    # merge_seeds refuses to average passes whose band or subset differ.
+    run_setup.update(_band_header(man, data_dir, cfg, split))
     # Which coarse render every *_coarse / *-LIFT number here is measured
     # against: the amodal front-end's completer hash, "" without one. compare
     # warns when two runs differ in it (see _frontend_note).
     front = {"amodal_completer_tag": getattr(cfg, "amodal_completer_tag", "") or ""}
+    if bundle is not None and prov_decoder_tag(bundle):      # 23 Nov; absent = SD's decoder
+        front["prov_decoder"] = prov_decoder_tag(bundle)
     if estimated:                    # absent = ground truth, as in every earlier JSON
         front["geometry"] = geometry_tag(cfg)
+        if est_labels == "gt":       # the labels oracle: never a deployable result
+            front["est_labels"] = "gt"
+    # What the CHECKPOINT was trained on (2026-11-11): the geometry key of a run
+    # trained on the estimators' maps; absent = trained on ground truth, as every
+    # checkpoint before. Independent of `geometry` above, which is what this
+    # pass lifted the photo from: the retrained pair is scored under both.
+    if getattr(cfg, "_trained_geometry", ""):
+        front["trained_geometry"] = cfg._trained_geometry
+    if getattr(cfg, "proxy_carve", False):       # 2026-11-12; absent = no cut
+        front["proxy_carve"] = True
     if external_dir:
         model = {"checkpoint": str(external_dir), "epoch": None, "guidance_scale": None,
                  "known_blend": None, "actor_guidance": None,
@@ -6006,7 +8687,8 @@ _PROV_FIXED = ("move_type", "delta_pitch", "delta_yaw", "delta_mag", "shift_m",
                "est_edge_frac")                             # ...with --depth_edge_tau
 _PROV_GEN = ("psnr_all", "ssim_all", "psnr_known", "psnr_hole", "psnr_disocc",
              "psnr_sky", "lpips_all", "lpips_disocc", "lpips_known",
-             "lpips_outside", "lpips_inside", "lpcal_disocc", "lpcal_known")
+             "lpips_outside", "lpips_inside", "lpcal_disocc", "lpcal_known",
+             "lpcal_all")
 _IDENT_KEY = ("sample", "instance_id")
 _IDENT_FIXED = ("category", "delta_mag", "move_type", "tgt_visibility",
                 "source_area_px", "src_visibility", "src_visibility_exact",
@@ -6112,6 +8794,17 @@ def _merge_rows(per_root: List[List[dict]], roots: List[str], key: tuple,
     return merged
 
 
+def _merge_comparable(k: str, v):
+    """The part of header field k that must agree across seeds. A region-fused
+    pass (2026-12-10) records its scene expert's checkpoint, which the sbatch
+    snapshots per job (eval_ckpt.<job>.<backend>.scene.pt). That path is
+    per-run like `checkpoint`, and each pass's is kept in merged_from; the
+    rest of what the scene expert was must match."""
+    if k == "fuse_scene" and isinstance(v, dict):
+        return {kk: vv for kk, vv in v.items() if kk != "checkpoint"}
+    return v
+
+
 def _merge_headers(heads: List[dict], roots: List[str], what: str) -> dict:
     """The merged JSON's header: R0's keys and order, MUST_MATCH checked,
     per-pass fields replaced by `seeds` / `merged_from`."""
@@ -6131,11 +8824,12 @@ def _merge_headers(heads: List[dict], roots: List[str], what: str) -> dict:
             continue
         # Compared among the roots that RECORD the key: an identity JSON from
         # before 2026-10-19 has no guidance_scale (its provenance twin, checked
-        # too, does). actor_guidance and geometry are the exceptions: absent
-        # means off / ground-truth geometry, so a GT pass and an estimated
-        # pass are refused here rather than averaged.
-        have = [(r, h.get(k)) for r, h in zip(roots, heads)
-                if k in h or k in ("actor_guidance", "geometry")]
+        # too, does). actor_guidance, geometry and fuse_scene are the
+        # exceptions: absent means off / ground-truth geometry / one model, so
+        # a GT pass and an estimated pass (or a fused pass and a plain one)
+        # are refused here rather than averaged.
+        have = [(r, _merge_comparable(k, h.get(k))) for r, h in zip(roots, heads)
+                if k in h or k in ("actor_guidance", "geometry", "fuse_scene")]
         first[k] = have[0][1]
         bad = [(r, v) for r, v in have[1:] if not _same_value(have[0][1], v)]
         if bad:
@@ -6160,14 +8854,16 @@ def _merge_headers(heads: List[dict], roots: List[str], what: str) -> dict:
             out[k] = datetime.datetime.now().isoformat(timespec="seconds")
         elif k in _MERGE_DERIVED:
             out[k] = None                         # filled by the caller
-        elif k == "checkpoint":
-            out[k] = heads[0].get(k)              # each pass's is in merged_from
+        elif k in ("checkpoint", "fuse_scene"):
+            out[k] = heads[0].get(k)              # each pass's path is in merged_from
         else:
             out[k] = first[k]
     out.setdefault("seeds", seeds)
     out["merged_from"] = [{"root": r, "seed": s, "slurm_job_id": h.get("slurm_job_id"),
                            "written_at": h.get("written_at"),
-                           "checkpoint": h.get("checkpoint")}
+                           "checkpoint": h.get("checkpoint"),
+                           **({"fuse_scene_checkpoint": h["fuse_scene"].get("checkpoint")}
+                              if isinstance(h.get("fuse_scene"), dict) else {})}
                           for r, s, h in zip(roots, seeds, heads)]
     return out
 
@@ -6743,6 +9439,17 @@ _LIFT_SPECS = [
     # runs rendered different coarse views (the amodal front-end; see
     # _frontend_note). Negated so higher is better, like every row here.
     ("percep_disocc", lambda r: _neg(r.get("lpips_disocc"))),
+    # 2026-11-21: the whole image's perceptual score, the twin of psnr_all.
+    # Same pixels on both sides whatever the front-ends, so it stays fair when
+    # the hole masks differ (an external backend scored on another manifest).
+    ("percep_all",    lambda r: _neg(r.get("lpips_all"))),
+    # 2026-12-08: the rest of the standard whole-image set. SSIM has been in
+    # every row since the start. lpcal_all is calibrated LPIPS over the whole
+    # image (negated, so higher is better). Rows written before 8 Dec lack it
+    # and are skipped, like the _cal twins. Both fair across front-ends, like
+    # psnr_all.
+    ("ssim_all",      lambda r: r.get("ssim_all")),
+    ("percep_all_cal", lambda r: _neg(r.get("lpcal_all"))),
 ]
 
 
@@ -6761,23 +9468,28 @@ def _frontend_note(da: dict, db: dict) -> Optional[str]:
     OWN coarse render: a run whose render already draws a hidden person scores
     a smaller lift there even if its final image is better. Those differences
     are then 'who added more to their own input', not 'who is better'. The
-    fair rows are the absolute ones: psnr_all, psnr_disocc, percep_disocc and
-    the per-actor psnr_model / percep_model. None when the front-ends match
+    fair rows are the absolute ones: psnr_all, percep_all, psnr_disocc,
+    percep_disocc and the per-actor psnr_model / percep_model. None when the front-ends match
     (every result written before 2026-10-25 counts as no completer)."""
     ta, tb = da.get("amodal_completer_tag") or "", db.get("amodal_completer_tag") or ""
     ga, gb = _geometry_desc(da), _geometry_desc(db)
-    if ta == tb and ga == gb:
+    pa, pb = bool(da.get("proxy_carve", False)), bool(db.get("proxy_carve", False))
+    if ta == tb and ga == gb and pa == pb:
         return None
     what = []
     if ta != tb:
         what.append(f"A renders with amodal completer {ta or 'none'}, B with {tb or 'none'}")
+    if pa != pb:                                  # 2026-11-12: the vehicle-proxy cut
+        what.append(f"A renders vehicle proxies {'cut' if pa else 'whole'}, B "
+                    f"{'cut' if pb else 'whole'}")
     if ga != gb:
         what.append(f"A lifts the photo from {ga}, B from {gb}")
     # Different geometry also gives different hole masks, so the *_disocc
     # rows cover different pixels on the two sides.
-    fair = ("psnr_all and per-actor psnr_model / percep_model (psnr_disocc and "
-            "percep_disocc cover different pixels on the two sides)" if ga != gb else
-            "psnr_all, psnr_disocc, percep_disocc and per-actor psnr_model / percep_model")
+    fair = ("psnr_all, percep_all and per-actor psnr_model / percep_model (psnr_disocc "
+            "and percep_disocc cover different pixels on the two sides)" if ga != gb else
+            "psnr_all, percep_all, psnr_disocc, percep_disocc and per-actor psnr_model / "
+            "percep_model")
     return (f"DIFFERENT FRONT-ENDS: {'; '.join(what)}. The *-LIFT, KEPT and per-actor "
             f"*_lift rows compare each model with its OWN coarse render, so their "
             f"differences are not 'A minus B'. Read {fair}.")
@@ -6797,7 +9509,9 @@ def _geometry_desc(d: dict) -> str:
             + (f", depth scaled to a {h} m camera" if h else "")
             + (f", people as {r} m rulers" if r else "")
             + (f", depth / {sc}" if sc else "")
-            + (f", depth edges > {e} 1/m left out" if e else "") + ")")
+            + (f", depth edges > {e} 1/m left out" if e else "") + ")"
+            + (" with GROUND-TRUTH labels and instances (oracle)"
+               if d.get("est_labels") == "gt" else ""))
 
 
 def _norm_cdf(x: float) -> float:
@@ -6843,15 +9557,29 @@ def _bootstrap_ci(diffs: List[float], n_boot: int = 5000, seed: int = 0):
     return float(arr.mean()), float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))
 
 
-def _slope_ci(x: List[float], y: List[float], n_boot: int = 2000, seed: int = 0):
-    """Bootstrap CI on the OLS slope of y on x."""
+def _slope_ci(x: List[float], y: List[float], n_boot: int = 2000, seed: int = 0,
+              groups: Optional[List] = None):
+    """Bootstrap CI on the OLS slope of y on x. groups (2026-11-09): resample
+    whole clusters (camera positions) instead of points; singleton groups make
+    exactly the draws of groups=None."""
     if len(x) < 10:
         return None, None, None
     xa, ya = np.asarray(x, float), np.asarray(y, float)
     rng = np.random.RandomState(seed)
+    members = None
+    if groups is not None:
+        codes: Dict = {}
+        gi = [codes.setdefault(g, len(codes)) for g in groups]     # first-seen order
+        members = [[] for _ in codes]
+        for i, c in enumerate(gi):
+            members[c].append(i)
+        members = [np.asarray(m, int) for m in members]
     sl = []
     for _ in range(n_boot):
-        k = rng.randint(0, len(xa), len(xa))
+        if members is None:
+            k = rng.randint(0, len(xa), len(xa))
+        else:
+            k = np.concatenate([members[c] for c in rng.randint(0, len(members), len(members))])
         xb, yb = xa[k], ya[k]
         vx = xb.var()
         if vx > 1e-12:
@@ -6906,6 +9634,71 @@ def _cluster_bootstrap_ci(diffs: List[float], groups: List, n_boot: int = 5000,
     draws = _boot_mean_draws(diffs, groups, n_boot, seed)
     return (float(np.mean(diffs)), float(np.percentile(draws, 2.5)),
             float(np.percentile(draws, 97.5)))
+
+
+# ── 2026-11-09: camera-position clusters (declared for the fresh-town test) ──
+# The collector shoots every frame from one of the map's spawn points, and a
+# few spawn points give far more frames than the rest: on the Town15 capture
+# two adjacent points held 15.6% of 1,954 frames (40 effective positions of
+# 170 used). Frames from one position share its background and occluders, and
+# often its people, so they are not independent: the unit that was sampled is
+# the POSITION. ci_unit decides what compare and compare_amodal resample:
+#   "position"  whole camera positions, for every interval (headline,
+#               strata, slopes, per-actor, hidden parts); fewer than
+#               ACTOR_CLUSTER_MIN_FRAMES positions -> no verdict;
+#   "frame"     the behaviour before 2026-11-09, number for number (images
+#               i.i.d. for the whole-image rows, frames for the per-actor rows);
+#   "auto"      (default) "position" when every sample's camera.json is found
+#               under data_dir, else "frame" with a warning.
+# The fresh-town test is scored with "position" (fresh_town_capture_plan.md
+# section 5): there a missing data_dir or camera.json is an error.
+CI_UNITS = ("auto", "position", "frame")
+
+
+def camera_position_key(sample_dir) -> Optional[str]:
+    """'<town>@<x>,<y>' of the source camera in camera.json (0.1 m): the spawn
+    point the frame was shot from (the collector changes only its height and
+    heading). None when camera.json is missing or has no source pose."""
+    sd = Path(sample_dir)
+    try:
+        cam = json.loads((sd / "camera.json").read_text())
+        s = cam["source"]
+        x, y = round(float(s["x"]), 1), round(float(s["y"]), 1)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    town = cam.get("town") or sd.name.rsplit("_", 1)[0]
+    return f"{town}@{x:.1f},{y:.1f}"
+
+
+def position_groups(samples, data_dir: Optional[str],
+                    ci_unit: str = "auto") -> Tuple[Optional[Dict[str, str]], str]:
+    """(sample -> camera position key, unit used). Unit "frame" -> None, and the
+    caller keeps its frame-level resampling. See CI_UNITS."""
+    if ci_unit not in CI_UNITS:
+        raise SystemExit(f"ci_unit must be one of {CI_UNITS}, not {ci_unit!r}")
+    if ci_unit == "frame":
+        return None, "frame"
+    samples = sorted(set(samples))
+    out, missing = {}, []
+    if data_dir:
+        for s in samples:
+            k = camera_position_key(Path(data_dir) / s)
+            if k is None:
+                missing.append(s)
+            else:
+                out[s] = k
+    if data_dir and not missing:
+        return out, "position"
+    why = ("no --data_dir given" if not data_dir else
+           f"{len(missing)} of {len(samples)} samples have no camera.json source pose under "
+           f"{data_dir} (e.g. {missing[:3]})")
+    if ci_unit == "position":
+        raise SystemExit(f"--ci_unit position: {why}. Point --data_dir at the dataset the "
+                         f"results were scored on.")
+    log.warning(f"INTERVALS RESAMPLE FRAMES, NOT CAMERA POSITIONS ({why}). Frames shot from "
+                f"one spawn point are not independent, so these CIs can be too narrow. The "
+                f"fresh-town test is scored with --ci_unit position (pass --data_dir).")
+    return None, "frame"
 
 
 def _boot_p(draws: np.ndarray) -> float:
@@ -7255,6 +10048,29 @@ def split_backend_alias(name: str) -> Tuple[str, Optional[float]]:
     return m.group(1), float(m.group(2).replace("p", "."))
 
 
+# REGION-FUSED ALIASES (2026-12-10): <object run>__fuse__<scene run> is the
+# compositional run <object run> -- its checkpoint dir -- sampled with
+# eval_all --fuse_scene <scene run's checkpoint> (either backend), into its own
+# results dir, so `compare` pairs it with both runs it is made of;
+# <object run>__paste__<scene run> the same with --fuse_mode paste. The sbatch
+# parses them with the same separators, after plan_compares has validated them.
+FUSE_SEP = "__fuse__"
+PASTE_SEP = "__paste__"
+SCENE_SEPS = {FUSE_SEP: "fuse", PASTE_SEP: "paste"}
+
+
+def split_fuse_alias(name: str) -> Tuple[str, Optional[str], Optional[str]]:
+    """(object run, scene run, mode) for <object run>__fuse__<scene run>
+    ("fuse") or <object run>__paste__<scene run> ("paste"), split at the first
+    separator; else (name, None, None)."""
+    hits = [(name.find(s), s) for s in SCENE_SEPS if s in name]
+    if not hits:
+        return name, None, None
+    sep = min(hits)[1]
+    obj, scene = name.split(sep, 1)
+    return obj, scene, SCENE_SEPS[sep]
+
+
 def _actor_guidance_arg(s: str) -> Optional[float]:
     """argparse type for actor-guidance values: a number >= 0 ('4.5', or
     '4p5' as in a backend alias), or none/off for the two-branch sampler, so
@@ -7272,6 +10088,18 @@ def _actor_guidance_arg(s: str) -> Optional[float]:
 
 
 def backend_name_ok(name: str) -> bool:
+    obj, scene, mode = split_fuse_alias(name)
+    if mode is not None:
+        # both halves plain run names (no alias of an alias, no actor-guidance
+        # alias: the fused sampler does not take it), two different runs, the
+        # object half compositional with an actor stream
+        if not obj or not scene or obj == scene \
+                or any(s in obj or s in scene for s in SCENE_SEPS) \
+                or "__ag" in obj or "__ag" in scene \
+                or not obj.startswith("compositional") \
+                or obj.startswith("compositional_abl_no_actor_tokens"):
+            return False
+        return backend_name_ok(obj) and backend_name_ok(scene)
     if "__ag" in name:
         base, ag = split_backend_alias(name)
         # malformed (__ag4p, __agx), an alias of an alias, not compositional,
@@ -7304,6 +10132,9 @@ def h2h_filename(a: str, b: str) -> str:
     return f"head_to_head_{a}_vs_{b}.json"
 
 
+EST_RUN_SUFFIX = "_est"     # a run trained on estimated geometry (the training sbatches' tag)
+
+
 def compare_plan(method: str, backends: List[str]) -> List[Tuple[str, str, str]]:
     """The paired comparisons a provenance job runs, as (a, b, filename), a
     minus b: the method against ControlNet, then every other compositional
@@ -7314,7 +10145,12 @@ def compare_plan(method: str, backends: List[str]) -> List[Tuple[str, str, str]]
     ablates rather than with the small model. A controlnet_<tag> backend gets
     the same two rows: the method minus it (with METHOD on the same front-end,
     the fair comparison) and it minus plain ControlNet (what the tag does to
-    the baseline)."""
+    the baseline); every other compositional run of the job is paired with it
+    as well (2026-11-14).
+    2026-11-13: a run retrained on estimated geometry is named <run>_est
+    (GEOMETRY=estimated in the training sbatches). When the job also holds
+    <run>, the pair <run>_est minus <run> is added: what training on the
+    estimators' renders buys that model, the reading of plan Week 4 C."""
     bad = [b for b in [method] + list(backends) if not backend_name_ok(b)]
     if bad:
         raise SystemExit(f"bad backend name(s) {bad}: expected compositional, controlnet, "
@@ -7323,7 +10159,11 @@ def compare_plan(method: str, backends: List[str]) -> List[Tuple[str, str, str]]
                          f"with <ablation> in {list(KNOWN_ABLATIONS)}; any compositional "
                          f"name may carry an actor-guidance alias __ag<value> "
                          f"('p' = decimal point: __ag5, __ag4p5), controlnet* and "
-                         f"compositional_abl_no_actor_tokens* may not (no actor stream)")
+                         f"compositional_abl_no_actor_tokens* may not (no actor stream); "
+                         f"<compositional run>{FUSE_SEP}<another run> = region-fused "
+                         f"sampling (eval_all --fuse_scene), "
+                         f"<compositional run>{PASTE_SEP}<another run> the same pasted "
+                         f"in pixels (--fuse_mode paste)")
     if method == "controlnet" or method.startswith("controlnet_"):
         raise SystemExit(f"METHOD must be a compositional backend, not {method}")
     plan = [(method, "controlnet", h2h_filename(method, "controlnet"))]
@@ -7334,18 +10174,44 @@ def compare_plan(method: str, backends: List[str]) -> List[Tuple[str, str, str]]
         seen.add(b)
         plan.append((method, b, h2h_filename(method, b)))
         plan.append((b, "controlnet", h2h_filename(b, "controlnet")))
+    names = [method] + [b for b in backends if b != method]
+    for b in names:
+        twin = b[:-len(EST_RUN_SUFFIX)] if b.endswith(EST_RUN_SUFFIX) else None
+        if twin and twin in names and (b, twin) not in [p[:2] for p in plan]:
+            plan.append((b, twin, h2h_filename(b, twin)))
+    # 2026-11-14: every OTHER compositional run of the job against each
+    # controlnet_<tag> of the job too -- the baseline on the same front-end,
+    # which is the comparison a method variant is judged by (the loop above
+    # gives it to METHOD only).
+    done = {p[:2] for p in plan}
+    for b in names:
+        if b == method or b == "controlnet" or b.startswith("controlnet_"):
+            continue
+        for c in names:
+            if c.startswith("controlnet_") and (b, c) not in done:
+                plan.append((b, c, h2h_filename(b, c)))
+                done.add((b, c))
     return plan
+
+
+# compare's crowd strata (2026-11-18): (name, fewest, most) actors scored in
+# the actor's frame.
+CROWD_STRATA = (("crowd_1-2", 1, 2), ("crowd_3-5", 3, 5), ("crowd_6up", 6, 10 ** 6))
 
 
 def compare(results_root: str, backend_a: str = "compositional",
             backend_b: str = "controlnet", output: Optional[str] = None,
-            results_root_b: Optional[str] = None):
+            results_root_b: Optional[str] = None, data_dir: Optional[str] = None,
+            ci_unit: str = "auto"):
     """Paired head-to-head, `backend_a` minus `backend_b`. On a merged root
     (merge_seeds), the headline and per-actor rows also get a seed-aware
     interval from each seed's own pass (_seed_passes, _seed_aware_ci).
     results_root_b (2026-10-30): B's results come from this root instead --
     the SAME model under estimated vs ground-truth geometry, say, which the
-    two roots keep apart."""
+    two roots keep apart.
+    data_dir / ci_unit (2026-11-09): what the intervals resample -- whole
+    camera positions, read from each sample's camera.json under data_dir, or
+    frames as before (CI_UNITS, position_groups)."""
     root = Path(results_root)
     root_b = Path(results_root_b) if results_root_b else root
 
@@ -7414,10 +10280,18 @@ def compare(results_root: str, backend_a: str = "compositional",
         sampling[lab] = {"guidance_scale": d_.get("guidance_scale"),
                          "actor_guidance": d_.get("actor_guidance"),
                          "known_blend": d_.get("known_blend"),
-                         "seeds": d_.get("seeds") or [d_.get("seed", 0)]}
+                         "seeds": d_.get("seeds") or [d_.get("seed", 0)],
+                         # 7 Dec: eval_all --mean_of (absent = one sample)
+                         "mean_of": int(d_.get("mean_of", 1))}
     log.info("sampling: " + " | ".join(
         f"{lab.upper()} guidance={sm['guidance_scale']} actor_guidance="
-        f"{sm['actor_guidance']} seeds={sm['seeds']}" for lab, sm in sampling.items()))
+        f"{sm['actor_guidance']} seeds={sm['seeds']} mean_of={sm['mean_of']}"
+        for lab, sm in sampling.items()))
+    if (sampling["a"]["mean_of"] != sampling["b"]["mean_of"]
+            and not (da.get("external") or db.get("external"))):
+        log.warning(f"A scores the mean of {sampling['a']['mean_of']} samples and B of "
+                    f"{sampling['b']['mean_of']}: a mean of more samples scores higher on "
+                    f"PSNR by construction. Compare like with like.")
     if sorted(sampling["a"]["seeds"]) != sorted(sampling["b"]["seeds"]):
         log.warning("A and B were sampled under DIFFERENT SEED SETS. The paired "
                     "difference is still unbiased, but its noise is not what either "
@@ -7432,6 +10306,16 @@ def compare(results_root: str, backend_a: str = "compositional",
                     f"{db.get('epoch')}). The difference below is not the lever's alone.")
     seed_ctx = _seed_passes(root, backend_a, backend_b, da, db)
     seed_lines = []                       # (label, mean, seed-aware dict) for the log
+    # WHAT THE INTERVALS RESAMPLE (2026-11-09). pos is None for frame-level
+    # resampling: images i.i.d. in the whole-image rows, frames per actor.
+    pos, unit = position_groups(shared, data_dir, ci_unit)
+    img_groups = (lambda ks: [pos[k] for k in ks]) if pos else (lambda ks: None)
+    act_group = (lambda s: pos[s]) if pos else (lambda s: s)
+    n_pos = len(set(pos.values())) if pos else len(shared)
+    if pos:
+        log.info(f"intervals resample whole CAMERA POSITIONS: {n_pos} positions for "
+                 f"{len(shared)} frames (camera.json under {data_dir}); fewer than "
+                 f"{ACTOR_CLUSTER_MIN_FRAMES} positions in a row -> no verdict")
     log.info("=" * 88)
     log.info(f"{'metric':<12}{'mean diff':>11}{'95% CI':>21}{'win rate':>9}"
              f"{'d':>8}{'median':>10}{'verdict':>10}")
@@ -7440,6 +10324,8 @@ def compare(results_root: str, backend_a: str = "compositional",
     out = {"backend_a": backend_a, "backend_b": backend_b,
            "epoch_a": da.get("epoch"), "epoch_b": db.get("epoch"),
            "n_paired": len(shared), "metrics": {}, "delta_trend": {}}
+    out["ci_unit"] = unit
+    out["n_clusters"] = n_pos
     out["sampling"] = sampling
     out["frontends"] = {"a": da.get("amodal_completer_tag") or "",
                         "b": db.get("amodal_completer_tag") or ""}
@@ -7449,7 +10335,7 @@ def compare(results_root: str, backend_a: str = "compositional",
         out["frontend_note"] = frontend_note
 
     for name, fn in _LIFT_SPECS:
-        diffs, wins, base_b = [], 0, []
+        diffs, wins, base_b, used = [], 0, [], []
         for k in shared:
             va, vb = fn(ra[k]), fn(rb[k])
             if va is None or vb is None:
@@ -7457,9 +10343,20 @@ def compare(results_root: str, backend_a: str = "compositional",
             diffs.append(va - vb)
             base_b.append(abs(vb))
             wins += (va > vb)
+            used.append(k)
         if not diffs:
             continue
-        m, lo, hi = _bootstrap_ci(diffs)
+        # i.i.d. draws are exactly _bootstrap_ci's (same seed); with camera
+        # positions the CI resamples positions, and deff says how far the
+        # i.i.d. CI overstated the precision.
+        iid = _boot_mean_draws(diffs)
+        g = img_groups(used)
+        draws = iid if g is None else _boot_mean_draws(diffs, g)
+        m = float(np.mean(diffs))
+        lo, hi = float(np.percentile(draws, 2.5)), float(np.percentile(draws, 97.5))
+        n_cl = len(set(g)) if g is not None else len(diffs)
+        v_iid = float(np.var(iid))
+        deff = (float(np.var(draws)) / v_iid) if (g is not None and v_iid > 0) else 1.0
         wr = wins / len(diffs)
         arr = np.asarray(diffs, float)
         sd = float(arr.std(ddof=1))
@@ -7475,21 +10372,25 @@ def compare(results_root: str, backend_a: str = "compositional",
         # Relative to what B achieved, so a lift on an unfamiliar scale (this
         # project's VGG distance is not calibrated LPIPS) stays interpretable.
         rel = (m / (np.mean(base_b) + 1e-12)) if base_b else 0.0
-        sig = (lo is not None and (lo > 0 or hi < 0))
-        verdict = ("A wins" if m > 0 else "B wins") if sig else "tie"
+        ok_n = g is None or n_cl >= ACTOR_CLUSTER_MIN_FRAMES
+        sig = ok_n and (lo is not None and (lo > 0 or hi < 0))
+        verdict = (("A wins" if m > 0 else "B wins") if sig else "tie") if ok_n \
+            else "not interpretable"
         sa = None
         if seed_ctx:
-            sa = _seed_aware_ci(m, _boot_mean_draws(diffs),
+            sa = _seed_aware_ci(m, draws,
                                 _per_seed_means(fn, shared, seed_ctx["rows_a"],
                                                 seed_ctx["rows_b"], seed_ctx["seeds"]))
         log.info(f"{name:<12}{m:>+11.4f}{f'[{lo:+.4f}, {hi:+.4f}]':>21}"
                  f"{100*wr:>8.1f}%{d:>+8.2f}{med:>+10.4f}{verdict:>10}"
+                 + (f"   <-- {n_cl} position(s) < {ACTOR_CLUSTER_MIN_FRAMES}" if not ok_n else "")
                  + _skew_flag(m, med, d, wr) + _seed_flag(sa, verdict))
         out["metrics"][name] = {"mean_diff": m, "ci95": [lo, hi],
                                 "win_rate": wr, "cohens_d": d,
                                 "median_diff": med, "relative_to_b": rel,
                                 "sd_of_diffs": sd, "n": len(diffs),
-                                "significant": bool(sig)}
+                                "significant": bool(sig), "n_clusters": n_cl,
+                                "design_effect": deff, "verdict": verdict}
         if sa:
             out["metrics"][name]["seed_aware"] = sa
             seed_lines.append((name, m, sa))
@@ -7505,15 +10406,19 @@ def compare(results_root: str, backend_a: str = "compositional",
     for name, spec in out["metrics"].items():
         sd, nn = spec.get("sd_of_diffs"), spec.get("n", 0)
         if sd and nn:
-            mde = 1.96 * sd / math.sqrt(nn)
+            # camera positions (2026-11-09): the clustered variance is deff
+            # times the i.i.d. one, so the effective n is n / deff. deff = 1
+            # for frame-level intervals, which leaves these numbers as they were.
+            deff = max(1.0, float(spec.get("design_effect") or 1.0))
+            mde = 1.96 * sd / math.sqrt(nn) * math.sqrt(deff)
             # 80% power at alpha 0.05 (2.8 = 1.96 + 0.84, 2026-10-19): an
             # effect exactly at the MDE above is detected only HALF the time,
             # so n is planned against this one.
-            mde80 = 2.8 * sd / math.sqrt(nn)
-            n_for_half = int(math.ceil((1.96 * sd / (abs(spec["mean_diff"]) / 2)) ** 2)) \
+            mde80 = 2.8 * sd / math.sqrt(nn) * math.sqrt(deff)
+            n_for_half = int(math.ceil(deff * (1.96 * sd / (abs(spec["mean_diff"]) / 2)) ** 2)) \
                 if spec["mean_diff"] else None
             mde_lines.append((name, mde, mde80, spec["mean_diff"], n_for_half))
-            out["mde"][name] = {"mde95": mde, "mde80": mde80, "n": nn}
+            out["mde"][name] = {"mde95": mde, "mde80": mde80, "n": nn, "design_effect": deff}
     if mde_lines:
         log.info("")
         log.info(f"{'metric':<12}{'MDE at this n':>15}{'MDE80':>9}{'observed':>11}"
@@ -7570,16 +10475,20 @@ def compare(results_root: str, backend_a: str = "compositional",
             fn = spec_fn[name]
             cells = {}
             for sname, ks in strata_keys.items():
-                diffs = [fn(ra[k]) - fn(rb[k]) for k in ks
-                         if fn(ra[k]) is not None and fn(rb[k]) is not None]
+                ks_ok = [k for k in ks if fn(ra[k]) is not None and fn(rb[k]) is not None]
+                diffs = [fn(ra[k]) - fn(rb[k]) for k in ks_ok]
                 if not diffs:
                     continue
+                g = img_groups(ks_ok)
+                n_cl = len(set(g)) if g is not None else len(diffs)
                 c = {"n": len(diffs), "mean_diff": float(np.mean(diffs)),
-                     "interpretable": len(diffs) >= 30, "ci95": [None, None],
+                     "n_clusters": n_cl,
+                     "interpretable": len(diffs) >= 30 and n_cl >= ACTOR_CLUSTER_MIN_FRAMES,
+                     "ci95": [None, None],
                      "cohens_d": None, "p_boot": None, "p_holm": None,
                      "significant": False, "verdict": "not interpretable"}
                 if c["interpretable"]:
-                    draws = _boot_mean_draws(diffs)
+                    draws = _boot_mean_draws(diffs, g)
                     sd = float(np.std(diffs, ddof=1))
                     c.update(ci95=list(_boot_ci95(draws)),     # agrees with p_boot
                              cohens_d=(c["mean_diff"] / sd) if sd > 1e-12 else 0.0,
@@ -7600,9 +10509,11 @@ def compare(results_root: str, backend_a: str = "compositional",
                              f"{f'[{lo:+.4f}, {hi:+.4f}]':>21}{c['cohens_d']:>+7.2f}"
                              f"{c['p_boot']:>7.3f}{c['p_holm']:>8.3f}{c['verdict']:>9}")
                 else:
+                    why = ("n<30" if c["n"] < 30 else
+                           f"{c['n_clusters']} position(s) < {ACTOR_CLUSTER_MIN_FRAMES}")
                     log.info(f"{name:<12}{sn:<14}{c['n']:>5}{c['mean_diff']:>+11.4f}"
                              f"{'--':>21}{'--':>7}{'--':>7}{'--':>8}{'--':>9}"
-                             f"   <-- n<30, not interpretable")
+                             f"   <-- {why}, not interpretable")
             out["strata"][name] = cells
             log.info("-" * 88)
         log.info("Holm-adjusted within each metric; p is the two-sided bootstrap p from the")
@@ -7621,13 +10532,14 @@ def compare(results_root: str, backend_a: str = "compositional",
     out["diff_slope"] = {}
     for name, fn in _LIFT_SPECS:
         for label, rows in ((backend_a, ra), (backend_b, rb)):
-            xs, ys = [], []
+            xs, ys, ks_ok = [], [], []
             for k in shared:
                 v = fn(rows[k])
                 if v is not None:
                     xs.append(rows[k].get("delta_mag", 0.0))
                     ys.append(v)
-            sl, lo, hi = _slope_ci(xs, ys)
+                    ks_ok.append(k)
+            sl, lo, hi = _slope_ci(xs, ys, groups=img_groups(ks_ok))
             if sl is None:
                 continue
             slope_sig = (10 * lo > 0) or (10 * hi < 0)
@@ -7642,13 +10554,14 @@ def compare(results_root: str, backend_a: str = "compositional",
         # NOT show the advantage grows; only this row can. On a common sample
         # set its OLS slope is exactly slope_A - slope_B, with a CI that keeps
         # the pairing.
-        xs, ys = [], []
+        xs, ys, ks_ok = [], [], []
         for k in shared:
             va, vb = fn(ra[k]), fn(rb[k])
             if va is not None and vb is not None:
                 xs.append(ra[k].get("delta_mag", 0.0))
                 ys.append(va - vb)
-        sl, lo, hi = _slope_ci(xs, ys)
+                ks_ok.append(k)
+        sl, lo, hi = _slope_ci(xs, ys, groups=img_groups(ks_ok))
         if sl is not None:
             dsig = (10 * lo > 0) or (10 * hi < 0)
             log.info(f"{name:<14}{'difference':<16}{10*sl:>+14.4f}"
@@ -7728,6 +10641,15 @@ def compare(results_root: str, backend_a: str = "compositional",
             if "src_visible" in strata:
                 vis_keys = set(strata["src_visible"])
                 strata["person&src_visible"] = [k for k in strata["person"] if k in vis_keys]
+            # 2026-11-18: how crowded the frame is (plan, IDEAS AFTER SPRINT 4:
+            # "the advantage as a function of crowd density"): the actors
+            # scored in the same frame, the actor itself included (actors
+            # under the scoring floor are not counted). actor_cluster only.
+            per_frame: Dict[str, int] = {}
+            for s, _ in keys:
+                per_frame[s] = per_frame.get(s, 0) + 1
+            for cname, lo, hi in CROWD_STRATA:
+                strata[cname] = [k for k in keys if lo <= per_frame[k[0]] <= hi]
             # (label, per-record value, higher-is-better)
             actor_specs = [
                 ("psnr_lift", lambda r: _sub(r.get("actor_psnr_model"),
@@ -7748,7 +10670,9 @@ def compare(results_root: str, backend_a: str = "compositional",
             log.info(f"PER-ACTOR PAIRED HEAD-TO-HEAD  ({len(keys)} actors matched "
                      f"by (sample, instance_id); {len(aa)} / {len(ab)} available)")
             log.info("=" * W)
-            log.info(f"{'metric':<12}{'stratum':<19}{'n':>5}{'frames':>7}{'mean diff':>10}"
+            cl_word = "positions" if pos else "frames"
+            cl_hdr = "posns" if pos else "frames"
+            log.info(f"{'metric':<12}{'stratum':<19}{'n':>5}{cl_hdr:>7}{'mean diff':>10}"
                      f"{'cluster 95% CI':>20}{'iid 95% CI':>20}{'deff':>6}"
                      f"{'win':>6}{'d':>6}{'median':>9}{'verdict':>8}")
             log.info("-" * W)
@@ -7757,7 +10681,7 @@ def compare(results_root: str, backend_a: str = "compositional",
             n_actor_tests = 0
             for mname, fn in actor_specs:
                 for sname, ks in strata.items():
-                    diffs, wins, frames = [], 0, []
+                    diffs, wins, frames, clusters = [], 0, [], []
                     for k in ks:
                         va, vb = fn(aa[k]), fn(ab[k])
                         if va is None or vb is None:
@@ -7765,6 +10689,7 @@ def compare(results_root: str, backend_a: str = "compositional",
                         diffs.append(va - vb)
                         wins += (va > vb)
                         frames.append(k[0])
+                        clusters.append(act_group(k[0]))
                     if len(diffs) < 10:
                         continue
                     # i.i.d. over actors: exactly what _bootstrap_ci returned
@@ -7787,11 +10712,15 @@ def compare(results_root: str, backend_a: str = "compositional",
                     # Only from ACTOR_CLUSTER_MIN_FRAMES frames up (2026-10-19):
                     # with a handful of frames the percentile CI collapses
                     # (1 frame: zero width), so noise read as a win.
+                    # 2026-11-09: the clusters are camera positions when pos
+                    # is set (a position's frames share its background and
+                    # people), else frames as before.
                     n_frames = len(set(frames))
+                    n_clusters = len(set(clusters))
                     clo = chi = deff = None
                     csig, verdict = False, "not interpretable"
-                    if n_frames >= ACTOR_CLUSTER_MIN_FRAMES:
-                        cl = _boot_mean_draws(diffs, frames)
+                    if n_clusters >= ACTOR_CLUSTER_MIN_FRAMES:
+                        cl = _boot_mean_draws(diffs, clusters)
                         clo, chi = float(np.percentile(cl, 2.5)), float(np.percentile(cl, 97.5))
                         v_iid = float(np.var(iid))
                         deff = float(np.var(cl)) / v_iid if v_iid > 0 else None
@@ -7804,7 +10733,7 @@ def compare(results_root: str, backend_a: str = "compositional",
                         sa = _seed_aware_ci(m, cl, _per_seed_means(
                             fn, ks, seed_ctx["acts_a"], seed_ctx["acts_b"],
                             seed_ctx["seeds"]))
-                    log.info(f"{mname:<12}{sname:<19}{len(diffs):>5}{n_frames:>7}{m:>+10.4f}"
+                    log.info(f"{mname:<12}{sname:<19}{len(diffs):>5}{n_clusters:>7}{m:>+10.4f}"
                              + (f"{f'[{clo:+.4f}, {chi:+.4f}]':>20}" if clo is not None
                                 else f"{'--':>20}")
                              + f"{f'[{lo:+.4f}, {hi:+.4f}]':>20}"
@@ -7812,8 +10741,8 @@ def compare(results_root: str, backend_a: str = "compositional",
                              + f"{100*wr:>5.0f}%{d:>+6.2f}{med:>+9.4f}"
                              + (f"{verdict:>8}" if clo is not None else f"{'--':>8}")
                              + (flag if clo is not None else
-                                f"   <-- {n_frames} frame(s) < {ACTOR_CLUSTER_MIN_FRAMES}, "
-                                f"not interpretable")
+                                f"   <-- {n_clusters} {cl_word[:-1]}(s) < "
+                                f"{ACTOR_CLUSTER_MIN_FRAMES}, not interpretable")
                              + _seed_flag(sa, verdict))
                     if sname in legacy_strata:
                         out["per_actor"].setdefault(mname, {})[sname] = {
@@ -7822,6 +10751,7 @@ def compare(results_root: str, backend_a: str = "compositional",
                             "significant": bool(sig), "skew_note": flag.strip(" <-")}
                     out["actor_cluster"].setdefault(mname, {})[sname] = {
                         "mean_diff": m, "n": len(diffs), "n_frames": n_frames,
+                        "n_clusters": n_clusters, "cluster_unit": unit,
                         "interpretable": clo is not None,
                         "ci95_cluster": [clo, chi], "ci95_iid": [lo, hi],
                         "design_effect": deff, "win_rate": wr, "cohens_d": d,
@@ -7838,9 +10768,9 @@ def compare(results_root: str, backend_a: str = "compositional",
             log.info("Matched per ACTOR, not per image, so an image with eight actors")
             log.info("  contributes eight paired observations -- but not eight INDEPENDENT")
             log.info("  ones: they share the frame's camera move, coarse render and noise draw.")
-            log.info("  So the VERDICT comes from the cluster CI, which resamples whole frames")
-            log.info(f"  ('frames' = how many; under {ACTOR_CLUSTER_MIN_FRAMES} frames there is "
-                     f"no cluster CI and no")
+            log.info(f"  So the VERDICT comes from the cluster CI, which resamples whole {cl_word}")
+            log.info(f"  ('{cl_hdr}' = how many; under {ACTOR_CLUSTER_MIN_FRAMES} {cl_word} "
+                     f"there is no cluster CI and no")
             log.info("  verdict). 'iid 95% CI' is the old per-actor CI, kept for")
             log.info("  comparison; deff = var(cluster)/var(iid) says how far it overstated the")
             log.info("  precision. per_actor in the JSON is unchanged (i.i.d.); actor_cluster")
@@ -8329,7 +11259,11 @@ def selftest(output_dir: Optional[str] = None) -> int:
                              "psnr_disocc": 13 + _rnd.gauss(shift, .3),
                              "coarse_psnr_known": 12.0, "coarse_psnr_disocc": 13.4,
                              "lpips_disocc": 1.25 - _rnd.gauss(-shift, .02),
-                             "coarse_lpips_disocc": 1.34})
+                             "coarse_lpips_disocc": 1.34,
+                             # 8 Dec: whole-image SSIM and calibrated LPIPS, A
+                             # better by a varying margin (no new random draws).
+                             "ssim_all": 0.6 + (0.003 * (i % 3) + 0.01 if b == "a" else 0.0),
+                             "lpcal_all": 0.4 - (0.002 * (i % 4) + 0.01 if b == "a" else 0.0)})
                 for j in range(3):
                     recs.append({"sample": nm, "instance_id": j,
                                  "category": "person" if j == 0 else "vehicle",
@@ -8363,6 +11297,12 @@ def selftest(output_dir: Optional[str] = None) -> int:
         assert pa["src_occluded"]["n"] + pa["src_visible"]["n"] == 120,             (pa["src_occluded"]["n"], pa["src_visible"]["n"])
         # Calibrated-LPIPS metrics are skipped, not crashed on, when absent.
         assert "P-LIFT_cal" not in r["metrics"] and "percep_cal" not in r["per_actor"]
+        # ...while the whole-image SSIM and calibrated LPIPS rows (8 Dec) are
+        # paired on every sample, with higher = better for both.
+        for k in ("ssim_all", "percep_all_cal"):
+            assert k in r["metrics"], k
+            assert r["metrics"][k]["mean_diff"] > 0 and r["metrics"][k]["verdict"] == "A wins", \
+                (k, r["metrics"][k])
 
     def t_edit_readout():
         # The rewritten readout (2026-10-07): localisation + leakage on pixels
@@ -8599,6 +11539,28 @@ def selftest(output_dir: Optional[str] = None) -> int:
     check("eval_all: one pass yields both JSONs with the split commands' keys",
           t_eval_all)
 
+    def t_mean_of():
+        # 7 Dec: --mean_of K scores the pixel mean of K samples at seeds
+        # seed*K .. seed*K+K-1, and records K; K=1 is the single sample, unchanged.
+        seen_seeds = []
+
+        def stub_gen(*_a, seed=0, **_k):
+            seen_seeds.append(seed)
+            return np.full((H, W, 3), 100 + 10 * seed, np.uint8), 1
+        assert int(_mean_of_samples(lambda s: np.full((2, 2, 3), 100 + 10 * s, np.uint8),
+                                    0, 2)[0, 0, 0]) == 105
+        assert int(_mean_of_samples(lambda s: np.full((2, 2, 3), 7 + s, np.uint8),
+                                    3, 1)[0, 0, 0]) == 10
+        with _patched(**patches, _generate_for_eval=stub_gen):
+            eval_all("stub.pt", "stub_data", str(out_dir / "mean_prov.json"),
+                     str(out_dir / "mean_ident.json"), n_samples=2, min_identity_box=8,
+                     num_inference_steps=2, cfg=cfg, seed=1, mean_of=2)
+        assert seen_seeds == [2, 3, 2, 3], seen_seeds
+        assert json.loads((out_dir / "mean_prov.json").read_text())["mean_of"] == 2
+        assert "mean_of" not in json.loads((out_dir / "fused_prov.json").read_text())
+    check("eval_all --mean_of: K samples at disjoint seeds, averaged, K recorded",
+          t_mean_of)
+
     def t_merge_seeds():
         # 2026-10-19. merge_seeds refuses any row field it has not classified,
         # so running it on what eval_all just wrote is the guard that a new
@@ -8793,6 +11755,90 @@ def _add_depth_calibration(p, lead: str):
                         "scale on the training towns (Config.real_depth_global_scale)")
 
 
+def _add_amodal_measures(p):
+    """eval_amodal / coarse_amodal: --geometry and the estimated scene's
+    settings, named as eval_all names them, and --silhouette."""
+    p.add_argument("--geometry", default="gt", choices=["gt", "estimated"],
+                   help="Lift the source photo from CARLA's ground truth (gt) or from the "
+                        "estimators a real photo gets (estimated). What is scored -- the "
+                        "actors and what the photo hid of them -- is the ground truth's "
+                        "either way, so the two pair in compare_amodal")
+    p.add_argument("--geometry_cache", default=None,
+                   help="With --geometry estimated: the estimator cache (eval_all's)")
+    p.add_argument("--camera_height", type=float, default=None,
+                   help="With --geometry estimated: rescale predicted depth so the fitted "
+                        "ground lies this far below the camera, metres")
+    _add_depth_calibration(p, "With --geometry estimated: ")
+    p.add_argument("--depth_edge_tau", type=float, default=None, metavar="TAU",
+                   help="With --geometry estimated: leave the pixels on a depth edge out of "
+                        "the lifted scene (Config.real_depth_edge_tau)")
+    p.add_argument("--depth_crossfit", default=None, metavar="DIR",
+                   help="With --geometry estimated: depth from the fine-tuned models, "
+                        "cross-fitted by town (finetune_depth.py's folder)")
+    p.add_argument("--depth_dir", default=None, metavar="DIR",
+                   help="With --geometry estimated (25 Nov): another model's depth maps "
+                        "(flash3d_carla.py export_depth), not with --depth_crossfit")
+    p.add_argument("--seg_crossfit", default=None, metavar="DIR",
+                   help="With --geometry estimated: labels and instances from the "
+                        "segmenter fine-tuned on the training towns, cross-fitted by town "
+                        "(finetune_seg.py's folder; Config.seg_crossfit_dir)")
+    p.add_argument("--est_labels", default="estimated", choices=list(EST_LABELS),
+                   help="With --geometry estimated: gt = the labels oracle (the estimators' "
+                        "depth, the simulator's labels and instance ids)")
+    p.add_argument("--proxy_carve", action="store_true",
+                   help="coarse_amodal only: render with each vehicle's proxy mesh cut where "
+                        "the source photo saw past it (Config.proxy_carve). A checkpoint "
+                        "evaluation takes this from its checkpoint")
+    p.add_argument("--silhouette", action="store_true",
+                   help="Also run the panoptic segmenter on the generated view, the coarse "
+                        "render and the real target: silhouette recall per part, the best "
+                        "segment IoU per actor and, where the capture has skeletons.npz, "
+                        "the hidden limbs found (amodal_strategy.md F4, F5)")
+    p.add_argument("--reveal", action="store_true",
+                   help="REVEAL EDITS: remove the actors that hide a person in the target view, "
+                        "regenerate (same seed) and score the revealed part against the "
+                        "simulator's occluder-free re-render. Ground-truth geometry only")
+
+
+def _calibration_cfg(a) -> Optional[Config]:
+    """A Config carrying the command line's depth calibration, or None when no
+    such flag was given (the command then builds its own)."""
+    calib = {k: getattr(a, f, None) for k, f in (("real_camera_height_m", "camera_height"),
+                                                 ("real_depth_ruler_m", "depth_ruler"),
+                                                 ("real_depth_global_scale", "depth_global_scale"),
+                                                 ("real_depth_edge_tau", "depth_edge_tau"),
+                                                 ("depth_crossfit_dir", "depth_crossfit"),
+                                                 ("seg_crossfit_dir", "seg_crossfit"),
+                                                 ("depth_dir", "depth_dir"))}
+    if not any(v is not None for v in calib.values()):
+        return None
+    cfg = Config()
+    for k, v in calib.items():
+        setattr(cfg, k, v)
+    return cfg
+
+
+OBJECT_LEVER_FIELDS = ("actor_ttf_steps", "actor_ttf_lr", "no_obj_ref")
+
+
+def _add_object_levers(p):
+    """The 24 Nov object levers, compositional refiner only (ControlNet ignores
+    them): every one off by default."""
+    p.add_argument("--actor_ttf_steps", type=int, default=0,
+                   help="test-time token fitting: Adam steps per image on the source view "
+                        "(0 = off; about 40 is the tested setting)")
+    p.add_argument("--actor_ttf_lr", type=float, default=None,
+                   help="its Adam step (default 0.03; 0.1 fits the source view too hard)")
+    p.add_argument("--no_obj_ref", action="store_true",
+                   help="decode scene-level even when the decoder has an object branch")
+
+
+def _object_levers_onto(cfg, a) -> None:
+    for k in OBJECT_LEVER_FIELDS:
+        if hasattr(a, k):
+            setattr(cfg, k, getattr(a, k))
+
+
 def _add_common(p, needs_data=False, needs_image=False, checkpoint_required=True):
     p.add_argument("--checkpoint", required=checkpoint_required, default=None)
     if needs_data:
@@ -8819,10 +11865,16 @@ def _add_common(p, needs_data=False, needs_image=False, checkpoint_required=True
                             "preferring frames that contain people -- index 0 "
                             "happens to be an empty road")
     if needs_data or needs_image:
-        p.add_argument("--split", default="val", choices=["val", "test"],
+        p.add_argument("--split", default="val", choices=list(EVAL_SPLITS),
                        help="Held-out split: val = Config.val_towns, test = "
-                            "Config.test_towns. Thesis numbers come from test")
+                            "Config.test_towns, fresh = Config.fresh_towns (the untouched "
+                            "test town: only under its declared plan, "
+                            "require_fresh_declared)")
     p.add_argument("--pretrained_model", default=None)
+    p.add_argument("--prov_decoder", default=None,
+                   help="a prov_decoder.py checkpoint: decode with the conditioning image at "
+                        "full resolution (23 Nov). Default: SD's decoder, as every earlier result")
+    _add_object_levers(p)
     p.add_argument("--num_inference_steps", type=int, default=30)
     p.add_argument("--mixed_precision", choices=["no", "fp16", "bf16"], default="no")
     p.add_argument("--guidance_scale", type=float, default=None,
@@ -8847,6 +11899,17 @@ def _add_common(p, needs_data=False, needs_image=False, checkpoint_required=True
                         "Off by default: a mismatch means the numbers describe a "
                         "model the checkpoint never represented, and nothing in "
                         "the output would look wrong")
+
+
+def _ci_unit_args(p):
+    """compare / compare_amodal: what the intervals resample (CI_UNITS)."""
+    p.add_argument("--data_dir", default=None,
+                   help="the dataset the results were scored on: each sample's camera.json "
+                        "gives its camera position, the unit the intervals resample")
+    p.add_argument("--ci_unit", choices=CI_UNITS, default="auto",
+                   help="position: resample whole camera positions (the fresh-town test's "
+                        "declared rule; needs --data_dir); frame: the behaviour before "
+                        "2026-11-09; auto: position when every camera.json is found")
 
 
 def parse_args():
@@ -8878,13 +11941,14 @@ def parse_args():
     _add_common(p, needs_data=True)
     p.add_argument("--n_samples", type=int, default=0, help="0 = the whole split")
     p.add_argument("--output", default="amodal_eval.json")
+    _add_amodal_measures(p)
 
     p = sub.add_parser("coarse_amodal",
                        help="eval_amodal on the COARSE RENDER alone -- no checkpoint, no "
                             "diffusion, minutes -- with or without an amodal person completer "
                             "(the amodal front-end's check; pair two runs with compare_amodal)")
     p.add_argument("--data_dir", required=True)
-    p.add_argument("--split", default="val", choices=["val", "test"])
+    p.add_argument("--split", default="val", choices=list(EVAL_SPLITS))
     p.add_argument("--amodal_completer", default=None,
                    help="a completer from amodal_completer.py; omit for today's front-end")
     p.add_argument("--oracle", default=None, choices=AMODAL_ORACLES,
@@ -8895,6 +11959,7 @@ def parse_args():
                         "unchanged). Needs --amodal_completer")
     p.add_argument("--n_samples", type=int, default=0, help="0 = the whole split")
     p.add_argument("--output", default="amodal_coarse.json")
+    _add_amodal_measures(p)
 
     p = sub.add_parser("inspect_geometry",
                        help="where the ESTIMATED scene (Depth Anything + Mask2Former) goes "
@@ -8935,9 +12000,35 @@ def parse_args():
                    help="depth from the fine-tuned models, cross-fitted by town "
                         "(finetune_depth.py's folder): the --fit_split frames from the folds "
                         "that never saw their towns, the inspected split from all/")
+    p.add_argument("--depth_dir", default=None, metavar="DIR",
+                   help="25 Nov: <sample>.npz, another model's depth of each photo "
+                        "(flash3d_carla.py export_depth: UniDepth), instead of the depth model")
     p.add_argument("--seg_model", default=None,
                    help="another panoptic model (HF id, a drop-in for Config.seg_model_id)")
     p.add_argument("--output_dir", default="inspect_geometry")
+
+    p = sub.add_parser("precompute_geometry",
+                       help="fill the estimator cache (Depth Anything + Mask2Former on every "
+                            "source photo) for whole splits, so a run can TRAIN on estimated "
+                            "geometry (--geometry estimated on either trainer). The same "
+                            "cache eval_all --geometry estimated reads; a GPU job, about "
+                            "0.15 s a frame")
+    p.add_argument("--data_dir", required=True)
+    p.add_argument("--geometry_cache", required=True,
+                   help="the estimator cache (the DIR the trainers and eval_all are given)")
+    p.add_argument("--splits", nargs="+", default=["train", "val", "test"],
+                   choices=["train", "val", "test"])
+    p.add_argument("--depth_crossfit", default=None, metavar="DIR",
+                   help="depth from the fine-tuned models, cross-fitted by town "
+                        "(finetune_depth.py's folder): each frame from the fold that never "
+                        "saw its town")
+    p.add_argument("--seg_crossfit", default=None, metavar="DIR",
+                   help="With --geometry estimated: labels and instances from the "
+                        "segmenter fine-tuned on the training towns, cross-fitted by town "
+                        "(finetune_seg.py's folder; Config.seg_crossfit_dir)")
+    p.add_argument("--n_samples", type=int, default=0,
+                   help="0 = every sample; N = the first N of each split (a smoke test)")
+    p.add_argument("--workers", type=int, default=4)
 
     p = sub.add_parser("export_band",
                        help="ViewCrafter's inputs for a declared random subset: per sample "
@@ -8945,7 +12036,7 @@ def parse_args():
                             "a 16:9 band of rows and resized to 576x1024, plus manifest.json")
     p.add_argument("--data_dir", required=True)
     p.add_argument("--output_dir", required=True)
-    p.add_argument("--split", default="test", choices=["val", "test"])
+    p.add_argument("--split", default="test", choices=list(EVAL_SPLITS))
     p.add_argument("--n", type=int, default=100, help="samples drawn (0 = the whole split)")
     p.add_argument("--select_seed", type=int, default=2026,
                    help="seed of the subset draw; keep it to reuse the same subset")
@@ -8954,6 +12045,9 @@ def parse_args():
     p.add_argument("--amodal_completer", default=None,
                    help="render with this person completer (match the models compared)")
     p.add_argument("--frames", type=int, default=VC_FRAMES)
+    p.add_argument("--size", type=int, nargs=2, default=list(VC_SIZE), metavar=("H", "W"),
+                   help="frame size of the export (default ViewCrafter's 576 1024); "
+                        "--band 0 512 --size 512 512 is the whole frame (Flash3D)")
 
     p = sub.add_parser("diagnose_external",
                        help="Where an external model's images lose on the band's known "
@@ -8989,6 +12083,94 @@ def parse_args():
     p.add_argument("--num_inference_steps", type=int, default=30)
     p.add_argument("--mixed_precision", default="no", choices=["no", "fp16", "bf16"])
     p.add_argument("--pretrained_model", default=None)
+    p.add_argument("--prov_decoder", default=None,
+                   help="29 Nov: a prov_decoder.py checkpoint every model decodes through")
+    p.add_argument("--gen3c_inputs_dir", default=None,
+                   help="29 Nov: also GEN3C's inputs for the same renders (gen3c_band.py run)")
+    p.add_argument("--flash3d_pairs_dir", default=None,
+                   help="29 Nov: also Flash3D's inputs (flash3d_carla.py export_pairs): the "
+                        "cropped photo, each move and its K")
+    p.add_argument("--depth_dir", default=None,
+                   help="13 Dec: flash3d_carla.py export_depth's folder for this photo's Flash3D "
+                        "pairs (an earlier run's --flash3d_pairs_dir): UniDepth's depth, lifted "
+                        "instead of Depth Anything's")
+    p.add_argument("--depth_as_is", action="store_true",
+                   help="13 Dec, with --depth_dir: that depth at its model's own scale (no people "
+                        "ruler, camera height or fallback factor), as on nuScenes")
+    p.add_argument("--moves", nargs="+", default=None,
+                   help="13 Dec: only these declared moves (turn_r10 step_r1m orbit_l15 "
+                        "rise1m_tilt8 orbit_r25)")
+
+    p = sub.add_parser("real_stereo",
+                       help="REAL STEREO PAIRS: each left photo moved one baseline right, every "
+                            "model scored against the right photo (left/, right/, calib.json)")
+    p.add_argument("--pairs_dir", required=True,
+                   help="left/<name> and right/<name> (rectified), calib.json {\"baseline_m\": B}")
+    p.add_argument("--checkpoints", nargs="*", default=[],
+                   help="none = the references only (coarse render, the left photo)")
+    p.add_argument("--names", nargs="*", default=None)
+    p.add_argument("--external_dirs", nargs="*", default=[],
+                   help="folders of <stem>.png, an outside model's view of each pair's target "
+                        "camera (flash3d_carla.py export_pairs), scored beside the models")
+    p.add_argument("--external_names", nargs="*", default=None,
+                   help="one name per --external_dirs folder (default: the folder's name)")
+    p.add_argument("--output_dir", required=True)
+    p.add_argument("--camera_height", type=float, default=1.5)
+    p.add_argument("--depth_ruler", type=float, default=REAL_RULER_M)
+    p.add_argument("--limit", type=int, default=0, help="the first N pairs")
+    p.add_argument("--subset", type=int, default=0,
+                   help="1 Dec: only the ~1/k of the pairs flash3d_carla.subset_keep picks "
+                        "(export_depth --subset k exported the same photos)")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--num_inference_steps", type=int, default=30)
+    p.add_argument("--mixed_precision", default="no", choices=["no", "fp16", "bf16"])
+    p.add_argument("--pretrained_model", default=None)
+    p.add_argument("--prov_decoder", default=None,
+                   help="a prov_decoder.py checkpoint for every model here (23 Nov)")
+    p.add_argument("--depth_dir", default=None,
+                   help="25 Nov: <stem>.npz, another model's metric depth of each left photo "
+                        "(flash3d_carla.py export_depth: UniDepth), lifted instead of Depth "
+                        "Anything's; pairs with intrinsics only")
+    p.add_argument("--depth_as_is", action="store_true",
+                   help="the depth at its model's own scale: no people ruler, camera height "
+                        "or fallback factor")
+    p.add_argument("--keep_seen", action="store_true",
+                   help="27 Nov: also score each model with the camera's own pixels put back "
+                        "(<model>+seen), the seen render alone and seen + cv2 inpainting; "
+                        "sky / dis rows")
+    p.add_argument("--seen_blur", type=float, nargs="+", default=None,
+                   help="27 Nov, with --keep_seen: seen_inpaint@<sigma> rows (Gaussian blur, px), "
+                        "the perception-distortion curve")
+    p.add_argument("--mean_of", type=int, default=1, metavar="K",
+                   help="7 Dec: each model's view is the pixel mean of K samples (seeds "
+                        "seed*K .. seed*K+K-1), as eval_all --mean_of. Default 1")
+    p.add_argument("--depth_scale", type=float, default=1.0,
+                   help="27 Nov, with --depth_dir: multiply that depth by one global factor "
+                        "(fit it on training pairs only)")
+    _add_object_levers(p)
+
+    p = sub.add_parser("ped_check",
+                       help="1 Dec (IROS): a person detector on real_stereo's saved views against "
+                            "the real target photo -- do the people survive the move? GPU, minutes")
+    p.add_argument("--runs", nargs="+", required=True,
+                   help="real_stereo output folders of the same pairs (real_stereo.json and "
+                        "<pair>_<name>.png); each view is read from the first that scores it")
+    p.add_argument("--whos", nargs="+", required=True,
+                   help="the views: a model, <model>+seen, an external, coarse, seen or "
+                        "seen_inpaint; the paired rows are each minus the first")
+    p.add_argument("--output", required=True, help="the JSON")
+
+    p = sub.add_parser("stereo_cityscapes",
+                       help="real_stereo's pairs_dir from Cityscapes: <split>'s left / right "
+                            "images and each pair's baseline (camera/ package). CPU, minutes")
+    p.add_argument("--left", required=True, help="the leftImg8bit folder (holds val/<city>/)")
+    p.add_argument("--right", required=True, help="the rightImg8bit folder")
+    p.add_argument("--camera", default=None,
+                   help="the camera folder (camera_trainvaltest.zip); without it every pair "
+                        f"gets the nominal {CITYSCAPES_BASELINE_M} m")
+    p.add_argument("--split", default="val", choices=["val", "test"])
+    p.add_argument("--out", required=True)
+    p.add_argument("--limit", type=int, default=0, help="the first N pairs")
 
     p = sub.add_parser("real_photo_figure",
                        help="real_photo's views and an external model's in one grid, plus "
@@ -8999,12 +12181,28 @@ def parse_args():
     p.add_argument("--external_dir", default=None,
                    help="viewcrafter_band.py's outputs for --inputs_dir")
     p.add_argument("--external_name", default="viewcrafter")
+    p.add_argument("--externals", nargs="*", default=[],
+                   help="29 Nov: more outside models as name:folder of <move>.png "
+                        "(gen3c, flash3d, ...), each at its own size and aspect")
+    p.add_argument("--keep_seen", action="store_true",
+                   help="29 Nov: a '<first model>+seen' column, the camera's pixels kept")
+    p.add_argument("--seen_externals", nargs="*", default=[],
+                   help="29 Nov: a '<name>+seen' column after each named outside model, the "
+                        "camera's pixels kept and its view in the holes (models given our "
+                        "renders only: viewcrafter, gen3c)")
+    p.add_argument("--seen_telea", action="store_true",
+                   help="29 Nov: a 'seen+telea' column, the holes filled by cv2 Telea (r5)")
+    p.add_argument("--columns", nargs="+", default=None,
+                   help="13 Dec: exactly these columns after the photo and the coarse input, in "
+                        "order: a checkpoint's name, <checkpoint>+seen, seen+telea, an outside "
+                        "model's name or <outside model>+seen")
 
     p = sub.add_parser("compare_amodal",
                        help="Paired differences (bootstrap 95%% CI) between eval_amodal "
                             "JSONs on the same split, against the first one")
     p.add_argument("results", nargs="+")
     p.add_argument("--output", default=None)
+    _ci_unit_args(p)
 
     p = sub.add_parser("eval_identity",
                        help="Does an actor stay the same actor across a large "
@@ -9095,6 +12293,19 @@ def parse_args():
                         "training towns, cross-fitted by town (finetune_depth.py's folder; "
                         "Config.depth_crossfit_dir): each frame from the fold that never saw "
                         "its town, val / test frames from all/")
+    p.add_argument("--depth_dir", default=None, metavar="DIR",
+                   help="With --geometry estimated (25 Nov): <sample>.npz, another model's "
+                        "metric depth of each source photo (flash3d_carla.py export_depth: "
+                        "UniDepth), lifted instead of Depth Anything's (Config.depth_dir); "
+                        "not with --depth_crossfit")
+    p.add_argument("--seg_crossfit", default=None, metavar="DIR",
+                   help="With --geometry estimated: labels and instances from the "
+                        "segmenter fine-tuned on the training towns, cross-fitted by town "
+                        "(finetune_seg.py's folder; Config.seg_crossfit_dir)")
+    p.add_argument("--est_labels", default="estimated", choices=list(EST_LABELS),
+                   help="With --geometry estimated: gt = the LABELS ORACLE, the estimators' "
+                        "depth with the simulator's labels and instance ids. Measures what "
+                        "the segmenter's misses cost; never a deployable result")
     p.add_argument("--n_samples", type=int, default=0,
                    help="0 = the whole split (default). A cap keeps the FIRST n "
                         "by name, which drops the latest-collected samples")
@@ -9103,6 +12314,20 @@ def parse_args():
                    help="Sampler noise seed, the same for every sample and both "
                         "backends (default 0 = every earlier result). Run once per "
                         "seed into separate roots, then merge_seeds")
+    p.add_argument("--mean_of", type=int, default=1, metavar="K",
+                   help="7 Dec: score the pixel mean of K sampled views (seeds seed*K .. "
+                        "seed*K+K-1), the model's estimate of the conditional mean PSNR "
+                        "rewards. K times the sampling time. Default 1 = one sample")
+    p.add_argument("--fuse_scene", default=None, metavar="CKPT",
+                   help="10 Dec, region-fused sampling: --checkpoint (compositional) "
+                        "samples the actors' target boxes, this checkpoint (either "
+                        "backend) everywhere else, in one trajectory. Twice the "
+                        "sampling time. Default: off")
+    p.add_argument("--fuse_mode", default="fuse", choices=("fuse", "paste"),
+                   help="10 Dec, with --fuse_scene: fuse = one trajectory, both models' "
+                        "noise predictions blended by the box mask (default); paste = "
+                        "each model's own sample, the object model's pasted on the "
+                        "actors' boxes in pixels")
     p.add_argument("--out_provenance", default="provenance_eval.json")
     p.add_argument("--out_identity", default="identity_eval.json")
     p.add_argument("--max_step_deg", type=float, default=0.0,
@@ -9212,6 +12437,44 @@ def parse_args():
                    help="read backend_b from this root instead (the same model under "
                         "estimated vs ground-truth geometry)")
     p.add_argument("--output", default=None)
+    _ci_unit_args(p)
+
+    p = sub.add_parser("real_photos",
+                       help="real_photo over a folder of photos: every model's views for the "
+                            "declared moves and the zero move, with how much of its input "
+                            "each kept and how well it hands the photo back")
+    p.add_argument("--image_dir", required=True)
+    p.add_argument("--checkpoints", nargs="*", default=[],
+                   help="none = scenes and coarse renders only (no refiner needed)")
+    p.add_argument("--names", nargs="*", default=None)
+    p.add_argument("--inputs_dir", default=None,
+                   help="write ViewCrafter's inputs per photo here (export_band's layout)")
+    p.add_argument("--output_dir", required=True)
+    p.add_argument("--camera_height", type=float, default=1.5,
+                   help="metres above the ground a photo was taken from: its scale when it "
+                        "shows no person who can serve as a ruler (0 = off)")
+    p.add_argument("--depth_ruler", type=float, default=REAL_RULER_M, metavar="M",
+                   help="people as rulers, tried first: the median standing person a photo "
+                        "shows is this tall (0 = off)")
+    p.add_argument("--depth_edge_tau", type=float, default=REAL_EDGE_TAU, metavar="TAU",
+                   help="do not lift the pixels on a depth edge (0 = off)")
+    p.add_argument("--depth_fallback", type=float, default=REAL_FALLBACK_FACTOR, metavar="X",
+                   help="a photo with neither a ruler nor a ground plane: the depth model's "
+                        "scale times this (0 = off, the model's own scale)")
+    p.add_argument("--no_proxy_carve", action="store_true",
+                   help="leave the vehicle proxies whole. By default the photos' scenes are "
+                        "built with them cut where the photo saw past them, whatever the "
+                        "checkpoints were trained with")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--exclude", nargs="*", default=None, help="file names to leave out")
+    p.add_argument("--exclude_file", default=None,
+                   help="a text file of file names to leave out, one per line (# = comment)")
+    p.add_argument("--limit", type=int, default=0, help="the first N photos (a smoke test)")
+    p.add_argument("--amodal_completer", default=None,
+                   help="without checkpoints: the completer the scenes are built with")
+    p.add_argument("--num_inference_steps", type=int, default=30)
+    p.add_argument("--mixed_precision", choices=["no", "fp16", "bf16"], default="no")
+    p.add_argument("--pretrained_model", default=None)
 
     p = sub.add_parser(
         "plan_compares",
@@ -9272,7 +12535,8 @@ def main():
         summarize(a.results_root, a.output)
         return
     if a.mode == "compare":
-        compare(a.results_root, a.backend_a, a.backend_b, a.output, a.results_root_b)
+        compare(a.results_root, a.backend_a, a.backend_b, a.output, a.results_root_b,
+                data_dir=a.data_dir, ci_unit=a.ci_unit)
         return
     if a.mode == "plan_compares":
         for row in compare_plan(a.method, a.backends):
@@ -9290,11 +12554,14 @@ def main():
                       seed=a.seed, actor_guidances=a.actor_guidances)
         return
     if a.mode == "compare_amodal":
-        compare_amodal(a.results, a.output)
+        compare_amodal(a.results, a.output, data_dir=a.data_dir, ci_unit=a.ci_unit)
         return
     if a.mode == "coarse_amodal":
         eval_amodal(None, a.data_dir, a.output, n_samples=a.n_samples, split=a.split,
-                    coarse_only=True, amodal_completer=a.amodal_completer, oracle=a.oracle)
+                    coarse_only=True, amodal_completer=a.amodal_completer, oracle=a.oracle,
+                    geometry=a.geometry, geometry_cache=a.geometry_cache,
+                    silhouette=a.silhouette, proxy_carve=a.proxy_carve,
+                    est_labels=a.est_labels, reveal=a.reveal, cfg=_calibration_cfg(a))
         return
     if a.mode == "inspect_geometry":
         inspect_geometry(a.data_dir, a.output_dir, split=a.split, n_samples=a.n_samples,
@@ -9304,12 +12571,18 @@ def main():
                          fit_n=a.fit_n, variants=not a.no_variants,
                          depth_model=a.depth_model, seg_model=a.seg_model,
                          edge_taus=a.edge_taus, edge_base=a.edge_base,
-                         depth_crossfit=a.depth_crossfit)
+                         depth_crossfit=a.depth_crossfit, depth_dir=a.depth_dir)
+        return
+    if a.mode == "precompute_geometry":
+        precompute_geometry(a.data_dir, a.geometry_cache, splits=tuple(a.splits),
+                            depth_crossfit=a.depth_crossfit, n_samples=a.n_samples,
+                            seg_crossfit=a.seg_crossfit,
+                            workers=a.workers)
         return
     if a.mode == "export_band":
         export_band(a.data_dir, a.output_dir, n=a.n, select_seed=a.select_seed,
                     split=a.split, band=a.band, amodal_completer=a.amodal_completer,
-                    frames=a.frames)
+                    frames=a.frames, size=tuple(a.size))
         return
     if a.mode == "diagnose_external":
         diagnose_external(a.data_dir, a.band_manifest, a.external_dir, a.output,
@@ -9319,11 +12592,54 @@ def main():
         real_photo(a.image, a.checkpoints, a.inputs_dir, a.output_dir, names=a.names,
                    camera_height=a.camera_height, pivot_m=a.pivot_m, frames=a.frames,
                    seed=a.seed, num_inference_steps=a.num_inference_steps,
-                   mixed_precision=a.mixed_precision, pretrained_model=a.pretrained_model)
+                   mixed_precision=a.mixed_precision, pretrained_model=a.pretrained_model,
+                   prov_decoder=a.prov_decoder, gen3c_inputs_dir=a.gen3c_inputs_dir,
+                   flash3d_pairs_dir=a.flash3d_pairs_dir, depth_dir=a.depth_dir,
+                   depth_as_is=a.depth_as_is, only_moves=a.moves)
+        return
+    if a.mode == "real_photos":
+        real_photos(a.image_dir, a.checkpoints, a.inputs_dir, a.output_dir, names=a.names,
+                    camera_height=a.camera_height, seed=a.seed,
+                    exclude=list(a.exclude or []) + read_name_list(a.exclude_file),
+                    depth_ruler=a.depth_ruler, depth_edge_tau=a.depth_edge_tau,
+                    depth_fallback=a.depth_fallback, proxy_carve=not a.no_proxy_carve,
+                    limit=a.limit, amodal_completer=a.amodal_completer,
+                    num_inference_steps=a.num_inference_steps,
+                    mixed_precision=a.mixed_precision, pretrained_model=a.pretrained_model)
+        return
+    if a.mode == "real_stereo":
+        enames = a.external_names or [Path(d).name for d in a.external_dirs]
+        if len(enames) != len(a.external_dirs) or len(set(enames)) != len(enames):
+            raise SystemExit(f"--external_names must give one distinct name per --external_dirs "
+                             f"folder, got {enames}")
+        real_stereo(a.pairs_dir, a.checkpoints, a.output_dir, names=a.names, seed=a.seed,
+                    num_inference_steps=a.num_inference_steps,
+                    mixed_precision=a.mixed_precision, pretrained_model=a.pretrained_model,
+                    limit=a.limit, camera_height=a.camera_height, depth_ruler=a.depth_ruler,
+                    externals=dict(zip(enames, a.external_dirs)), prov_decoder=a.prov_decoder,
+                    levers={k: getattr(a, k) for k in OBJECT_LEVER_FIELDS},
+                    depth_dir=a.depth_dir, depth_as_is=a.depth_as_is, keep_seen=a.keep_seen,
+                    depth_scale=a.depth_scale, seen_blur=a.seen_blur, subset=a.subset,
+                    mean_of=a.mean_of)
+        return
+    if a.mode == "ped_check":
+        ped_check(a.runs, a.whos, a.output)
+        return
+    if a.mode == "stereo_cityscapes":
+        stereo_from_cityscapes(a.left, a.right, a.out, split=a.split, camera_root=a.camera,
+                               limit=a.limit)
         return
     if a.mode == "real_photo_figure":
+        ext = {}
+        for kv in a.externals:
+            n, _, d = kv.partition(":")
+            if not n or not d:
+                raise SystemExit(f"--externals: '{kv}' is not name:folder")
+            ext[n] = d
         real_photo_figure(a.inputs_dir, a.output_dir, a.output, external_dir=a.external_dir,
-                          external_name=a.external_name)
+                          external_name=a.external_name, externals=ext, keep_seen=a.keep_seen,
+                          seen_externals=a.seen_externals, seen_telea=a.seen_telea,
+                          columns=a.columns)
         return
     if a.mode == "eval_all" and not (a.checkpoint or a.external_dir):
         raise SystemExit("eval_all needs --checkpoint, or --external_dir with --band_manifest")
@@ -9344,12 +12660,18 @@ def main():
                                                  ("real_depth_ruler_m", "depth_ruler"),
                                                  ("real_depth_global_scale", "depth_global_scale"),
                                                  ("real_depth_edge_tau", "depth_edge_tau"),
-                                                 ("depth_crossfit_dir", "depth_crossfit"))}
+                                                 ("depth_crossfit_dir", "depth_crossfit"),
+                                                 ("seg_crossfit_dir", "seg_crossfit"),
+                                                 ("depth_dir", "depth_dir"))}
     if any(v is not None for v in calib.values()):         # --image commands, eval_all
         img_cfg = Config()
         for k, v in calib.items():
             setattr(img_cfg, k, v)
         common["cfg"] = img_cfg
+    if getattr(a, "prov_decoder", None):                   # 23 Nov; load_bundle attaches it
+        common.setdefault("cfg", Config()).prov_decoder = a.prov_decoder
+    if getattr(a, "actor_ttf_steps", 0) or getattr(a, "no_obj_ref", False):   # 24 Nov, the object levers
+        _object_levers_onto(common.setdefault("cfg", Config()), a)
 
     if a.mode == "eval_provenance":
         eval_provenance(a.checkpoint, a.data_dir, a.output,
@@ -9361,9 +12683,14 @@ def main():
                  max_step_deg=a.max_step_deg, max_step_m=a.max_step_m,
                  seed=a.seed, band_manifest=a.band_manifest,
                  external_dir=a.external_dir, external_name=a.external_name,
-                 geometry=a.geometry, geometry_cache=a.geometry_cache, **common)
+                 geometry=a.geometry, geometry_cache=a.geometry_cache,
+                 est_labels=a.est_labels, mean_of=a.mean_of,
+                 fuse_scene=a.fuse_scene, fuse_mode=a.fuse_mode, **common)
     elif a.mode == "eval_amodal":
-        eval_amodal(a.checkpoint, a.data_dir, a.output, n_samples=a.n_samples, **common)
+        eval_amodal(a.checkpoint, a.data_dir, a.output, n_samples=a.n_samples,
+                    geometry=a.geometry, geometry_cache=a.geometry_cache,
+                    silhouette=a.silhouette, proxy_carve=a.proxy_carve,
+                    est_labels=a.est_labels, reveal=a.reveal, **common)
     elif a.mode == "eval_identity":
         eval_identity(a.checkpoint, a.data_dir, a.output,
                       n_samples=a.n_samples,

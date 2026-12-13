@@ -1,119 +1,38 @@
 """
-Pipeline 2, compositional / cycle-consistent backbone  ("SceneLift-C")
-=====================================================================
-A THIRD refinement backend, sibling to pipeline2_controlnet.py. Same
-upstream as everything else in this project (CARLA collection,
-CARLADataset, SceneParser / PersonModule / VehicleModule /
-BackgroundModule / SceneGraph / CoarseRenderer via CoarseBatchBuilder,
-the on-disk coarse-render cache, the frozen SD1.5 VAE+UNet, the UNet LoRA
-adapter). Only what happens AFTER the coarse render is different -- again
-a model swap, not a pipeline rewrite.
+Pipeline 2, compositional backend ("SceneLift-C")
+=================================================
+A refiner on frozen Stable Diffusion 1.5, sibling to pipeline2_controlnet.py.
+Same upstream (CARLADataset, the scene lift and CoarseRenderer through
+CoarseBatchBuilder, the on-disk coarse-render and VAE-latent caches, the UNet
+LoRA / up-block adapter) and the same ControlNet branch on the coarse render.
+What it adds is an OBJECT stream:
 
-WHY A THIRD BACKEND
--------------------
-pipeline2_controlnet.py plateaued the same way across ~290 epochs and 3
-loss configurations: the same generic hallucinated "downtown" layout for
-every validation input. The delta-sensitivity probe and the ControlNet
-residual check BOTH came back positive -- neither conditioning path is
-dead -- and even a rank-16 UNet LoRA (still climbing at epoch 200) hasn't
-moved the sample grid. The remaining explanation is structural: a single
-monolithic ControlNet on a flat coarse render, trained only to regress
-one CARLA target view under an averaged noise-MSE, has no pressure to do
-anything other than paint a plausible street.
+  * AmodalAssetEncoder: each person / vehicle of the source photo is encoded
+    once, from its own crop and pose, into a small grid of tokens.
+  * SceneComposer: the cross-attention sequence is [background | camera move |
+    actor tokens], each actor tagged with where the move puts it in the target
+    view and with its depth order there.
+  * Grounded tokens (SLConfig.grounded_tokens): an actor's tokens are visible
+    only to the latent cells of its target-view box, in the UNet and the
+    ControlNet (ActorRegion / GroundedAttnProcessor).
+  * UncertaintyHead: a per-pixel log-variance, trained by a beta-NLL.
 
-This backend attacks that structurally, using the ONE asset this project
-has that none of the reviewed NVS papers (SAMPLING / SplatDiff /
-PointmapDiff / Multimodal-NVS / AnySplat / Wonder3D) have: an explicit,
-per-instance scene graph of amodal 3D objects. Four deliberately
-non-paper ideas, combined:
+Training is the paired epsilon loss plus ControlNet's known-region term
+(SLConfig.w_recon). RECIPE=parity in pipeline2_compositional.sbatch is the
+recipe every reported number uses.
 
-  (A) Amodal per-object appearance codes (AmodalAssetEncoder). Each actor
-      (person / vehicle) in the source frame is encoded ONCE, from its
-      source crop + coarse pose, into a small set of tokens meant to
-      stand for that object's WHOLE appearance -- not just its visible
-      pixels. The same code is used to render that actor into any target
-      view, so cross-view identity is structural, not something a video
-      prior is asked to preserve. (Contrast Wonder3D: isolated objects on
-      a white background, never composited into a scene under occlusion.)
-
-  (B) Scene-graph-conditioned composition (SceneComposer). Instead of one
-      flat conditioning image, the diffusion UNet's cross-attention
-      sequence is assembled compositionally: [background token, camera-
-      delta tokens, then per-actor asset tokens each tagged with its
-      projected target-view location and its depth-rank from
-      SceneGraph.get_depth_order]. A small transformer lets the actors
-      see each other before the frozen UNet does. (No reviewed paper
-      conditions on a 3D scene graph; this is the layout-to-image idea
-      fused with camera-consistent NVS.)
-
-  (C) Compositional cycle + equivariance training (this file's Trainer).
-      The paired-CARLA diffusion loss becomes an ANCHOR, not the whole
-      diet. The main pressure is self-supervised and geometric:
-        identity     G(A, delta=0)            approx  A
-        inverse      G(G(A, +delta), -delta)  approx  A   (co-visible part)
-        composition  G(G(A, d1), d2)          approx  G(A, d1 compose d2)
-      These run with the ControlNet spatial residuals ZEROED, so viewpoint
-      can only flow through the compositional token stream -- which is
-      exactly the path at risk of being ignored. Because none of the
-      three needs a ground-truth target view, they also train on UNPAIRED
-      REAL street photos (RealStreetDataset), directly attacking this
-      project's stated core limitation ("no real training data").
-
-  (D) Calibrated uncertainty (UncertaintyHead). A per-pixel log-variance
-      head, trained with a beta-NLL against the CARLA target where one
-      exists, so the model reports what it KNOWS vs. what it INVENTED.
-      eval_perception reports AUSE, a sparsification metric none of the
-      six papers use.
-
-Framing (for the write-up, not code): eval_perception runs a frozen
-off-the-shelf detector on generated vs. real novel views and reports
-detection consistency -- repositioning the contribution from "lower FID"
-to "3D-consistent enough to be useful for downstream perception".
-
-Install:
-  pip install diffusers accelerate peft
-  # eval_perception additionally wants torchvision detection weights
-  # (downloaded on first use; pre-cache on a login node if compute nodes
-  # are offline).
+Removed 2026-11-14, none of it part of that recipe (the code as it was is in
+_archive/2026-11-14/code_before_cleanup): the identity / inverse / composition
+consistency terms, the unpaired real-photo stream and its discriminator, the
+pixel and perceptual terms, the token-route amodal supervision (AmodalDecoder,
+--amodal_dir, probe_amodal: job 66229640, about -1.5 dB), probe_equivariance
+and eval_perception.
 
 Usage:
-  # Train (CARLA anchor only -- no real images needed to start)
-  python pipeline2_compositional.py train --data_dir ./carla_data \\
-      --output_dir ./checkpoints_comp
-
-  # Train with the unpaired-real stream too
-  python pipeline2_compositional.py train --data_dir ./carla_data \\
-      --output_dir ./checkpoints_comp --real_dir ./real_street
-
-  # Resume
-  python pipeline2_compositional.py train --data_dir ./carla_data \\
-      --output_dir ./checkpoints_comp --resume ./checkpoints_comp/checkpoint_epoch0010.pt
-
-  # Falsifiable anti-plateau check: does the compositional conditioning
-  # actually behave compositionally? (no retraining)
-  python pipeline2_compositional.py probe_equivariance --checkpoint ./checkpoints_comp/best.pt \\
-      --data_dir ./carla_data
-
-  # Perception-consistency eval + uncertainty calibration (AUSE)
-  python pipeline2_compositional.py eval_perception --checkpoint ./checkpoints_comp/best.pt \\
-      --data_dir ./carla_data
-
-  # Single-image inference (novel view + uncertainty map)
-  python pipeline2_compositional.py infer --checkpoint ./checkpoints_comp/best.pt \\
-      --image street.jpg --delta_pitch 10 --delta_yaw 30 --delta_height 1
-
-NOTE on testing: like pipeline2_controlnet.py's first version, this file
-was written WITHOUT a live diffusers/GPU environment to run it against.
-The diffusers calls mirror pipeline2_controlnet.py's already-working
-usage exactly (same controlnet(...)/unet(...) signatures, same
-add_noise/alphas_cumprod/prediction_type handling, same
-accelerator/autocast/checkpoint pattern). What is genuinely NEW and
-unproven here is the compositional conditioning path, the cycle /
-equivariance losses, and the real-image stream -- treat the first run as
-a smoke test: --num_epochs 3, then read probe_equivariance and the sample
-grid before committing to a long run. The decode-based loss terms
-(cycle-pixel, NLL) are gated to run every --heavy_every steps so a first
-run isn't dominated by VAE decodes.
+  python pipeline2_compositional.py train --data_dir ./carla_data --output_dir ./checkpoints_comp
+  python pipeline2_compositional.py train ... --resume ./checkpoints_comp    # its newest checkpoint
+  python pipeline2_compositional.py infer --checkpoint ./checkpoints_comp/best.pt --image street.jpg
+Evaluation lives in pipeline2_provenance.py.
 
 Author: Vishnu
 """
@@ -122,7 +41,6 @@ import os
 import json
 import math
 import time
-import glob
 import random
 import hashlib
 import argparse
@@ -138,7 +56,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader
 
 from diffusers import ControlNetModel, UniPCMultistepScheduler
 from accelerate import Accelerator
@@ -149,6 +67,11 @@ from pipeline2_carla_v2 import (
     apply_saved_frontend,
     enable_amodal_completer,
     check_resume_frontend,
+    # 2026-11-11: --geometry estimated, the retrain on the estimators' maps.
+    add_geometry_args,
+    enable_estimated_geometry,
+    add_renderer_args,
+    enable_proxy_carve,
     CARLADataset,
     Pipeline2,
     CoarseBatchBuilder,
@@ -183,16 +106,12 @@ from pipeline2_controlnet import (
     build_known_anchor,
 )
 
-# Amodal ground truth (paper-plan option 3) -- numpy + cv2 only. Collected by
-# amodal_capture.py; read here only when a run is given --amodal_dir.
-from amodal_data import (AMODAL_FILE, AmodalGate, load_amodal, encoder_target,
-                         target_view_composite, target_view_target, hidden_fraction)
-
 logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
 log = logging.getLogger(__name__)
 
 SCENE_SCALE_M = 20.0                       # rough normaliser for 3D positions
 CROP_RES = 64                             # actor crop side fed to the asset encoder
+VAL_X0_T_MAX = 100                        # validate(): a one-step x0 means something only at low noise
 # FLIP_KEY_SUFFIX (imported above) is appended to a sample's name for rows
 # that _flip_aug mirrored, so the VAE-latent cache stores and serves a
 # SEPARATE latent for the mirrored target. See _flip_aug for job 63750583.
@@ -209,51 +128,16 @@ class SLConfig:
     n_tok_bg:        int = 1
     n_tok_delta:     int = 2
     n_tok_actor:     int = 3
+    # 0 (2026-11-16) = no transformer: each token is passed through as its
+    # encoder made it. With no grounding and no depth rank, that is Neural
+    # Assets' token design (appearance + target pose per object, no ordering,
+    # no interaction): the SPRINT 4 baseline. CLI: --composer_depth.
     composer_depth:  int = 3
     composer_heads:  int = 8
 
     # Loss weights
     w_anchor:   float = 1.0      # paired CARLA diffusion loss (epsilon-MSE)
-    w_identity: float = 0.5      # G(A, 0) ~= A
-    w_inverse:  float = 0.5      # G(G(A,+d), -d) ~= A
-    # w_compose 0.5 -> 0.05. Job 62970486 (100 epochs): train_equiv ROSE
-    # 0.076 -> 0.283 (3.7x) over the run and then sat there, ending as
-    # **58% of train_total** while the anchor -- the only term tied to
-    # ground truth -- was 18%. Rising is arguably correct behaviour (as the
-    # model stops being trivially delta-invariant, the sequential and
-    # one-shot paths genuinely diverge), but it compares two MODEL outputs
-    # with no ground-truth anchor, so its cheapest minimiser is to make G
-    # delta-invariant again -- i.e. at this weight it is an active pull
-    # BACK toward the mode collapse the run just escaped. This is the same
-    # failure as the ControlNet backend's lambda_recon=0.5: an uncalibrated
-    # auxiliary term dominating the real objective.
-    w_compose:  float = 0.05
-    w_adv:      float = 0.1      # generator-side realism (real stream only)
     w_nll:      float = 0.05     # uncertainty beta-NLL (CARLA only, gated)
-    # Pixel-space anchor (NEW, job 62970486 follow-up). Until now EVERY term
-    # was latent MSE -- the model had no pixel supervision at all, which is
-    # exactly the recipe for the hazy/washed-out look of epoch-100 samples.
-    # These two decode the low-t x0 estimate and score it against tgt_rgb.
-    # Rescaled after job 63136347 logged the raw values: percep sits at
-    # ~1.32 raw vs the anchor's ~0.030, so w_percep=0.5 made it ~5.5x the
-    # anchor's duty-adjusted gradient share. Third time this project has
-    # shipped an uncalibrated auxiliary term (lambda_recon=0.5, w_compose=0.5,
-    # now this) -- which is why train_epoch now LOGS each term's weighted
-    # share of the total instead of only its raw value.
-    #
-    # OFF BY DEFAULT since 2026-10-03: these two terms WERE the blur. The v4
-    # run (64114659, 2.0 / 0.15, 54% of the gradient budget) sampled at
-    # sharpness 0.21 / 0.24 / 0.25 at epochs 5 / 10 / 15 and never recovered
-    # (0.24 at epoch 100; the ControlNet baseline sits at 1.0-1.2). The
-    # diagnostic 64325460 changed only these two weights (to 0) and the LR
-    # schedule (constant): 1.47 / 1.55 / 1.54 at the same epochs, and the
-    # blur-penalised sampled VGG distance within 2% of ControlNet at the same
-    # epoch (2.10 vs 2.06 at 15). Both terms score a ONE-STEP x0 estimate,
-    # which is the conditional mean -- i.e. blurry by construction -- so
-    # rewarding it pulls the sampler toward the mean. Kept as switches for the
-    # record; 64114659's checkpoints carry the old values in ck["slc"].
-    w_pixel:    float = 0.0      # L1 on the decoded low-t x0; was 2.0 (raw ~0.067)
-    w_percep:   float = 0.0      # VGG16 perceptual on the same; was 0.15 (raw ~1.32)
     beta_nll:   float = 0.5      # beta-NLL exponent (0.5 avoids NLL under-fit)
 
     # UNet LoRA rank. OWNED HERE, not read from pipeline2_carla_v2.Config --
@@ -281,26 +165,8 @@ class SLConfig:
     unet_unfrozen_lr: float = 1e-5        # = Config.unet_unfrozen_lr (the baseline's)
 
     # Schedule / gating
-    heavy_every:    int = 4      # run decode-based terms (pixel, NLL) 1 step in N
-    real_frac:      float = 0.5  # fraction of steps drawn from the real stream
+    heavy_every:    int = 4      # run the uncertainty NLL term 1 step in N
     hole_pixel_weight: float = 0.3   # mirror Config's; anchor loss reuse
-    consistency_t_max: int = 250  # cap on the sampled timestep for the
-                                  # identity/equivariance/inverse terms -- see
-                                  # _pred's t_max docstring (job 62917472: those
-                                  # terms were flat, dominated by high-t sampling
-                                  # noise, over the first 3-epoch run).
-    # The three consistency terms cost ~4 of the ~6 UNet forwards per step,
-    # which is why job 62970486 ran at ~20.4 min/epoch vs the ControlNet
-    # backend's 5.6. Running them 1 step in N cuts the average to ~2.5
-    # forwards/step for almost no signal loss (they are slow-moving
-    # regularisers, not the primary objective).
-    consistency_every: int = 4
-    # ...and ramp their weight in over the first N epochs. Job 62970486's
-    # equiv term exploded during epochs 1-6, exactly while the model was
-    # still delta-invariant and the term was therefore trivially satisfiable
-    # in the wrong direction. Let the anchor establish input-dependence
-    # first, then start asking for consistency.
-    consistency_warmup_epochs: int = 10
 
     # LEARNING-RATE SCHEDULE. The old code hard-wired
     # ExponentialLR(gamma=Config.lr_decay=0.95) stepped ONCE PER EPOCH, and
@@ -319,13 +185,6 @@ class SLConfig:
     #   exponential -- the old behaviour, kept only for reproducing old runs.
     # Stepped PER BATCH (smoother than per-epoch) and rebuilt fresh every run
     # -- see _build_lr_sched / load_checkpoint.
-    # The pixel/perceptual term decodes a SINGLE-STEP x0 estimate. At
-    # t=250 that estimate still carries a lot of error, so the perceptual
-    # gradient is mostly measuring irreducible sampling noise -- which is
-    # why job 63231002's raw_percep sat at ~1.42 for 200 epochs with a
-    # healthy LR while eating ~40% of the gradient budget. Tighter than
-    # consistency_t_max so decode(pred_x0) is actually close to tgt.
-    pixel_t_max: int = 100
 
     # REAL sampled-quality eval. val_psnr_x0 was computed from _pred with NO
     # t_max, i.e. t ~ U(0,1000) -- at high t the x0 estimate is nearly pure
@@ -409,85 +268,6 @@ class SLConfig:
     abl_no_depth_rank: bool = False     # actor tokens without the depth-order embedding
     abl_source_labels: bool = False     # conditioning labels from the SOURCE view, not the rendered target view
 
-    # AMODAL SUPERVISION (paper-plan option 3, 2026-10-05). Until now nothing
-    # made AmodalAssetEncoder amodal: it sees only the visible crop, the pose's
-    # is_occluded slot was a constant 0, and the cycle/inverse terms that were
-    # supposed to force amodality denoise a lightly-noised copy of the SOURCE
-    # (t <= consistency_t_max), which a camera-ignoring model passes. These
-    # terms supervise it directly with simulator ground truth no real dataset
-    # has: every actor re-rendered with everything in front of it removed
-    # (amodal_capture.py / amodal_data.py).
-    #
-    # INERT unless the run is given --amodal_dir (sets amodal_on): a SEPARATE
-    # dataset whose samples feed ONLY the two terms below. The anchor and every
-    # other term still see exactly --data_dir, so a plain run and an amodal run
-    # differ by the amodal supervision AND the extra pairs and steps it rides
-    # on -- amodal_plain (below) holds those equal without the hidden parts.
-    #   amod_enc  the asset CODE must reproduce the actor's whole appearance in
-    #             the source view through a small training-only decoder
-    #             (AmodalDecoder), hidden pixels up-weighted. Encoder-side: the
-    #             information has to be IN the code.
-    #   amod_tgt  the generator must USE it: the target view with one actor
-    #             brought to the front (its amodal re-render pasted over the real
-    #             target), that actor's region blanked to "hole" in the
-    #             conditioning so its appearance can only come through its
-    #             token, its depth rank set to 0. Epsilon-MSE over the FULL
-    #             timestep range in latent space, masked to the actor --
-    #             deliberately NOT the low-t one-step-x0 form of the cycle terms
-    #             (at t <= 250 the answer is still in the noisy input, which is
-    #             part of why those terms are inert) and NOT a decoded-pixel loss
-    #             (job 64325460: pixel-space x0 losses were the blur).
-    # amodal_cue fills pose[6] (is_occluded, constant 0 until now) with the
-    # fraction of the actor's outline that touches something nearer or the
-    # frame edge -- computable on real photos from estimated depth, so the
-    # encoder can tell a whole actor from a cut-off one. It changes the
-    # encoder input for EVERY term, so it is its own switch.
-    amodal_on: bool = False
-    amodal_cue: bool = False
-    w_amodal_enc: float = 0.05     # first guess: check its share in the loss composition
-    w_amodal_tgt: float = 0.5      # ditto
-    amodal_every: int = 2          # run both terms 1 step in N
-    amodal_hidden_weight: float = 3.0   # weight of hidden (never-observed) pixels vs visible
-    amodal_controlnet_off: bool = False # amod_tgt without ControlNet (token-only routing)
-    amodal_min_psnr: float = 24.0  # AmodalGate: re-render vs original on the visible part
-    # OCCLUSION-AWARE ENCODER INPUT (2026-10-06). The plain crop is the RGB of
-    # the actor's VISIBLE box: for a pedestrian whose legs are behind a car,
-    # the box ends where the car begins, so the encoder never sees the car and
-    # cannot tell "cut off" from "small". amodal_crop adds two channels -- the
-    # actor's visible mask and "something nearer than the actor, or outside
-    # the frame" -- over the visible box grown by amodal_context about its
-    # centre (context_crop). Both are computable from a real photo's
-    # estimated depth. Changes the encoder's first conv (3 -> 5 channels), so
-    # it is its own switch, saved in the checkpoint and resume-guarded.
-    amodal_crop: bool = False
-    amodal_context: float = 1.4
-    # VIEW-CONSISTENT CODE (2026-10-06). The pitch is "one code = the whole
-    # actor, rendered into any view" (idea A). AmodalDecoder is conditioned on
-    # (camera move, actor pose) and must ALSO rebuild the actor's whole
-    # appearance in the TARGET view from the SOURCE code -- including parts no
-    # pixel of the source photo showed. Weight of that part within amod_enc;
-    # 0 = source view only.
-    amodal_view_weight: float = 0.5
-    # EXTRA-DATA CONTROL (2026-10-06). The amodal arm is not data-matched:
-    # every amodal_every-th step it trains on one more batch, drawn from the
-    # amodal pairs, so a win could be "more pictures, more steps" rather than
-    # the hidden parts. amodal_plain keeps that stream, its sampler, the actor
-    # amod_tgt picks, that term's pixels and weights, and the step count -- but
-    # the target is the REAL target view with its own conditioning and depth
-    # ranks (nothing composited, nothing blanked), and amod_enc is off. No
-    # hidden-part ground truth reaches the model. Needs --amodal_dir; sbatch
-    # AMODAL=data (which also turns on the occlusion-aware inputs, as AMODAL=1).
-    amodal_plain: bool = False
-    # How amod_tgt averages its masked error (2026-10-15). "mask" (default,
-    # every run so far): over the actor's own dilated mask -- a few latent
-    # cells for a typical person, so with a loss VALUE like the anchor's it
-    # pushes each of those cells ~4096/mask times harder than the anchor
-    # pushes a cell, and its gradient can dominate the step (and the shared
-    # clip_grad_norm). Likely cause of the extra-data control's -2 dB
-    # (64893406). "frame": summed over the mask, divided by ALL latent cells
-    # -- the anchor's per-cell weight. The gradient table shows which is which.
-    amodal_tgt_norm: str = "mask"
-
     # PARITY WITH THE CONTROLNET BASELINE (2026-10-15). A line-by-line read of
     # the two trainers found recipe differences the "what still differs" list
     # (consistency terms, batch, LR, tokens) never had. Each switch below
@@ -528,7 +308,7 @@ class SLConfig:
     # measured (snapshot of the accumulated grads before its backward, norm of
     # the difference after), and the pre-clip total norm and how often
     # clip_grad_norm(1.0) engaged are logged every step. Keep it a multiple of
-    # consistency_every / heavy_every / amodal_every so every term is probed.
+    # heavy_every so every term is probed.
     grad_probe_every: int = 20
 
     # TRAINING-PATH FIXES (2026-10-15, second review). mask_pad_tokens and
@@ -581,8 +361,7 @@ class SLConfig:
     #     embedding), n_tok_actor = g*g; with region_subgrid each token is
     #     grounded on its own cell of the box (top-left token -> top-left of
     #     the box).
-    # Needs the consistency terms OFF (their synthetic moves have no target
-    # boxes) and no --real_dir; torch.compile is skipped (custom processor).
+    # torch.compile is skipped (custom processor).
     grounded_tokens: bool = False
     actor_tok_grid: int = 0
     region_subgrid: bool = True
@@ -635,18 +414,77 @@ class SLConfig:
     # a run with it on. Never applied in validate()/eval. Saved in ck["slc"]; a
     # resume may not change it. 0 = off.
     actor_dropout_p: float = 0.0
-    # Cap the batch for the grad-enabled VAE decode in the pixel term (a
-    # full batch-8 decode with gradients is what OOM'd job 62908990).
-    pixel_subbatch: int = 4
 
-    # Synthetic delta sampling (degrees / metres) for the cycle/equiv terms
-    # and the real stream. Wider than Config's tightened CARLA collection
-    # range on purpose: the whole point of the self-supervised terms is that
-    # they don't need a matching ground-truth target, so they can push the
-    # model toward the ~60 deg target regime the paired data doesn't cover.
-    syn_pitch_max:  float = 35.0
-    syn_yaw_max:    float = 55.0
-    syn_height_max: float = 4.0
+    # WHOLE-ACTOR CROPS (2026-11-14): what the asset encoder is shown.
+    #   "box"    every run before: the RGB of the actor's VISIBLE box, stretched
+    #            to CROP_RES. For a person whose legs a car hides, that crop
+    #            holds the car where the legs should be, and its cells no longer
+    #            line up with the cells of the WHOLE-body box the tokens are
+    #            grounded on (target_box's hidden_xy).
+    #   "whole"  the actor alone over its whole box: the photo where it is
+    #            visible, the completer's texture where it is hidden (people,
+    #            Config.amodal_completer), nothing else -- plus its mask as a
+    #            4th channel, and pose[6] = the share of it that was completed.
+    #            With a token grid, each token then describes the part of the
+    #            body that its cell of the target box covers, seen or hidden:
+    #            the hidden appearance reaches the image through the grounded
+    #            tokens, also where the coarse render's depth test lost it (on
+    #            val only 29% of the hidden pixels a move uncovers show the
+    #            completion; README 7.2).
+    # Changes the encoder's first conv (3 -> 4 channels): saved in ck["slc"],
+    # a resume may not change it.
+    actor_crop: str = "box"
+
+    # ACTOR-FOCUSED TRAINING (2026-11-14, method only: both use the actors'
+    # target-view boxes, which a model without actors does not have).
+    #   actor_loss_weight  w > 0: the epsilon loss on the latent cells an actor's
+    #       target box touches is weighted (1 + w) times a background cell's,
+    #       before the weights are renormalised to mean 1. People and vehicles
+    #       are a few percent of a street frame, so an unweighted mean barely
+    #       sees them; the per-actor rows are what the method is judged on.
+    #   actor_blank_p  with this probability per training row, ONE of its actors
+    #       has its target box turned into a hole in the ControlNet image
+    #       (coarse RGB 0, hole 1, labels = the actor's class). The coarse render
+    #       already shows every visible actor, so the model had no reason to
+    #       read the tokens (the 2026-10-15 probe: "barely used"); here the
+    #       actor can ONLY come from its tokens, as a hidden part does that the
+    #       render's depth test lost. The loss keeps the ORIGINAL hole map, so
+    #       the blanked cells count as known ones. Never at validation or
+    #       inference. Inert under abl_no_actor_tokens.
+    # Both change the training distribution: saved in ck["slc"], a resume may
+    # not change them. 0 = off, every run before.
+    actor_loss_weight: float = 0.0
+    actor_blank_p: float = 0.0
+    # 29 Nov 2026 (warpback.py, plan PUSH h): REAL photos' warp-back rows.
+    #   warpback_dir  warpback.py prepare's folder: each sample is a real photo's
+    #       own render with the pixels a drawn camera cannot see blanked as holes,
+    #       the photo itself as the target.
+    #   warpback_frac  the share of training steps that take a warp-back batch
+    #       instead of a CARLA one (the epoch length stays the CARLA loader's).
+    #       Their loss counts every valid cell once, holes included (CARLA's
+    #       hole_pixel_weight is not applied), with no recon term, no flip and no
+    #       NLL step. A resume may not change warpback_frac. "" / 0 = CARLA only.
+    warpback_dir: str = ""
+    warpback_frac: float = 0.0
+    # OBJECT ADAPTER (9 Dec 2026, plan PUSH l). adapter_base = a trained ControlNet
+    # BASELINE checkpoint (pipeline2_controlnet.py's; a file -- the sbatch turns a
+    # folder into its latest epoch). Set, the model is that baseline, FROZEN
+    # (ControlNet, UNet LoRA + up_blocks, its camera tokens, all with their EMA
+    # weights), plus the object stream through a second, box-grounded
+    # cross-attention in every cross-attention layer whose output is added through
+    # a per-channel gate that starts at zero (GatedActorAttnProcessor). At step 0
+    # the model IS the baseline; its unconditional branch stays the baseline's;
+    # outside the actor boxes the cross-attention stays the baseline's. Trains the
+    # composer, the adapter's maps and gates (at adapter_gate_lr_mult x the lr).
+    # Needs grounded_tokens. A resume may not change it. "" = off, every run before.
+    adapter_base: str = ""
+    adapter_gate_lr_mult: float = 10.0
+    # The person layers (amodal_layers) and the who-hides-whom head
+    # (w_visibility) were here from 14 to 16 Nov 2026. They lost their
+    # declared readings (SPRINT 3's R1: +0.01 dB on people, and the head's
+    # masks were half as good as the render's own instance map) and were
+    # deleted. Commit ab579f5 has them; a checkpoint trained with either
+    # is refused by refuse_pruned (below).
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -654,95 +492,11 @@ class SLConfig:
 # ─────────────────────────────────────────────────────────────────────────────
 def syn_move(d: Tuple[float, float, float]) -> CameraMove:
     """A synthetic (pitch_down_deg, yaw_right_deg, lift_m) rotate-and-lift
-    triple -- what the sample_syn_* helpers below draw -- as a CameraMove.
+    triple as a CameraMove.
     Encode with .encode(cfg); the renderer and extract_actor_assets take the
     CameraMove itself. (The old encode_/decode_delta_deg pair duplicated the
     5-value encoding, and decoded it with asin.)"""
     return CameraMove.from_pitch_yaw_height(d[0], d[1], d[2], move_type="synthetic")
-
-
-def compose_delta_deg(d1: Tuple[float, float, float],
-                      d2: Tuple[float, float, float],
-                      slc: SLConfig) -> Tuple[float, float, float]:
-    """
-    Small-angle composition of two sequential camera moves. Exact
-    composition is R2@R1 / t2 + R2@t1, but the token encoding only needs a
-    CONSISTENT scalar composition for the equivariance regulariser, and
-    SceneGraph.get_depth_order already small-angle-approximates rotation
-    the same way -- so pitch/yaw/height simply add.
-
-    NO CLAMPING. This used to clamp the sum back into the sampling range, and
-    that quietly broke the term it exists to serve. _compose_loss pushes the
-    SEQUENTIAL path G(G(A,d1),d2) toward the ONE-SHOT path G(A, d1 o d2); if
-    the composition is clamped, the one-shot target is a DIFFERENT CAMERA than
-    the sequential path actually reached, so the loss is training toward an
-    inconsistency. Measured against the real sample_syn_delta distributions,
-    that happened on 68% of samples -- height alone clamps 50% of the time,
-    because two draws from U(0, 4) exceed 4 half the time.
-    
-    It also offers a simpler explanation for job 62970486's train_equiv RISING
-    0.076 -> 0.283 and ending as 58% of total loss than the one in SLConfig's
-    w_compose comment ("its cheapest minimiser is to make G delta-invariant").
-    A target that is unreachable for two thirds of samples has an irreducible
-    floor, and that floor GROWS as the model becomes genuinely delta-sensitive
-    and the two paths start to differ. w_compose was cut 0.5 -> 0.05 on the
-    strength of that reading; if the clamp was the real cause, the weight was
-    the wrong knob and the method's most distinctive loss has been running at
-    a tenth strength for the wrong reason. Worth re-testing w_compose after
-    this.
-
-    The composed move can exceed syn_*_max, which is correct: it is the
-    camera the sequential path genuinely arrives at, and CameraMove.encode's
-    sin/cos encoding handles any angle.
-
-    Triples are (pitch_down_deg, yaw_right_deg, lift_m); see syn_move.
-    """
-    p = d1[0] + d2[0]
-    y = d1[1] + d2[1]
-    h = d1[2] + d2[2]
-    return p, y, h
-
-
-def sample_syn_delta_pair(slc: SLConfig
-                          ) -> Tuple[Tuple[float, float, float],
-                                     Tuple[float, float, float]]:
-    """
-    Two synthetic camera moves whose COMPOSITION is still inside the sampling
-    range -- so compose_delta_deg can add them exactly, with no clamp, and the
-    one-shot target G(A, d1 o d2) is both reachable by the sequential path AND
-    a camera the model was trained on.
-
-    This replaces "sample two independently, then clamp the sum". Clamping
-    made the equivariance target a different camera than the sequential path
-    reached on 68% of samples (height alone clamps half the time: two draws
-    from U(0,4) exceed 4 with probability 1/2). Simply dropping the clamp
-    instead would fix reachability but push the one-shot target out to yaw 110
-    / pitch 70, well outside anything the model has seen -- trading a wrong
-    target for an out-of-distribution one.
-
-    Sampling the SECOND move conditioned on the first fixes both at once: d1 is
-    drawn normally, then each component of d2 is drawn from exactly the
-    interval that keeps the sum in range.
-    """
-    d1 = sample_syn_delta(slc)
-    P, Y, H = slc.syn_pitch_max, slc.syn_yaw_max, slc.syn_height_max
-    # |d1.p + d2.p| <= P, intersected with d2.p's own range [-P, P]
-    p2 = random.uniform(max(-P, -P - d1[0]), min(P, P - d1[0]))
-    y2 = random.uniform(max(-Y, -Y - d1[1]), min(Y, Y - d1[1]))
-    # height is sampled non-negative (see sample_syn_delta), so d2.h in [0, H-d1.h]
-    h2 = random.uniform(0.0, max(0.0, H - d1[2]))
-    return d1, (p2, y2, h2)
-
-
-def sample_syn_delta(slc: SLConfig) -> Tuple[float, float, float]:
-    """A random synthetic (pitch_down_deg, yaw_right_deg, lift_m) for a
-    self-supervised term. Pitch is biased POSITIVE, i.e. tilting DOWN like
-    the collected data (these triples always went straight to the renderer,
-    whose + is down; the old "bias tilt-up" comment had the sign backwards)."""
-    return (random.uniform(-slc.syn_pitch_max, slc.syn_pitch_max) * 0.5
-            + random.uniform(0, slc.syn_pitch_max) * 0.5,          # bias tilt-DOWN
-            random.uniform(-slc.syn_yaw_max, slc.syn_yaw_max),
-            random.uniform(0.0, slc.syn_height_max))
 
 
 def fourier_encode(x: torch.Tensor, n_freq: int = 6) -> torch.Tensor:
@@ -759,70 +513,24 @@ def fourier_encode(x: torch.Tensor, n_freq: int = 6) -> torch.Tensor:
 POSE_DIM = 8   # X/S, Y/S, Z/S, log Z, w_frac, h_frac, is_occluded, class01
 
 
+ACTOR_CROPS = ("box", "whole")
+
+
 def crop_channels(slc) -> int:
-    """Actor-crop channels: 3 (RGB) or 5 (RGB + visible mask + nearer-occluder
-    mask) under SLConfig.amodal_crop."""
-    return 5 if getattr(slc, "amodal_crop", False) else 3
+    """Actor-crop channels: 3 (RGB of the visible box) or 4 (the actor alone
+    and its mask) under SLConfig.actor_crop = "whole"."""
+    return 4 if getattr(slc, "actor_crop", "box") == "whole" else 3
 
 
-def context_crop(rgb: np.ndarray, mask: np.ndarray, depth_np: np.ndarray, zc: float,
-                 box: Tuple[int, int, int, int], context: float,
-                 res: int = CROP_RES) -> np.ndarray:
-    """(5, res, res) float32 in [-1, 1]: RGB, the actor's VISIBLE mask, and
-    an OCCLUDER mask -- pixels nearer than the actor by max(0.5 m, 5%) (the
-    occlusion_cue threshold) or outside the frame -- over the visible box
-    grown by `context` about its centre. Outside the frame RGB is 0 (mid
-    grey) and the occluder channel is set: the frame edge cuts an actor off
-    just as a car does."""
-    H, W = mask.shape
-    y0, y1, x0, x1 = box
-    cy, cx = 0.5 * (y0 + y1), 0.5 * (x0 + x1)
-    hh, hw = 0.5 * max(1.0, (y1 - y0) * context), 0.5 * max(1.0, (x1 - x0) * context)
-    ya, yb = int(math.floor(cy - hh)), int(math.ceil(cy + hh))
-    xa, xb = int(math.floor(cx - hw)), int(math.ceil(cx + hw))
-    win = np.zeros((yb - ya, xb - xa, 5), np.float32)
-    win[..., 4] = 1.0                                  # outside the frame = occluded
-    cy0, cy1, cx0, cx1 = max(0, ya), min(H, yb), max(0, xa), min(W, xb)
-    if cy1 > cy0 and cx1 > cx0:
-        sl = (slice(cy0 - ya, cy1 - ya), slice(cx0 - xa, cx1 - xa))
-        m = mask[cy0:cy1, cx0:cx1]
-        win[sl + (slice(0, 3),)] = rgb[cy0:cy1, cx0:cx1].astype(np.float32) / 127.5 - 1.0
-        win[sl + (3,)] = m
-        near = (depth_np[cy0:cy1, cx0:cx1] < (zc - max(0.5, 0.05 * zc))) & ~m
-        win[sl + (4,)] = near
-    # cv2's area resize takes at most 4 channels: RGB and the two masks apart
-    out = np.concatenate([cv2.resize(np.ascontiguousarray(win[..., :3]), (res, res),
-                                     interpolation=cv2.INTER_AREA),
-                          cv2.resize(np.ascontiguousarray(win[..., 3:]), (res, res),
-                                     interpolation=cv2.INTER_AREA)], axis=2)
-    out[..., 3:] = out[..., 3:] * 2.0 - 1.0            # masks to [-1, 1] like RGB
-    return out.transpose(2, 0, 1).copy()
-
-
-def occlusion_cue(mask: np.ndarray, depth_np: np.ndarray, zc: float,
-                  box: Tuple[int, int, int, int], ring: int = 3) -> float:
-    """Fraction of a `ring`-px band around an actor's VISIBLE mask that is
-    outside the frame or belongs to something NEARER than the actor (depth
-    below zc by max(0.5 m, 5%)). 0 = free-standing, 1 = cut off all round.
-    Uses only the source depth, so it is just as computable from a real
-    photo's estimated depth -- the point of SLConfig.amodal_cue."""
-    H, W = mask.shape
-    y0, y1, x0, x1 = box
-    ya, yb, xa, xb = y0 - ring - 1, y1 + ring + 1, x0 - ring - 1, x1 + ring + 1
-    win_m = np.zeros((yb - ya, xb - xa), bool)
-    win_d = np.full((yb - ya, xb - xa), np.inf, np.float32)
-    inside = np.zeros((yb - ya, xb - xa), bool)
-    cy0, cy1, cx0, cx1 = max(0, ya), min(H, yb), max(0, xa), min(W, xb)
-    win_m[cy0 - ya:cy1 - ya, cx0 - xa:cx1 - xa] = mask[cy0:cy1, cx0:cx1]
-    win_d[cy0 - ya:cy1 - ya, cx0 - xa:cx1 - xa] = depth_np[cy0:cy1, cx0:cx1]
-    inside[cy0 - ya:cy1 - ya, cx0 - xa:cx1 - xa] = True
-    k = np.ones((2 * ring + 1, 2 * ring + 1), np.uint8)
-    band = cv2.dilate(win_m.astype(np.uint8), k).astype(bool) & ~win_m
-    n = int(band.sum())
-    if n == 0:
-        return 0.0
-    near = win_d < (zc - max(0.5, 0.05 * zc))
-    return float((band & (~inside | near)).sum() / n)
+def whole_crop(rgb: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    """(4, CROP_RES, CROP_RES) float32 for SLConfig.actor_crop = "whole": the
+    patch `rgb` ((h, w, 3) uint8) in [-1, 1] with everything outside `alpha`
+    ((h, w), the actor's mask) at 0, and the mask itself as the 4th channel."""
+    a = cv2.resize(np.asarray(alpha, np.float32), (CROP_RES, CROP_RES),
+                   interpolation=cv2.INTER_LINEAR)
+    c = cv2.resize(rgb, (CROP_RES, CROP_RES),
+                   interpolation=cv2.INTER_LINEAR).astype(np.float32) / 127.5 - 1.0
+    return np.concatenate([(c * a[..., None]).transpose(2, 0, 1), a[None]], 0).astype(np.float32)
 
 
 def extract_actor_assets(src_rgb_np: np.ndarray, seg_np: np.ndarray,
@@ -840,21 +548,20 @@ def extract_actor_assets(src_rgb_np: np.ndarray, seg_np: np.ndarray,
 
     Returns a dict of stacked arrays (padded to slc.max_actors):
       crops    (A, c, CROP_RES, CROP_RES) float32 in [-1,1], c = crop_channels:
-               RGB of the visible box, or context_crop() under amodal_crop
+               RGB of the visible box, or whole_crop() under actor_crop "whole"
       class_id (A,) int64                 (0 person, 1 vehicle, 2 = pad)
       pose     (A, POSE_DIM) float32
       tgt_uv   (A, 2) float32             projected target-view pixel, /W,/H
       tgt_iz   (A, 1) float32             1 / target-view depth (0..~0.3)
       rank     (A,) int64                 depth-rank in target view (0 = nearest)
-      inst_id  (A,) int64                 the actor's id in instance_np (-1 = pad);
-                                          joins a slot to its amodal ground truth
+      inst_id  (A,) int64                 the actor's id in instance_np (-1 = pad):
+                                          joins a slot to its instance; not a model input
       n_actors int
 
-    pose[6] (is_occluded) is occlusion_cue() when slc.amodal_cue, else 0 --
-    what every model before 2026-10-05 was trained on.
+    pose[6] (is_occluded) is 0, or under actor_crop "whole" the share of the
+    actor's whole mask that the completer drew.
     """
-    use_cue = bool(getattr(slc, "amodal_cue", False))
-    use_ctx = bool(getattr(slc, "amodal_crop", False))
+    whole = getattr(slc, "actor_crop", "box") == "whole"
     n_ch = crop_channels(slc)
     H, W = cfg.image_h, cfg.image_w
     R, t = move.rotation(), move.translation()
@@ -864,7 +571,7 @@ def extract_actor_assets(src_rgb_np: np.ndarray, seg_np: np.ndarray,
     # covers the whole body the coarse render now draws, not only the part the
     # photo showed. Same masks and depths as PersonModule, so the same
     # completion the renderer used.
-    hidden_of = {}
+    hidden_of, whole_of = {}, {}
     if getattr(cfg, "amodal_completer", None):
         from amodal_completer import get_completer
         pp = seg_np == 1
@@ -880,6 +587,7 @@ def extract_actor_assets(src_rgb_np: np.ndarray, seg_np: np.ndarray,
                 if a is not None:
                     hy, hx = np.nonzero(a["hidden"])
                     hidden_of[i] = (hx + a["box"][0], hy + a["box"][1])
+                    whole_of[i] = a
 
     cand = []
     for cls_id, seg_val in ((0, 1), (1, 2)):
@@ -909,17 +617,25 @@ def extract_actor_assets(src_rgb_np: np.ndarray, seg_np: np.ndarray,
             crop = src_rgb_np[y0:y1, x0:x1]
             if crop.size == 0:
                 continue
-            if use_ctx:
-                crop = context_crop(src_rgb_np, m, depth_np, zc, (y0, y1, x0, x1),
-                                    float(getattr(slc, "amodal_context", 1.4)))
+            occ = 0.0
+            if whole:
+                # The actor alone, over the box its tokens are grounded on: a
+                # completed person's whole body (the completer's texture and
+                # mask span exactly the pixels target_box projects), else the
+                # visible box with everything that is not the actor masked out.
+                a = whole_of.get(int(iid)) if cls_id == 0 else None
+                if a is not None:
+                    crop = whole_crop(a["texture"], a["alpha"])
+                    occ = float(a["hidden"].sum()) / max(int(np.asarray(a["alpha"]).sum()), 1)
+                else:
+                    crop = whole_crop(crop, m[y0:y1, x0:x1])
             else:
                 crop = cv2.resize(crop, (CROP_RES, CROP_RES)).astype(np.float32)
                 crop = (crop / 127.5 - 1.0).transpose(2, 0, 1)      # [-1,1]
             cand.append(dict(
                 area=area, zc=zc, cls=cls_id, crop=crop,
                 pose_raw=(X, Y, zc, x1 - x0, y1 - y0),
-                tgt=(tu, tv, tz), box=box, iid=int(iid),
-                occ=(occlusion_cue(m, depth_np, zc, (y0, y1, x0, x1)) if use_cue else 0.0),
+                tgt=(tu, tv, tz), box=box, iid=int(iid), occ=occ,
             ))
 
     # keep the nearest max_actors (crowd frames can have dozens)
@@ -960,7 +676,7 @@ def extract_actor_assets(src_rgb_np: np.ndarray, seg_np: np.ndarray,
 # Every per-actor field the conditioning needs, in one place: the call sites
 # that pack extract_actor_assets' output into tensors (infer, the probe,
 # eval_perception, provenance) use this, so a new field cannot be dropped by
-# one of them. inst_id is training-only (amodal ground-truth lookup).
+# one of them. inst_id is not a model input.
 ASSET_KEYS = ("crops", "class_id", "pose", "tgt_uv", "tgt_iz", "rank", "n_actors",
               "tgt_box")
 
@@ -1026,11 +742,10 @@ class AmodalAssetEncoder(nn.Module):
     view only; the SAME code is reused to render the actor into any target
     view, so identity across viewpoints is structural.
 
-    Amodality: until 2026-10-05 it was left to the cycle / inverse losses,
-    which cannot force it (SLConfig's AMODAL SUPERVISION note says why). With
-    --amodal_dir it is supervised directly: AmodalDecoder must rebuild the
-    actor's whole appearance from this code (amod_enc), and the generator must
-    paint the actor's hidden part from it (amod_tgt).
+    Amodality comes from its INPUT: under SLConfig.actor_crop = "whole" the
+    crop is the whole actor, the completer's texture where the photo hid it.
+    (Forcing it by a loss on a code that only saw the visible box failed: job
+    66229640.)
     """
 
     def __init__(self, cross_attention_dim: int, n_tokens: int = 3, in_ch: int = 3,
@@ -1087,6 +802,23 @@ class AmodalAssetEncoder(nn.Module):
 # ─────────────────────────────────────────────────────────────────────────────
 #  MODEL: SCENE COMPOSER  (idea B)
 # ─────────────────────────────────────────────────────────────────────────────
+# The ControlNet baseline's camera tokens (pipeline2_controlnet.DeltaEncoder's
+# default n_tokens): under SLConfig.adapter_base they lead the UNet's sequence.
+ADAPTER_N_PRE = 4
+
+
+def adapter_on(slc) -> bool:
+    """SLConfig.adapter_base set: the object adapter on a frozen baseline."""
+    return bool(getattr(slc, "adapter_base", "") or "")
+
+
+def n_prefix(slc) -> int:
+    """Keys before the first actor token in the UNet's cross-attention sequence:
+    the composer's bg + camera tokens, or the baseline's camera tokens under
+    adapter_base (the composer's own bg / camera tokens then stay inside it)."""
+    return ADAPTER_N_PRE if adapter_on(slc) else slc.n_tok_bg + slc.n_tok_delta
+
+
 class SceneComposer(nn.Module):
     """
     Assembles the diffusion UNet's cross-attention conditioning sequence
@@ -1111,8 +843,7 @@ class SceneComposer(nn.Module):
     way out.
     """
 
-    def __init__(self, cross_attention_dim: int, slc: SLConfig,
-                 cond_channels: int = CONDITIONING_CHANNELS):
+    def __init__(self, cross_attention_dim: int, slc: SLConfig):
         super().__init__()
         C = cross_attention_dim
         self.slc = slc
@@ -1120,7 +851,7 @@ class SceneComposer(nn.Module):
 
         # background token: tiny CNN over the 12-ch conditioning image
         self.bg_cnn = nn.Sequential(
-            nn.Conv2d(cond_channels, 64, 4, 2, 1), nn.SiLU(),
+            nn.Conv2d(CONDITIONING_CHANNELS, 64, 4, 2, 1), nn.SiLU(),
             nn.Conv2d(64, 128, 4, 2, 1), nn.SiLU(),
             nn.Conv2d(128, 256, 4, 2, 1), nn.SiLU(),
             nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(256, C),
@@ -1149,7 +880,10 @@ class SceneComposer(nn.Module):
             d_model=C, nhead=slc.composer_heads, dim_feedforward=C * 2,
             dropout=0.0, batch_first=True, norm_first=True, activation="gelu",
         )
-        self.transformer = nn.TransformerEncoder(enc_layer, slc.composer_depth)
+        # composer_depth 0: no transformer at all (nn.TransformerEncoder cannot
+        # be built empty: its forward reads layers[0]).
+        self.transformer = (nn.TransformerEncoder(enc_layer, slc.composer_depth)
+                            if slc.composer_depth > 0 else None)
         # SLConfig.grounded_tokens: actors do not attend to each other (and
         # bg/camera not to actors), so an actor's tokens depend on the camera,
         # the bg summary and that actor only. True = blocked (PyTorch's
@@ -1162,15 +896,32 @@ class SceneComposer(nn.Module):
             allowed = (grp[None, :] == -1) | (grp[:, None] == grp[None, :])
             allowed[:n_pre, n_pre:] = False
             self.register_buffer("block_mask", ~allowed, persistent=False)
+        # SLConfig.adapter_base: the baseline's camera-token encoder, FROZEN (its
+        # weights come from the baseline checkpoint). Registered last, so every
+        # earlier parameter keeps its place in the EMA / init_from order.
+        self.base_delta = None
+        if adapter_on(slc):
+            from pipeline2_controlnet import DeltaEncoder
+            self.base_delta = DeltaEncoder(C, n_tokens=ADAPTER_N_PRE)
+            self.base_delta.requires_grad_(False)
 
     @property
     def seq_len(self) -> int:
         s = self.slc
-        return s.n_tok_bg + s.n_tok_delta + s.n_tok_actor * s.max_actors
+        return n_prefix(s) + s.n_tok_actor * s.max_actors
 
     def null_sequence(self, batch: int, device=None) -> torch.Tensor:
         """The learned unconditional sequence, for CFG (training-time
-        conditioning dropout and the uncond branch at sampling time)."""
+        conditioning dropout and the uncond branch at sampling time).
+        Under adapter_base: the baseline's own null camera tokens, then zero
+        actor tokens (the adapter adds exactly nothing for those), so the
+        unconditional branch is the baseline's."""
+        if self.base_delta is not None:
+            ne = self.base_delta.null_embed
+            if device is not None:
+                ne = ne.to(device)
+            a = ne.new_zeros(batch, self.seq_len - ADAPTER_N_PRE, self.C)
+            return torch.cat([ne.expand(batch, -1, -1), a], 1)
         t = self.null_token
         if device is not None:
             t = t.to(device)
@@ -1227,11 +978,19 @@ class SceneComposer(nn.Module):
         valid = torch.cat([base_valid, actor_valid], dim=1)            # (B, L)
         key_pad = ~valid
 
-        if self.grounded:
+        if self.transformer is None:
+            pass                                    # composer_depth 0: tokens as encoded
+        elif self.grounded:
             seq = self.transformer(seq, mask=self.block_mask, src_key_padding_mask=key_pad)
         else:
             seq = self.transformer(seq, src_key_padding_mask=key_pad)
         seq = seq * valid.unsqueeze(-1)                               # zero pad rows
+        if self.base_delta is not None:
+            # adapter_base: the UNet sees [baseline camera tokens | actor tokens];
+            # the composer's own bg / camera tokens only informed the actors.
+            n_pre = s.n_tok_bg + s.n_tok_delta
+            cam = self.base_delta(delta_v.float())
+            seq = torch.cat([cam.to(seq.dtype), seq[:, n_pre:]], 1)
         return seq
 
 
@@ -1346,6 +1105,103 @@ class ActorRegion:
         return m
 
 
+def actor_cell_map(assets: dict, lat_hw: Tuple[int, int]) -> torch.Tensor:
+    """(B, 1, h, w) float on the CPU: 1 on the latent cells that a valid actor's
+    target-view box touches (ActorRegion's rule: open rectangles overlap, so a
+    box smaller than a cell still owns the cell it sits in), 0 elsewhere."""
+    box = assets["tgt_box"].detach().float().cpu()                     # (B, A, 4)
+    B, A = box.shape[:2]
+    h, w = int(lat_hw[0]), int(lat_hw[1])
+    valid = torch.arange(A)[None, :] < assets["n_actors"].detach().cpu()[:, None]
+    xs, ys = torch.arange(w, dtype=box.dtype), torch.arange(h, dtype=box.dtype)
+    in_x = (box[..., 2:3] * w > xs) & (box[..., 0:1] * w < xs + 1)     # (B, A, w)
+    in_y = (box[..., 3:4] * h > ys) & (box[..., 1:2] * h < ys + 1)     # (B, A, h)
+    cell = in_y[..., :, None] & in_x[..., None, :] & valid[:, :, None, None]
+    return cell.any(1, keepdim=True).float()
+
+
+def blank_actor_regions(cond: torch.Tensor, assets: dict, p: float,
+                        rng: Optional[random.Random] = None) -> Tuple[torch.Tensor, int]:
+    """SLConfig.actor_blank_p. With probability p per row, ONE of the row's
+    actors (uniform over those whose target box holds a pixel of the frame) has
+    that box turned into a hole in the conditioning image `cond` ((B, 12, H,
+    W): coarse RGB, hole, 8 one-hot labels): RGB 0, hole 1, labels = the
+    actor's class. Returns (a new tensor -- `cond` itself when nothing was
+    blanked -- and how many rows were)."""
+    rng = rng or random
+    if p <= 0:
+        return cond, 0
+    B, _c, H, W = cond.shape
+    box = assets["tgt_box"].detach().float().cpu()
+    n = assets["n_actors"].detach().cpu()
+    cls = assets["class_id"].detach().cpu()
+    out, done = cond, 0
+    for b in range(B):
+        if rng.random() >= p:
+            continue
+        cand = []
+        for a in range(int(n[b])):
+            x0, y0, x1, y1 = (float(v) for v in box[b, a])
+            px0, py0 = max(0, int(math.floor(x0 * W))), max(0, int(math.floor(y0 * H)))
+            px1, py1 = min(W, int(math.ceil(x1 * W))), min(H, int(math.ceil(y1 * H)))
+            if px1 > px0 and py1 > py0 and int(cls[b, a]) in (0, 1):
+                cand.append((px0, py0, px1, py1, int(cls[b, a])))
+        if not cand:
+            continue
+        px0, py0, px1, py1, c = cand[rng.randrange(len(cand))]
+        if out is cond:
+            out = cond.clone()
+        out[b, 0:3, py0:py1, px0:px1] = 0.0
+        out[b, 3, py0:py1, px0:px1] = 1.0
+        out[b, 4:, py0:py1, px0:px1] = 0.0               # the labels
+        out[b, 4 + c + 1, py0:py1, px0:px1] = 1.0      # class_id 0 / 1 -> simple label 1 / 2
+        done += 1
+    return out, done
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  CHECKPOINTS FROM DELETED SWITCHES, AND INIT_FROM
+# ─────────────────────────────────────────────────────────────────────────────
+PRUNED_SLC = {   # SLConfig field -> what it was and where the code still is
+    "amodal_layers": "the person layers (deleted 16 Nov 2026; commit ab579f5)",
+    "w_visibility": "the who-hides-whom head (deleted 16 Nov 2026; commit ab579f5)",
+}
+
+
+def refuse_pruned(ck_slc: dict, source: str = "checkpoint") -> None:
+    """A checkpoint trained with a switch that has since been deleted cannot
+    be rebuilt by this code (its ControlNet image or its heads differ), so it
+    is refused with the commit that still has the switch, before any weights
+    are touched."""
+    used = [f"{k} ({why})" for k, why in PRUNED_SLC.items() if (ck_slc or {}).get(k)]
+    if used:
+        raise SystemExit(f"{source} was trained with {'; '.join(used)}. This code no longer "
+                         f"builds that model: check out the named commit to use it.")
+
+
+def adapt_tensor(name: str, src: torch.Tensor, dst_shape) -> Optional[torch.Tensor]:
+    """A checkpoint tensor fitted to a model whose shape grew (init_from): the
+    same shape as is; a conv/linear with MORE input channels gets the old ones
+    and zeros for the new (actor_crop "whole"'s mask channel): the model starts
+    out computing exactly what the checkpoint did; an actor token grid's
+    cell_embed is resampled (2 x 2 -> 4 x 4). None = no rule."""
+    dst_shape = tuple(dst_shape)
+    if tuple(src.shape) == dst_shape:
+        return src
+    if src.dim() == len(dst_shape) and src.dim() >= 2 and src.shape[0] == dst_shape[0] \
+            and tuple(src.shape[2:]) == dst_shape[2:] and src.shape[1] < dst_shape[1]:
+        out = torch.zeros(dst_shape, dtype=src.dtype)
+        out[:, :src.shape[1]] = src
+        return out
+    if name.endswith("cell_embed") and src.dim() == 2 and src.shape[1] == dst_shape[1]:
+        g0, g1 = int(round(math.sqrt(src.shape[0]))), int(round(math.sqrt(dst_shape[0])))
+        if g0 * g0 == src.shape[0] and g1 * g1 == dst_shape[0]:
+            x = src.float().t().reshape(1, -1, g0, g0)
+            x = F.interpolate(x, size=(g1, g1), mode="bilinear", align_corners=False)
+            return x.reshape(-1, g1 * g1).t().to(src.dtype)
+    return None
+
+
 def actor_region(slc, assets: dict, lat_hw: Tuple[int, int],
                  zero_actors: bool = False) -> Optional[ActorRegion]:
     """The ActorRegion for a batch under slc.grounded_tokens (boxes), or a
@@ -1360,14 +1216,14 @@ def actor_region(slc, assets: dict, lat_hw: Tuple[int, int],
     if not grounded:
         A = int(slc.max_actors)               # the composer's slot count (seq_len)
         valid = torch.arange(A)[None, :] < n.cpu()[:, None]
-        return ActorRegion(None, valid, slc.n_tok_bg + slc.n_tok_delta, slc.n_tok_actor,
+        return ActorRegion(None, valid, n_prefix(slc), slc.n_tok_actor,
                            lat_hw, pad_only=True)
     if "tgt_box" not in assets:
         raise KeyError("grounded_tokens needs assets['tgt_box'] (extract_actor_assets "
                        "provides it; a caller packed the assets without it)")
     A = assets["tgt_box"].shape[1]
     valid = torch.arange(A)[None, :] < n.cpu()[:, None]
-    return ActorRegion(assets["tgt_box"].cpu(), valid, slc.n_tok_bg + slc.n_tok_delta,
+    return ActorRegion(assets["tgt_box"].cpu(), valid, n_prefix(slc),
                        slc.n_tok_actor, lat_hw, float(getattr(slc, "region_dilate", 0.15)),
                        int(getattr(slc, "actor_tok_grid", 0) or 0),
                        bool(getattr(slc, "region_subgrid", True)))
@@ -1586,6 +1442,217 @@ def install_grounded_attention(*modules) -> int:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+#  OBJECT ADAPTER ON A FROZEN BASELINE (SLConfig.adapter_base, 9 Dec 2026)
+# ─────────────────────────────────────────────────────────────────────────────
+def effective_linear_weight(lin) -> torch.Tensor:
+    """The (out, in) fp32 weight a bias-free Linear applies, its LoRA delta
+    included when PEFT wraps it (lora.Linear: base_layer + B @ A * scaling)."""
+    base = getattr(lin, "base_layer", lin)
+    if getattr(base, "bias", None) is not None:
+        raise ValueError("effective_linear_weight: the projection has a bias")
+    w = base.weight.detach().float().clone()
+    if hasattr(lin, "get_delta_weight") and not getattr(lin, "merged", False):
+        for name in (getattr(lin, "active_adapters", None) or []):
+            if name in getattr(lin, "lora_A", {}):
+                w += lin.get_delta_weight(name).detach().float().to(w.device)
+    return w
+
+
+class GatedActorAttnProcessor(nn.Module):
+    """Cross-attention of a FROZEN layer plus a gated, box-grounded actor term:
+
+        out = Attn(q, K(c), V(c)) + g * Attn_box(q, [0 | K_a(a)], [0 | V_a(a)])
+
+    c = the first n_pre keys of the sequence (the baseline's camera tokens),
+    a = the actor tokens after them. The actor term is a second softmax over the
+    actor keys a latent cell may see (ActorRegion's mask) plus one zero key every
+    cell sees, whose value is zero: a cell outside every box -- or one that
+    prefers nothing -- gets exactly 0, never a NaN. K_a / V_a start as copies of
+    the layer's own (LoRA included) projections; the gate g, one number per
+    channel, starts at ZERO, so the layer starts out as the baseline's exactly
+    (the base term is AttnProcessor2_0's arithmetic, step for step).
+
+    Zero actor tokens (the unconditional branch, padded slots) give V_a = 0, so
+    the actor term is 0 whatever the gate: that branch is the baseline's for
+    good. Self-attention, and a call without a region or without actor keys, go
+    to AttnProcessor2_0 on the camera keys alone."""
+
+    def __init__(self, attn, n_pre: int):
+        super().__init__()
+        from diffusers.models.attention_processor import AttnProcessor2_0
+        wk, wv = effective_linear_weight(attn.to_k), effective_linear_weight(attn.to_v)
+        inner, cross = wk.shape
+        self.n_pre = int(n_pre)
+        self.to_k_a = nn.Linear(cross, inner, bias=False, device=wk.device)
+        self.to_v_a = nn.Linear(cross, inner, bias=False, device=wk.device)
+        with torch.no_grad():
+            self.to_k_a.weight.copy_(wk)
+            self.to_v_a.weight.copy_(wv)
+        self.gate = nn.Parameter(torch.zeros(inner, device=wk.device))
+        self._base = AttnProcessor2_0()
+
+    def __call__(self, attn, hidden_states, encoder_hidden_states=None,
+                 attention_mask=None, temb=None, region: Optional[ActorRegion] = None,
+                 **kwargs):
+        if encoder_hidden_states is None:                 # self-attention
+            return self._base(attn, hidden_states, None, attention_mask, temb)
+        ctx = encoder_hidden_states[:, :self.n_pre]
+        act = encoder_hidden_states[:, self.n_pre:]
+        if region is None or act.shape[1] == 0:
+            return self._base(attn, hidden_states, ctx, attention_mask, temb)
+        if attention_mask is not None:
+            raise ValueError("GatedActorAttnProcessor: a region and an attention_mask "
+                             "together are not supported")
+        if encoder_hidden_states.shape[1] != region.n_keys or region.n_pre != self.n_pre:
+            raise ValueError(f"region expects {region.n_keys} keys after {region.n_pre}, the "
+                             f"sequence has {encoder_hidden_states.shape[1]} after {self.n_pre}")
+        residual = hidden_states
+        if attn.spatial_norm is not None:
+            hidden_states = attn.spatial_norm(hidden_states, temb)
+        input_ndim = hidden_states.ndim
+        if input_ndim == 4:
+            batch_size, channel, height, width = hidden_states.shape
+            hidden_states = hidden_states.view(batch_size, channel, height * width).transpose(1, 2)
+        batch_size, q_len, _ = hidden_states.shape
+        if attn.group_norm is not None:
+            hidden_states = attn.group_norm(hidden_states.transpose(1, 2)).transpose(1, 2)
+        query = attn.to_q(hidden_states)
+        if attn.norm_cross:
+            ctx = attn.norm_encoder_hidden_states(ctx)
+            act = attn.norm_encoder_hidden_states(act)
+        key = attn.to_k(ctx)
+        value = attn.to_v(ctx)
+        head_dim = key.shape[-1] // attn.heads
+
+        def heads(x):
+            return x.view(batch_size, -1, attn.heads, head_dim).transpose(1, 2)
+
+        query, key, value = heads(query), heads(key), heads(value)
+        if getattr(attn, "norm_q", None) is not None:
+            query = attn.norm_q(query)
+        if getattr(attn, "norm_k", None) is not None:
+            key = attn.norm_k(key)
+        out = F.scaled_dot_product_attention(query, key, value, attn_mask=None,
+                                             dropout_p=0.0, is_causal=False)
+        out = out.transpose(1, 2).reshape(batch_size, -1, attn.heads * head_dim)
+        out = out.to(query.dtype)
+        # the actor term: one zero key/value first (always visible), then the actors
+        ka = heads(self.to_k_a(act)).to(query.dtype)
+        va = heads(self.to_v_a(act)).to(query.dtype)
+        if getattr(attn, "norm_k", None) is not None:
+            ka = attn.norm_k(ka)
+        zero = ka.new_zeros(batch_size, attn.heads, 1, head_dim)
+        ka, va = torch.cat([zero, ka], 2), torch.cat([zero, va], 2)
+        m = region.expand(batch_size).mask(q_len, hidden_states.device)[..., region.n_pre:]
+        m = torch.cat([m.new_ones(m.shape[:-1] + (1,)), m], -1)
+        out_a = F.scaled_dot_product_attention(query, ka, va, attn_mask=m,
+                                               dropout_p=0.0, is_causal=False)
+        out_a = out_a.transpose(1, 2).reshape(batch_size, -1, attn.heads * head_dim)
+        out = out + self.gate.to(out.dtype) * out_a.to(out.dtype)
+        out = attn.to_out[0](out)
+        out = attn.to_out[1](out)
+        if input_ndim == 4:
+            out = out.transpose(-1, -2).reshape(batch_size, channel, height, width)
+        if attn.residual_connection:
+            out = out + residual
+        return out / attn.rescale_output_factor
+
+
+def install_actor_adapter(*modules, n_pre: int = ADAPTER_N_PRE) -> int:
+    """GatedActorAttnProcessor on every CROSS-attention layer of each module
+    (UNet, ControlNet), GroundedAttnProcessor (which hands self-attention to
+    AttnProcessor2_0 unchanged) on the rest, so the `region` kwarg is accepted
+    everywhere. Install AFTER the baseline's weights are in: K_a / V_a copy the
+    layer's projections as they are then. Returns the cross-attention count."""
+    from diffusers.models.attention_processor import Attention
+    n = 0
+    for m in modules:
+        atts = [mod for _n, mod in m.named_modules() if isinstance(mod, Attention)]
+        for mod in atts:
+            if getattr(mod, "is_cross_attention", False):
+                mod.set_processor(GatedActorAttnProcessor(mod, n_pre))
+                n += 1
+            else:
+                mod.set_processor(GroundedAttnProcessor())
+    return n
+
+
+def freeze_for_adapter(*modules) -> int:
+    """Only the adapter's own parameters (".processor." in the name) train;
+    everything else in these modules is frozen. Returns the trainable count."""
+    n = 0
+    for m in modules:
+        for name, p in m.named_parameters():
+            keep = ".processor." in name
+            p.requires_grad_(keep)
+            n += p.numel() if keep else 0
+    return n
+
+
+def adapter_state(module) -> dict:
+    """The adapter's tensors in a module (UNet: PEFT's state dict leaves them out)."""
+    return {k: v for k, v in module.state_dict().items() if ".processor." in k}
+
+
+def load_adapter_base(path: str, controlnet, unet, slc, cfg=None) -> dict:
+    """Load a ControlNet BASELINE checkpoint (pipeline2_controlnet.py's format)
+    into `controlnet` and `unet` (LoRA + unfrozen up_blocks), with its EMA
+    shadow over the raw weights, as the baseline is scored. Call BEFORE
+    install_actor_adapter, with the UNet's LoRA / up_blocks still trainable (the
+    shadow is keyed by the baseline trainer's trainable names). Refuses a
+    checkpoint of another front-end, LoRA rank or up_blocks setting, or one
+    whose shadow does not cover every trainable weight. Returns the camera-token
+    encoder's state dict (EMA applied) and what was loaded."""
+    from pipeline2_controlnet import DeltaEncoder
+    ck = torch.load(path, map_location="cpu", mmap=True)
+    if not all(k in ck for k in ("controlnet", "delta_encoder", "unet_lora")):
+        raise SystemExit(f"--adapter_base {path}: not a ControlNet-baseline checkpoint "
+                         f"(needs controlnet, delta_encoder and unet_lora)")
+    saved_cfg = ck.get("config") or ck.get("cfg")
+    if cfg is not None:
+        check_resume_frontend(cfg, saved_cfg, path)
+    was = (saved_cfg or {}).get("unet_lora_rank")
+    if was is not None and int(was) != int(slc.unet_lora_rank):
+        raise SystemExit(f"--adapter_base {path}: LoRA rank {was}, this run {slc.unet_lora_rank}")
+    has_up = bool(ck.get("unet_unfrozen"))
+    if has_up != bool(slc.unet_unfreeze_up_blocks):
+        raise SystemExit(f"--adapter_base {path}: unfrozen up_blocks {has_up}, this run "
+                         f"{bool(slc.unet_unfreeze_up_blocks)}")
+    cad = unet.config.cross_attention_dim
+    de = DeltaEncoder(cad, n_tokens=ADAPTER_N_PRE)
+    check_delta_dim(ck["delta_encoder"], path, "net.0.weight")
+    if tuple(ck["delta_encoder"].get("null_embed", torch.zeros(0)).shape) != (1, ADAPTER_N_PRE, cad):
+        raise SystemExit(f"--adapter_base {path}: needs {ADAPTER_N_PRE} camera tokens and a "
+                         f"trained null_embed (classifier-free guidance)")
+    de.load_state_dict(ck["delta_encoder"])
+    controlnet.load_state_dict(ck["controlnet"])
+    set_peft_model_state_dict(unet, ck["unet_lora"])
+    if has_up:
+        res = unet.load_state_dict(ck["unet_unfrozen"], strict=False)
+        if res.unexpected_keys:
+            raise SystemExit(f"--adapter_base {path}: unexpected unet_unfrozen keys "
+                             f"{res.unexpected_keys[:3]}")
+    shadow = ck.get("ema") or {}
+    named = ([("controlnet." + n, p) for n, p in controlnet.named_parameters()]
+             + [("delta_encoder." + n, p) for n, p in de.named_parameters()]
+             + [("unet." + n, p) for n, p in unet.named_parameters() if p.requires_grad])
+    if shadow:
+        miss = [n for n, _ in named if n not in shadow]
+        bad = [n for n, p in named if n in shadow and tuple(shadow[n].shape) != tuple(p.shape)]
+        if miss or bad or len(shadow) != len(named):
+            raise SystemExit(f"--adapter_base {path}: its EMA shadow ({len(shadow)}) does not "
+                             f"match the baseline's {len(named)} trainable weights "
+                             f"(missing {miss[:3]}, shape {bad[:3]})")
+        with torch.no_grad():
+            for n, p in named:
+                p.data.copy_(shadow[n].to(p.device, p.dtype))
+    info = {"path": str(path), "epoch": ck.get("epoch"),
+            "weights": f"EMA shadow ({len(named)} tensors)" if shadow else "raw (no EMA)"}
+    log.info(f"Object adapter: baseline {path} (epoch {info['epoch']}), {info['weights']}")
+    return {"delta_encoder": de.state_dict(), "info": info}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 #  MODEL: UNCERTAINTY HEAD  (idea D)
 # ─────────────────────────────────────────────────────────────────────────────
 class UncertaintyHead(nn.Module):
@@ -1617,93 +1684,6 @@ class UncertaintyHead(nn.Module):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  MODEL: AMODAL DECODER  (training-only head for SLConfig's amod_enc term)
-# ─────────────────────────────────────────────────────────────────────────────
-class AmodalDecoder(nn.Module):
-    """
-    An actor's asset code (AmodalAssetEncoder's n_tok tokens, BEFORE layout /
-    depth-rank / the composer transformer -- the per-actor code itself) ->
-    its WHOLE appearance in the source view: RGB + amodal mask on a
-    CROP_RES x CROP_RES grid over the actor's amodal box.
-
-    `geom` (5) is where the visible part sits inside that box plus the box's
-    log aspect (amodal_data.encoder_target / target_view_target). `view`
-    (DELTA_DIM + POSE_DIM) is the camera move and the actor's source pose:
-    the identity move asks for the source view, the sample's move for the
-    TARGET view (SLConfig.amodal_view_weight). The decoder gets geometry the
-    encoder does not, so the code only has to carry APPEARANCE. Training-only
-    (and the probe's readout): not in the EMA, not in _load_bundle, not used
-    at inference -- its job is to make "the code holds the whole actor" a
-    supervised fact instead of a hope.
-    """
-
-    VIEW_DIM = DELTA_DIM + POSE_DIM
-
-    def __init__(self, cross_attention_dim: int, n_tokens: int, res: int = CROP_RES):
-        super().__init__()
-        C = cross_attention_dim
-        self.res = res
-        self.code = nn.Sequential(nn.LayerNorm(n_tokens * C),
-                                  nn.Linear(n_tokens * C, 512), nn.SiLU())
-        self.geom = nn.Sequential(nn.Linear(5 * 12, 128), nn.SiLU(), nn.Linear(128, 512))
-        self.view = nn.Sequential(nn.Linear(self.VIEW_DIM, 256), nn.SiLU(),
-                                  nn.Linear(256, 512))
-        self.fc = nn.Linear(512, 256 * 4 * 4)
-
-        def up(i, o):
-            return nn.Sequential(nn.Upsample(scale_factor=2, mode="nearest"),
-                                 nn.Conv2d(i, o, 3, 1, 1), nn.GroupNorm(8, o), nn.SiLU())
-        self.net = nn.Sequential(up(256, 128), up(128, 64), up(64, 32), up(32, 32))  # 4 -> 64
-        self.out = nn.Conv2d(32, 4, 3, 1, 1)
-
-    def forward(self, tokens: torch.Tensor, geom: torch.Tensor, view: torch.Tensor):
-        """tokens (N, n_tok, C), geom (N, 5), view (N, VIEW_DIM)
-        -> rgb (N,3,R,R) in [-1,1], mask logits (N,1,R,R)."""
-        h = (self.code(tokens.flatten(1)) + self.geom(fourier_encode(geom.float(), 6))
-             + self.view(view.float()))
-        x = self.fc(F.silu(h)).view(-1, 256, 4, 4)
-        x = self.out(self.net(x))
-        if x.shape[-1] != self.res:
-            x = F.interpolate(x, size=(self.res, self.res), mode="bilinear",
-                              align_corners=False)
-        return torch.tanh(x[:, :3]), x[:, 3:4]
-
-
-def amodal_decoder_loss(rgb_p, mlogit, rgb, mask, hidden, hidden_weight: float):
-    """L1 on the amodal pixels (hidden ones x hidden_weight) + 0.5 x BCE on the
-    mask. All (N, c, R, R); rgb in [-1,1], mask/hidden in {0,1}."""
-    w = mask * (1.0 + (hidden_weight - 1.0) * hidden)
-    l_rgb = (w * (rgb_p - rgb).abs()).sum() / (3.0 * w.sum()).clamp(min=1.0)
-    l_mask = F.binary_cross_entropy_with_logits(mlogit, mask)
-    return l_rgb + 0.5 * l_mask
-
-
-def rank_to_front(rank: np.ndarray, n_actors: int, k: int) -> np.ndarray:
-    """Depth ranks with slot k moved to the front (0) and every actor that was
-    in front of it pushed back by one -- the scene-graph edit "nothing stands
-    in front of actor k". Pad slots (>= n_actors) are untouched."""
-    out = np.array(rank, dtype=np.int64, copy=True)
-    rk = int(rank[k])
-    for j in range(int(n_actors)):
-        if j != k and int(rank[j]) < rk:
-            out[j] = int(rank[j]) + 1
-    out[k] = 0
-    return out
-
-
-def blank_actor_in_cond(cond: np.ndarray, region: np.ndarray, simple_cls: int) -> np.ndarray:
-    """(12, H, W) conditioning with `region` turned into a hole carrying only
-    the actor's class: coarse RGB 0, hole 1, one-hot = simple_cls. What is
-    left there for the generator to paint from is the actor's token."""
-    out = np.array(cond, copy=True)
-    out[0:3, region] = 0.0
-    out[3, region] = 1.0
-    out[4:, region] = 0.0
-    out[4 + int(simple_cls), region] = 1.0
-    return out
-
-
-# ─────────────────────────────────────────────────────────────────────────────
 #  LOSS / METRIC HELPERS
 # ─────────────────────────────────────────────────────────────────────────────
 def beta_nll_loss(pred: torch.Tensor, target: torch.Tensor,
@@ -1717,35 +1697,6 @@ def beta_nll_loss(pred: torch.Tensor, target: torch.Tensor,
     if beta > 0:
         nll = nll * var.detach().pow(beta)
     return nll.mean()
-
-
-@torch.no_grad()
-def compute_ause(err: torch.Tensor, unc: torch.Tensor, n_pts: int = 20) -> float:
-    """
-    Area Under the Sparsification Error. err, unc: 1-D per-pixel abs error
-    and predicted uncertainty. Progressively drop the most-uncertain
-    pixels (pred curve) vs. the highest-error pixels (oracle curve); AUSE
-    is the mean gap between them, normalised. Lower is better; 0 = perfect
-    ranking. Reported by eval_perception -- none of the six reviewed
-    papers use it.
-    """
-    err = err.flatten().float()
-    unc = unc.flatten().float()
-    N = err.numel()
-    if N < n_pts:
-        return float("nan")
-    order_u = torch.argsort(unc, descending=True)
-    order_e = torch.argsort(err, descending=True)
-    e2 = err.pow(2)
-    fr = torch.linspace(0.0, 0.95, n_pts)
-    pred, oracle = [], []
-    for f in fr:
-        k = max(int(N * (1.0 - f)), 1)
-        pred.append(e2[order_u[N - k:]].mean().sqrt())
-        oracle.append(e2[order_e[N - k:]].mean().sqrt())
-    pred = torch.stack(pred); oracle = torch.stack(oracle)
-    denom = oracle[0].clamp(min=1e-6)
-    return float(((pred - oracle).clamp(min=0).mean() / denom))
 
 
 ABLATIONS = ("no_actor_tokens", "no_layout", "no_depth_rank", "source_labels")
@@ -1782,158 +1733,6 @@ def with_source_labels(cond: torch.Tensor, seg_src) -> torch.Tensor:
 
 # sharpness_ratio, selection_score and psnr: imported
 # from pipeline2_controlnet (shared with the ControlNet baseline).
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-#  REAL (UNPAIRED) STREET-IMAGE DATASET  (idea C)
-# ─────────────────────────────────────────────────────────────────────────────
-class RealStreetDataset(Dataset):
-    """
-    A folder of ordinary street photos, NO target views. Each item is
-    parsed with the same estimator path infer_single_image uses
-    (SceneParser -> Depth Anything / Mask2Former, then Person/Vehicle/
-    Background modules) to get a coarse render + hole mask + seg + the
-    per-actor asset inputs, plus a randomly sampled synthetic camera
-    delta. The parse is expensive, so its output is cached to disk keyed
-    by a content hash (same atomic-write pattern as CoarseBatchBuilder).
-
-    Only the self-supervised terms (identity / inverse / compose) and the
-    realism loss use these items -- there is no anchor / NLL term without
-    a ground-truth target.
-    """
-
-    def __init__(self, real_dir: str, cfg: Config, slc: SLConfig,
-                 cache_dir: Optional[str] = None):
-        self.cfg, self.slc = cfg, slc
-        exts = ("*.jpg", "*.jpeg", "*.png", "*.bmp", "*.webp")
-        self.paths = sorted(p for e in exts
-                            for p in glob.glob(os.path.join(real_dir, "**", e),
-                                               recursive=True))
-        if not self.paths:
-            raise FileNotFoundError(f"No images found under {real_dir}")
-        self.cache_dir = Path(cache_dir or (Path(real_dir) / "_parse_cache"))
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
-        self._parts = None   # lazily built per worker (models are not fork-safe)
-        self._renderer = CoarseRenderer(cfg)
-        self._bg = BackgroundModule(cfg)
-        log.info(f"RealStreetDataset: {len(self.paths)} images, cache {self.cache_dir}")
-
-    def __len__(self):
-        return len(self.paths)
-
-    def _parts_pipeline(self):
-        if self._parts is None:
-            self._parts = Pipeline2(refinement_model=None, cfg=self.cfg, device="cpu")
-        return self._parts
-
-    def _cache_path(self, path: str) -> Path:
-        # The parse models and label tables are part of the key: caches
-        # written before the 2026-09-23 real-photo fixes hold relative
-        # (inverted) depth and mis-mapped labels, and must not be reused.
-        # So is the camera-height depth rescale (2026-09-27).
-        key = (f"{path}:{os.path.getsize(path)}:{self.cfg.depth_model_id}:"
-               f"{self.cfg.seg_model_id}:v2")
-        if self.cfg.real_camera_height_m:
-            key += f":h{self.cfg.real_camera_height_m}"
-        # ...and the calibrations without a known height (2026-10-31)
-        if getattr(self.cfg, "real_depth_ruler_m", None):
-            key += f":r{self.cfg.real_depth_ruler_m}"
-        if getattr(self.cfg, "real_depth_global_scale", None):
-            key += f":s{self.cfg.real_depth_global_scale}"
-        h = hashlib.md5(key.encode()).hexdigest()[:16]
-        return self.cache_dir / f"{h}.npz"
-
-    def _parse_uncached(self, image_np: np.ndarray) -> dict:
-        parsed = self._parts_pipeline().parser.parse(image_np)
-        seg = parsed["label_map"].astype(np.int32)       # simple 0-7 already
-        inst = parsed.get("instance_map")
-        if inst is None:
-            inst = np.zeros_like(seg)
-        return dict(seg=seg, inst=inst.astype(np.int32),
-                    depth=parsed["depth_map"].astype(np.float32))
-
-    def __getitem__(self, idx: int) -> dict:
-        path = self.paths[idx]
-        H, W = self.cfg.image_h, self.cfg.image_w
-        img = cv2.cvtColor(cv2.imread(path), cv2.COLOR_BGR2RGB)
-        img = cv2.resize(img, (W, H))
-
-        cpath = self._cache_path(path)
-        if cpath.exists():
-            try:
-                with np.load(cpath) as z:
-                    seg, inst, depth = z["seg"], z["inst"], z["depth"]
-            except Exception:
-                seg = inst = depth = None
-        else:
-            seg = inst = depth = None
-
-        if seg is None:
-            pr = self._parse_uncached(img)
-            seg, inst, depth = pr["seg"], pr["inst"], pr["depth"]
-            tmp = cpath.with_suffix(unique_tmp_suffix(".npz"))
-            try:
-                np.savez_compressed(tmp, seg=seg, inst=inst, depth=depth)
-                os.replace(tmp, cpath)
-            except Exception:
-                Path(tmp).unlink(missing_ok=True)
-
-        move = syn_move(sample_syn_delta(self.slc))
-        # For the real stream the coarse render is only needed as a bg
-        # token summary + hole mask + target labels, so no actor proxies.
-        coarse, hole, seg_tgt = self._cheap_coarse(img, seg, inst, depth, move)
-        assets = extract_actor_assets(img, seg, inst, depth, move,
-                                      self.cfg, self._renderer, self.slc)
-
-        cond = conditioning_image(self.slc, coarse, hole, seg_tgt, seg)   # (12,H,W) [0,1]
-        return dict(
-            src_rgb=torch.from_numpy(img.astype(np.float32) / 127.5 - 1.0).permute(2, 0, 1),
-            cond=cond,
-            delta=move.encode(self.cfg),
-            crops=torch.from_numpy(assets["crops"]),
-            class_id=torch.from_numpy(assets["class_id"]),
-            pose=torch.from_numpy(assets["pose"]),
-            tgt_uv=torch.from_numpy(assets["tgt_uv"]),
-            tgt_iz=torch.from_numpy(assets["tgt_iz"]),
-            tgt_box=torch.from_numpy(assets["tgt_box"]),
-            rank=torch.from_numpy(assets["rank"]),
-            n_actors=torch.tensor(assets["n_actors"], dtype=torch.long),
-            is_real=torch.tensor(1, dtype=torch.long),
-            sample_name=self._cache_path(path).stem,
-        )
-
-    def _cheap_coarse(self, img, seg, inst, depth, move: CameraMove):
-        """The lifted point cloud alone, rendered for `move`: coarse RGB,
-        hole mask and TARGET-view labels, without the actor proxies (the real
-        stream's supervision is the token stream, not coarse fidelity). Until
-        2026-09-23 this was a hand-rolled warp of labels 3-6 only, with the
-        SOURCE labels in the conditioning."""
-        bg = self._bg.build({"depth_map": depth, "label_map": seg,
-                             "instance_map": inst}, img)
-        return self._renderer.render([], [], bg, None, move=move, return_seg=True)
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-#  DISCRIMINATOR  (real-image realism; only used when --real_dir is given)
-# ─────────────────────────────────────────────────────────────────────────────
-class RGBPatchDiscriminator(nn.Module):
-    """PatchGAN over a plain RGB image (no coarse concat -- the real
-    stream has no aligned coarse target to pair). Structure mirrors
-    pipeline2_carla_v2.PatchDiscriminator so the same d_lr_multiplier /
-    d_label_smoothing / d_update_every stabilisation carries over."""
-
-    def __init__(self):
-        super().__init__()
-        self.model = nn.Sequential(
-            nn.Conv2d(3, 64, 4, 2, 1), nn.LeakyReLU(0.2, True),
-            nn.Conv2d(64, 128, 4, 2, 1), nn.GroupNorm(8, 128), nn.LeakyReLU(0.2, True),
-            nn.Conv2d(128, 256, 4, 2, 1), nn.GroupNorm(8, 256), nn.LeakyReLU(0.2, True),
-            nn.Conv2d(256, 512, 4, 1, 1), nn.GroupNorm(8, 512), nn.LeakyReLU(0.2, True),
-            nn.Conv2d(512, 1, 4, 1, 1),
-        )
-
-    def forward(self, x):
-        return self.model(x)
 
 
 class EMA:
@@ -1977,6 +1776,11 @@ class EMA:
 
     def state_dict(self):
         return {"decay": self.decay, "shadow": self.shadow}
+
+    @torch.no_grad()
+    def reset(self):
+        """Shadow := the current weights (after init_from loaded them)."""
+        self.shadow = [p.detach().clone().float() for p in self.params]
 
     def load_state_dict(self, sd):
         shadow = sd.get("shadow")
@@ -2045,13 +1849,10 @@ class CompositionalTrainer:
 
     def __init__(self, cfg: Config, slc: SLConfig, data_dir: str, output_dir: str,
                  pretrained_model: str = DEFAULT_PRETRAINED_MODEL,
-                 real_dir: Optional[str] = None,
                  coarse_cache_dir: Optional[str] = None,
                  use_coarse_cache: bool = True,
                  mixed_precision: str = "no", compile_model: bool = True,
                  grad_checkpoint: bool = True, smoke_steps: int = 0,
-                 amodal_dir: Optional[str] = None,
-                 amodal_cache_dir: Optional[str] = None,
                  prefetch: bool = True):
         self.cfg, self.slc = cfg, slc
         # Build the NEXT batch's conditioning (coarse-cache read, 12-channel
@@ -2060,10 +1861,6 @@ class CompositionalTrainer:
         # _built_batches. It used to run serially on the main thread with the
         # GPU idle (~4 min an epoch at batch 8). --no_prefetch restores that.
         self._prefetch_pool = ThreadPoolExecutor(max_workers=1) if prefetch else None
-        if bool(amodal_dir) != bool(slc.amodal_on):
-            raise ValueError("amodal_dir and slc.amodal_on must be set together")
-        if slc.amodal_plain and not slc.amodal_on:
-            raise ValueError("amodal_plain is a control ON the amodal stream: it needs amodal_dir")
         # SLConfig.actor_dropout_p (2026-10-19): refused before SD is loaded when
         # a dropped row would not be the samplers' no-actor branch.
         check_actor_dropout(slc)
@@ -2096,21 +1893,29 @@ class CompositionalTrainer:
         # PEFT base_layer weights) and after ControlNetModel.from_unet above.
         self.unet_unfrozen_names = (unfreeze_unet_up_blocks(self.unet)
                                     if slc.unet_unfreeze_up_blocks else [])
+        # SLConfig.adapter_base: the baseline's weights in (EMA), then the
+        # adapter on top (it copies those projections), then all else frozen.
+        self.adapter = adapter_on(slc)
+        self._adapter_base = None
+        if self.adapter:
+            if not getattr(slc, "grounded_tokens", False):
+                raise SystemExit("--adapter_base needs --grounded_tokens (the adapter's "
+                                 "actor keys are seen only inside their boxes)")
+            self._adapter_base = load_adapter_base(slc.adapter_base, self.controlnet,
+                                                   self.unet, slc, cfg)
+            n_x = install_actor_adapter(self.unet, self.controlnet, n_pre=ADAPTER_N_PRE)
+            n_tr_a = freeze_for_adapter(self.unet, self.controlnet)
+            log.info(f"Object adapter: gated box-grounded actor attention on {n_x} "
+                     f"cross-attention layers ({n_tr_a / 1e6:.1f}M weights, gates at "
+                     f"{slc.adapter_gate_lr_mult:g}x the lr); the baseline is frozen")
         unfrozen_set = set(self.unet_unfrozen_names)
         self.unet_lora_params = [p for n, p in self.unet.named_parameters()
                                  if p.requires_grad and n not in unfrozen_set]
         self.unet_unfrozen_params = [p for n, p in self.unet.named_parameters()
-                                     if n in unfrozen_set]
-        if getattr(slc, "grounded_tokens", False):
-            # SLConfig.grounded_tokens. The consistency terms re-pose the scene
-            # under SYNTHETIC moves for which no target box exists, and the
-            # real stream has no target view at all: refuse rather than ground
-            # tokens on the wrong boxes.
-            if slc.w_identity > 0 or slc.w_inverse > 0 or slc.w_compose > 0:
-                raise ValueError("grounded_tokens needs the consistency terms off "
-                                 "(--w_identity 0 --w_inverse 0 --w_compose 0)")
-            if real_dir:
-                raise ValueError("grounded_tokens does not support --real_dir")
+                                     if n in unfrozen_set and p.requires_grad]
+        if self.adapter:
+            pass                    # install_actor_adapter put the processors in
+        elif getattr(slc, "grounded_tokens", False):
             n_l = install_grounded_attention(self.unet, self.controlnet)
             log.info(f"Grounded actor tokens: region-masked cross-attention on {n_l} "
                      f"attention layers | token grid {slc.actor_tok_grid or 'off'} "
@@ -2121,8 +1926,8 @@ class CompositionalTrainer:
             log.info(f"Padded actor slots masked out of cross-attention on {n_l} attention "
                      f"layers (UNet + ControlNet; SLConfig.mask_pad_tokens)")
         if getattr(slc, "clip_heads_separately", False):
-            log.info("Gradient clipping: generator and auxiliary heads (uncertainty, amodal "
-                     "decoder) clipped separately (SLConfig.clip_heads_separately)")
+            log.info("Gradient clipping: the generator and the uncertainty head clipped "
+                     "separately (SLConfig.clip_heads_separately)")
         if getattr(slc, "cfg_null_image", False) or getattr(slc, "w_recon", 0) \
                 or getattr(slc, "anchor_weight_norm", False):
             log.info(f"ControlNet-parity switches: cfg_null_image={slc.cfg_null_image} "
@@ -2135,14 +1940,9 @@ class CompositionalTrainer:
                      + (" -- INERT under abl_no_actor_tokens: no actor stream to drop"
                         if slc.abl_no_actor_tokens else ""))
 
-        # Gradient checkpointing on the two modules whose activations
-        # dominate a training step. Essential here, not optional: unlike the
-        # ControlNet backend (one UNet+ControlNet forward per step), this
-        # trainer runs the UNet ~4-6x per step (anchor + identity +
-        # equivariance x2/x3 + optionally NLL). Diffusers gates checkpointing
-        # on module.training, so train_epoch's .train() calls actually
-        # arm it. Skipped automatically under torch.no_grad() (validate,
-        # the no-grad NLL forward) -- nothing to checkpoint there.
+        # Gradient checkpointing on the two modules whose activations dominate a
+        # training step (slower, less memory). Diffusers gates it on
+        # module.training, so train_epoch's .train() calls arm it.
         if grad_checkpoint:
             for m in (self.unet, self.controlnet):
                 if hasattr(m, "enable_gradient_checkpointing"):
@@ -2150,29 +1950,31 @@ class CompositionalTrainer:
 
         cad = self.unet.config.cross_attention_dim
         self.composer = SceneComposer(cad, slc).to(self.device)
+        if self.adapter:
+            self.composer.base_delta.load_state_dict(self._adapter_base["delta_encoder"])
         self.unc_head = UncertaintyHead().to(self.device)
-        # Frozen VGG16 features for the pixel-space perceptual anchor
-        # (_pixel_loss). Its own params are requires_grad=False, so it never
-        # enters the optimizer -- it is a loss, not a trainable module.
+        # Frozen VGG16 features: the sampled evaluation's perceptual distance.
         self.percep = PerceptualLoss(device=str(self.device))
 
-        self.use_real = real_dir is not None
-        self.disc = RGBPatchDiscriminator().to(self.device) if self.use_real else None
-
-        # Training-only amodal head (SLConfig.amodal_*). In the optimizer, NOT
-        # in the EMA list below: _apply_ema_shadow's ordering contract with
-        # _load_bundle covers exactly controlnet + composer + unc_head + LoRA.
-        # Not built for the extra-data control: amod_enc does not run there.
-        self.amodal_head = (AmodalDecoder(cad, slc.n_tok_actor).to(self.device)
-                            if slc.amodal_on and not slc.amodal_plain else None)
-
-        trainable = (list(self.controlnet.parameters())
-                     + list(self.composer.parameters())
+        # requires_grad filters: every parameter trains on the joint model, as
+        # before; under adapter_base the frozen baseline drops out here.
+        trainable = ([p for p in self.controlnet.parameters() if p.requires_grad]
+                     + [p for p in self.composer.parameters() if p.requires_grad]
                      + list(self.unc_head.parameters())
                      + self.unet_lora_params)
-        if self.amodal_head is not None:
-            trainable = trainable + list(self.amodal_head.parameters())
+        gates = []
+        if self.adapter:
+            gates = [p for m in (self.unet, self.controlnet) for n, p in m.named_parameters()
+                     if n.endswith(".processor.gate")]
+            gid = {id(p) for p in gates}
+            trainable = [p for p in trainable if id(p) not in gid]
         groups = [{"params": trainable, "lr": cfg.lr}]
+        if gates:
+            # Zero-init gates move one Adam step (~lr) at a time: their own,
+            # faster rate, and no weight decay pulling them back to zero.
+            groups.append({"params": gates, "lr": cfg.lr * float(slc.adapter_gate_lr_mult),
+                           "weight_decay": 0.0})
+            trainable = trainable + gates
         if self.unet_unfrozen_params:
             # Own group, as in the ControlNet baseline: low LR, and no weight
             # decay on pretrained weights (decay pulls them toward zero, away
@@ -2185,9 +1987,6 @@ class CompositionalTrainer:
         # known (see _build_lr_sched). Placeholder keeps _ckpt/save paths
         # valid if anything touches it earlier.
         self.lr_sched = torch.optim.lr_scheduler.LambdaLR(self.opt, lambda _s: 1.0)
-        if self.use_real:
-            self.opt_d = torch.optim.AdamW(self.disc.parameters(),
-                                           lr=cfg.lr * cfg.d_lr_multiplier)
 
         # ── upstream data plumbing (identical to the ControlNet backend) ──
         parts_pipeline = Pipeline2(refinement_model=None, cfg=cfg, device="cpu")
@@ -2206,74 +2005,20 @@ class CompositionalTrainer:
                                        num_workers=4, pin_memory=True, drop_last=True)
         self.val_loader = DataLoader(val_ds, batch_size=cfg.batch_size, shuffle=False,
                                      num_workers=2, pin_memory=True)
-        self.real_loader = None
-        if self.use_real:
-            real_ds = RealStreetDataset(real_dir, cfg, slc)
+        # 29 Nov (SLConfig.warpback_dir): real photos' warp-back rows.
+        self.real_loader, self._real_iter = None, None
+        if getattr(slc, "warpback_dir", ""):
+            from warpback import RealNPZSet
+            real_ds = RealNPZSet(slc.warpback_dir, slc)
             self.real_loader = DataLoader(real_ds, batch_size=cfg.batch_size, shuffle=True,
-                                          num_workers=4, pin_memory=True, drop_last=True)
-            self._real_iter = iter(self.real_loader)
-
-        # AMODAL STREAM: its own dataset, its own coarse cache (sample names
-        # restart at 0 there and would collide with --data_dir's in a shared
-        # cache), only samples that carry amodal.npz.
-        self.amodal_dir = Path(amodal_dir) if amodal_dir else None
-        self.amodal_loader = None
-        if slc.amodal_on:
-            self.amodal_gate = AmodalGate(min_agree_psnr=slc.amodal_min_psnr)
-            self.amodal_builder = CoarseBatchBuilder(
-                cfg, parts_pipeline, amodal_dir, cache_dir=amodal_cache_dir,
-                use_cache=use_coarse_cache)
-            amodal_ds = CARLADataset(amodal_dir, cfg, split="train", val_split=cfg.val_split)
-            n_all = len(amodal_ds.samples)
-            amodal_ds.samples = [d for d in amodal_ds.samples if (d / AMODAL_FILE).is_file()]
-            if not amodal_ds.samples:
-                raise SystemExit(f"--amodal_dir {amodal_dir}: no TRAIN-town samples with "
-                                 f"{AMODAL_FILE} (collect with amodal_capture.py)")
-            # Weighted toward occluded content. The collection keeps v4's
-            # camera distribution, so most actors are barely hidden: on the
-            # first 415 Town01 pairs only ~0.5 usable actors per pair were
-            # >= 10% hidden in the source view (~4 usable in all). A sample's
-            # weight is 0.25 + its count of usable actors >= 10% hidden in
-            # either view, so the amodal terms see mostly the cases they
-            # exist for without throwing the rest away.
-            weights, n_occ = [], 0
-            for d in amodal_ds.samples:
-                k = 0
-                try:
-                    rec = load_amodal(d)
-                    k = sum(1 for j in range(rec.n) for v in ("src", "tgt")
-                            if self.amodal_gate.usable(rec, j, v)
-                            and hidden_fraction(rec, j, v) >= 0.1)
-                except Exception as e:
-                    log.debug(f"amodal weight: {d.name}: {e}")
-                weights.append(0.25 + k)
-                n_occ += int(k > 0)
-            sampler = torch.utils.data.WeightedRandomSampler(
-                weights, num_samples=len(weights), replacement=True)
-            self.amodal_loader = DataLoader(amodal_ds, batch_size=cfg.batch_size,
-                                            sampler=sampler, num_workers=2, pin_memory=True,
-                                            drop_last=True)
-            log.info(f"AMODAL sampler: {n_occ}/{len(weights)} samples hold an actor >= 10% "
-                     f"hidden; they get {100 * sum(w for w in weights if w > 0.25) / sum(weights):.0f}% "
-                     f"of the draws")
-            self._amodal_iter = iter(self.amodal_loader)
-            log.info(f"AMODAL stream: {len(amodal_ds.samples)}/{n_all} train samples with "
-                     f"{AMODAL_FILE} in {amodal_dir} | coarse cache "
-                     f"{self.amodal_builder.cache_status()} | every {slc.amodal_every} steps, "
-                     f"w_enc={slc.w_amodal_enc} w_tgt={slc.w_amodal_tgt} "
-                     f"cue={'on' if slc.amodal_cue else 'off'}"
-                     + (" | PLAIN: extra-data control, real target views, no amod_enc"
-                        if slc.amodal_plain else ""))
-        elif slc.amodal_cue:
-            log.info("amodal_cue ON without the amodal stream (encoder input only)")
+                                          num_workers=2, pin_memory=True, drop_last=True)
+            self._real_rng = random.Random(20261129)
+            log.info(f"Warp-back rows: {len(real_ds)} real samples, {100 * slc.warpback_frac:.0f}% "
+                     f"of the training steps")
 
         prepared = self.accelerator.prepare(
             self.controlnet, self.composer, self.unc_head, self.opt)
         self.controlnet, self.composer, self.unc_head, self.opt = prepared
-        if self.amodal_head is not None:
-            self.amodal_head = self.accelerator.prepare(self.amodal_head)
-        if self.use_real:
-            self.disc, self.opt_d = self.accelerator.prepare(self.disc, self.opt_d)
 
         if compile_model and needs_attn_processor(slc):
             log.warning("torch.compile skipped: grounded tokens / pad masking use a custom "
@@ -2300,16 +2045,28 @@ class CompositionalTrainer:
         n_tr = sum(p.numel() for p in trainable)
         log.info(f"CompositionalTrainer | device={self.device} "
                  f"| mp={self.accelerator.mixed_precision} "
-                 f"| train={len(train_ds)} val={len(val_ds)} "
-                 f"| real={'on' if self.use_real else 'off'}")
-        log.info(f"Trainable: {n_tr/1e6:.1f}M (ControlNet + composer + unc head "
-                 f"+ {sum(p.numel() for p in self.unet_lora_params)/1e6:.1f}M UNet LoRA"
-                 + (f" + {sum(p.numel() for p in self.unet_unfrozen_params)/1e6:.1f}M "
-                    f"unfrozen UNet up_blocks @ lr={slc.unet_unfrozen_lr:g}"
-                    if self.unet_unfrozen_params else "") + ")")
+                 f"| train={len(train_ds)} val={len(val_ds)}")
+        if self.adapter:
+            log.info(f"Trainable: {n_tr/1e6:.1f}M (composer + unc head + the adapter in the "
+                     f"ControlNet and the UNet; the baseline frozen)")
+        else:
+            log.info(f"Trainable: {n_tr/1e6:.1f}M (ControlNet + composer + unc head "
+                     f"+ {sum(p.numel() for p in self.unet_lora_params)/1e6:.1f}M UNet LoRA"
+                     + (f" + {sum(p.numel() for p in self.unet_unfrozen_params)/1e6:.1f}M "
+                        f"unfrozen UNet up_blocks @ lr={slc.unet_unfrozen_lr:g}"
+                        if self.unet_unfrozen_params else "") + ")")
         log.info(f"Coarse cache: {self.coarse_builder.cache_status()}")
 
     # ── conditioning assembly ───────────────────────────────────────────
+    def _next_real(self):
+        """The next warp-back batch; the loader starts over when it runs out."""
+        for _ in range(2):
+            try:
+                return next(self._real_iter)
+            except (StopIteration, TypeError):           # TypeError: not started yet
+                self._real_iter = iter(self.real_loader)
+        raise RuntimeError("the warp-back loader gave no batch")
+
     def _carla_assets(self, batch: dict, i: int, move: CameraMove) -> dict:
         src = ((batch["src_rgb"][i].permute(1, 2, 0).numpy() + 1.0) * 127.5).astype(np.uint8)
         seg = batch["src_seg"][i, 0].numpy().astype(np.int32)
@@ -2342,7 +2099,6 @@ class CompositionalTrainer:
             tgt_iz=pack("tgt_iz", torch.float32),
             tgt_box=pack("tgt_box", torch.float32),
             rank=pack("rank", torch.long),
-            inst_id=pack("inst_id", torch.long),
             n_actors=torch.tensor([a["n_actors"] for a in assets], dtype=torch.long),
         )
         return cond, batch["tgt_rgb"], batch["delta"], asset_t, batch["sample_name"]
@@ -2450,22 +2206,18 @@ class CompositionalTrainer:
                               return_dict=False)[0]
         return img.float().clamp(-1, 1)
 
-    @torch.no_grad()
-    def _encode_src(self, src_rgb: torch.Tensor) -> torch.Tensor:
-        """VAE-encode a source image to a scaled latent. Not routed through
-        VAELatentCache: that cache's namespaces ('tgt'/'coarse') are keyed
-        by sample_name and would collide with the tgt latent for the same
-        name -- and the real stream has no stable name at all. One extra
-        frozen-VAE encode per step is the price; the heavy VAE DECODES are
-        what --heavy_every actually gates."""
-        src = src_rgb.to(self.device, self.weight_dtype)
-        return self.vae.encode(src).latent_dist.sample() * self.vae.config.scaling_factor
 
     # ── the loss streams ───────────────────────────────────────────────
-    def _anchor_loss(self, cond, tgt, delta_v, assets, names, train: bool = True):
+    def _anchor_loss(self, cond, tgt, delta_v, assets, names, train: bool = True,
+                     latents=None, wmap=None):
         """Paired CARLA epsilon-MSE, hole-down-weighted, min-SNR-gamma
         reweighted. ControlNet ON. Conditioning dropout active here (this
         is the term the CFG uncond branch has to be able to stand in for).
+
+        Warp-back rows (29 Nov, SLConfig.warpback_frac) pass their own target
+        latents and wmap (B, 1, H, W), the cells a loss may use: every valid
+        cell then counts once, holes included, instead of the hole weighting,
+        and there is no recon term (a zero is returned in its place).
 
         Returns the epsilon loss, or (epsilon loss, recon loss) when
         slc.w_recon > 0 -- the two share one graph, so train_epoch backwards
@@ -2481,7 +2233,8 @@ class CompositionalTrainer:
         w_recon = float(getattr(slc, "w_recon", 0.0) or 0.0)
         tgt = tgt.to(self.device, self.weight_dtype)
         with torch.no_grad():
-            latents = self.vae_latent_cache.encode(self.vae, tgt, list(names), "tgt")
+            latents = (latents.to(self.device, tgt.dtype) if latents is not None
+                       else self.vae_latent_cache.encode(self.vae, tgt, list(names), "tgt"))
         # SLConfig.actor_dropout_p (2026-10-19): per-sample actor-stream dropout,
         # the training half of three-branch guidance. Dropped rows go through
         # drop_actor_rows (n_actors -> 0), so the region and the sequence composed
@@ -2500,9 +2253,18 @@ class CompositionalTrainer:
             else:
                 adrop = None
         region = self._region(assets)
-        cond_in, drop = cond, None
+        # SLConfig.actor_blank_p: one actor's box of the ControlNet image becomes
+        # a hole, so that actor can only come from its tokens. `cond` itself is
+        # kept for the loss weights and the recon term below: the blanked cells
+        # are scored as the known cells they are.
+        p_b = float(getattr(slc, "actor_blank_p", 0.0) or 0.0)
+        cond_seen = cond
+        if train and p_b > 0 and not getattr(slc, "abl_no_actor_tokens", False) \
+                and "tgt_box" in assets:
+            cond_seen, _n_blank = blank_actor_regions(cond, assets, p_b)
+        cond_in, drop = cond_seen, None
         if null_img:
-            ehs = self._compose(cond, delta_v, assets)
+            ehs = self._compose(cond_seen, delta_v, assets)
             B = cond.shape[0]
             if train and slc.cond_dropout_p > 0:
                 drop = torch.rand(B) < slc.cond_dropout_p
@@ -2512,11 +2274,11 @@ class CompositionalTrainer:
                     ehs = torch.where(drop.to(self.device).view(-1, 1, 1), null, ehs)
                     # cond may already be on the GPU (train_epoch moves it once)
                     cond_in = torch.where(drop.to(cond.device).view(-1, 1, 1, 1),
-                                          torch.zeros_like(cond), cond)
+                                          torch.zeros_like(cond_seen), cond_seen)
                 else:
                     drop = None
         else:
-            ehs = self._compose(cond, delta_v, assets, cond_dropout=True)
+            ehs = self._compose(cond_seen, delta_v, assets, cond_dropout=True)
         model_pred, pred_x0, eps_target, t, ac = self._pred(latents, ehs, cond_img=cond_in,
                                                             region=region)
         if train:
@@ -2533,13 +2295,23 @@ class CompositionalTrainer:
             self._anchor_aux = {"x0": pred_x0.detach(), "keep": keep}
         hole = cond[:, 3:4].to(self.device)
         hlat = F.interpolate(hole.float(), size=model_pred.shape[-2:], mode="area")
-        w = (1 - hlat) + slc.hole_pixel_weight * hlat
+        if wmap is not None:               # warp-back rows: the holes are what they teach
+            w = F.interpolate(wmap.to(self.device).float(), size=model_pred.shape[-2:], mode="area")
+        else:
+            w = (1 - hlat) + slc.hole_pixel_weight * hlat
+        w_act = float(getattr(slc, "actor_loss_weight", 0.0) or 0.0)
+        if w_act > 0 and "tgt_box" in assets and not getattr(slc, "abl_no_actor_tokens", False):
+            # SLConfig.actor_loss_weight: the cells an actor's target box touches
+            # count (1 + w) times; before the renormalisation, so the batch's
+            # total weight is unchanged and the background gives up the difference.
+            w = w * (1.0 + w_act * actor_cell_map(assets, model_pred.shape[-2:]).to(w.device))
         if getattr(slc, "anchor_weight_norm", False):
             w = w / w.mean().clamp(min=1e-6)
-        if drop is not None:
+        if drop is not None and wmap is None:
             # A dropped row saw no conditioning anywhere: hole weighting from
             # its (hidden) geometry would be inconsistent -- uniform, as in
-            # ControlNet's _diffusion_loss.
+            # ControlNet's _diffusion_loss. (A warp-back row keeps its mask:
+            # outside the photo there is nothing to learn.)
             w = torch.where(drop.to(self.device).view(-1, 1, 1, 1), torch.ones_like(w), w)
         if slc.min_snr_gamma > 0:
             # min-SNR-gamma (Hang et al. 2023): down-weight the low-noise
@@ -2553,6 +2325,8 @@ class CompositionalTrainer:
         eps_loss = (w * (model_pred.float() - eps_target.float()).pow(2)).mean()
         if w_recon <= 0:
             return eps_loss
+        if wmap is not None:
+            return eps_loss, eps_loss.new_zeros(())
         # ControlNet's lambda_recon term: the one-step x0 against the coarse
         # render's own latent on KNOWN cells, alpha_t-weighted so it speaks
         # where a one-step x0 is trustworthy; dropped rows excluded.
@@ -2566,288 +2340,6 @@ class CompositionalTrainer:
             / (rw.sum() * pred_x0.shape[1] + 1e-8)
         return eps_loss, recon
 
-    def _pixel_loss(self, cond, tgt, delta_v, assets, names):
-        """Pixel-space anchor: decode the LOW-t x0 estimate and score it
-        against tgt_rgb with L1 + VGG perceptual.
-
-        Why this exists: through job 62970486 every single loss term in
-        this trainer was a latent MSE. The model had no pixel supervision
-        at all and no high-frequency term anywhere -- which is exactly the
-        recipe for the hazy, washed-out epoch-100 samples. This is the one
-        term that directly optimises what the sample grid is judged on.
-        Low t (consistency_t_max) so the single-step x0 estimate is
-        trustworthy enough to decode; sub-batched and gated by heavy_every
-        because it is the only grad-enabled VAE decode in the trainer."""
-        n = min(self.slc.pixel_subbatch, cond.shape[0])
-        cond_s, delta_s = cond[:n], delta_v[:n]
-        assets_s = {k: v[:n] for k, v in assets.items()}
-        tgt_s = tgt[:n].to(self.device, self.weight_dtype)
-        with torch.no_grad():
-            latents = self.vae_latent_cache.encode(
-                self.vae, tgt_s, list(names)[:n], "tgt")
-        ehs = self._compose(cond_s, delta_s, assets_s)
-        _, pred_x0, _, _, _ = self._pred(latents, ehs, cond_img=cond_s,
-                                          t_max=self.slc.pixel_t_max,
-                                          region=self._region(assets_s))
-        pred_img = self._decode(pred_x0)
-        tgt_f = tgt_s.float()
-        l1 = F.l1_loss(pred_img, tgt_f)
-        lp = self.percep(pred_img, tgt_f)
-        # NOTE: these two SHARE one graph (both descend from pred_img). They
-        # must be backward'd together -- see train_epoch's bw_joint. Calling
-        # bw() on each separately is what killed job 63098303.
-        return l1, lp
-
-    def _identity_loss(self, latents_src, cond, assets):
-        """G(A, delta=0) ~= A. Object stream OFF, ControlNet OFF -- the
-        delta tokens alone must produce a near-copy at zero move."""
-        zero_d = CameraMove().encode(self.cfg).to(self.device).expand(
-            latents_src.shape[0], DELTA_DIM)
-        ehs = self._compose(cond, zero_d, assets, zero_actors=True, override_delta=zero_d)
-        # mask_pad_tokens: every actor slot is padding here (zero_actors).
-        # grounded_tokens refuses this term, so a region is only ever pad-only.
-        _, pred_x0, _, _, _ = self._pred(latents_src, ehs, cond_img=None,
-                                         t_max=self.slc.consistency_t_max,
-                                         region=self._region(assets, zero_actors=True))
-        return F.mse_loss(pred_x0, latents_src.float())
-
-    def _compose_loss(self, latents_A, cond, assets, heavy: bool = False):
-        """
-        Equivariance: G(G(A, d1), d2) ~= G(A, d1 o d2)   [latent]
-        Inverse:      G(G(A, +d), -d) ~= A               [latent]
-        Both run ControlNet-OFF so viewpoint rides only the token stream,
-        compare LATENTS (no VAE decode -- that decode was the first run's
-        OOM), and sample only low timesteps (slc.consistency_t_max) so the
-        single-step x0 estimates being compared are actually accurate.
-        `heavy` is reserved for a future --cycle_pixel. latents_A is the
-        already-encoded source latent (see _encode_src).
-        """
-        B = latents_A.shape[0]
-        tm = self.slc.consistency_t_max
-
-        # Drawn as a PAIR so d1 + d2 stays in range and compose_delta_deg can
-        # add them exactly -- see sample_syn_delta_pair for why independent
-        # sampling plus a clamp was training toward an unreachable target.
-        _pairs = [sample_syn_delta_pair(self.slc) for _ in range(B)]
-        enc = lambda trip: syn_move(trip).encode(self.cfg)
-        d1 = torch.stack([enc(a) for a, _b in _pairs]).to(self.device)
-        d2 = torch.stack([enc(_b) for _a, _b in _pairs]).to(self.device)
-        d12 = torch.stack([enc(compose_delta_deg(a, _b, self.slc))
-                           for a, _b in _pairs]).to(self.device)
-
-        # mask_pad_tokens: the same padded slots in all four forwards (pad-only;
-        # grounded_tokens refuses these terms).
-        rg = self._region(assets)
-        ehs_1 = self._compose(cond, d1, assets, override_delta=d1)
-        _, x0_1, _, _, _ = self._pred(latents_A, ehs_1, cond_img=None, t_max=tm, region=rg)
-
-        # EQUIVARIANCE: sequential G(G(A,d1),d2) with grad through BOTH d1
-        # and d2 (x0_1 kept attached), pushed toward the detached one-shot
-        # target G(A, d1 o d2).
-        ehs_2 = self._compose(cond, d2, assets, override_delta=d2)
-        _, x0_seq, _, _, _ = self._pred(x0_1.to(self.weight_dtype), ehs_2, cond_img=None,
-                                        t_max=tm, region=rg)
-        with torch.no_grad():
-            ehs_12 = self._compose(cond, d12, assets, override_delta=d12)
-            _, x0_one, _, _, _ = self._pred(latents_A, ehs_12, cond_img=None, t_max=tm,
-                                            region=rg)
-        L_equiv = F.mse_loss(x0_seq, x0_one)
-
-        # INVERSE: forward +d1 (x0_1 DETACHED here so this term's graph is
-        # disjoint from L_equiv's -- lets train_epoch backward the two
-        # separately without retain_graph), then -d1, must return to A.
-        # Latent space, no VAE decode (that decode was the first run's OOM;
-        # a pixel version can come back behind --cycle_pixel later).
-        neg_d1 = torch.stack([enc((-a[0], -a[1], -a[2]))
-                              for a, _b in _pairs]).to(self.device)
-        ehs_back = self._compose(cond, neg_d1, assets, override_delta=neg_d1)
-        _, x0_back, _, _, _ = self._pred(x0_1.detach().to(self.weight_dtype),
-                                         ehs_back, cond_img=None, t_max=tm, region=rg)
-        L_inv = F.mse_loss(x0_back, latents_A.float())
-        return L_equiv, L_inv
-
-    def _adv_gen_loss(self, latents_src, cond, delta_v, assets):
-        """Generator-side realism on a generated novel view from a real
-        source (real stream only). latents_src from _encode_src. The VAE
-        decode here IS grad-enabled (the realism signal has to reach the
-        generator) -- affordable with gradient checkpointing on, and this
-        path only runs with --real_dir."""
-        ehs = self._compose(cond, delta_v, assets)
-        _, x0, _, _, _ = self._pred(latents_src, ehs, cond_img=cond, region=self._region(assets))
-        fake = self._decode(x0)
-        logits = self.disc(fake.to(self.weight_dtype))
-        return F.binary_cross_entropy_with_logits(logits, torch.ones_like(logits)), fake.detach()
-
-    def _disc_step(self, real_imgs, fake_imgs):
-        real_imgs = real_imgs.to(self.device, self.weight_dtype)
-        lr = self.disc(real_imgs)
-        lf = self.disc(fake_imgs.to(self.weight_dtype))
-        loss = (F.binary_cross_entropy_with_logits(
-                    lr, torch.full_like(lr, self.cfg.d_label_smoothing))
-                + F.binary_cross_entropy_with_logits(lf, torch.zeros_like(lf))) * 0.5
-        self.opt_d.zero_grad(); self.accelerator.backward(loss); self.opt_d.step()
-        return float(loss.detach())
-
-    # ── amodal stream (SLConfig.amodal_*) ──────────────────────────────
-    def _next_amodal(self):
-        try:
-            return next(self._amodal_iter)
-        except StopIteration:
-            self._amodal_iter = iter(self.amodal_loader)
-            return next(self._amodal_iter)
-
-    def _amodal_targets(self, batch, cond, assets):
-        """Numpy-side targets for one amodal batch.
-
-        enc: per (sample, slot) with a usable SOURCE-view amodal record --
-             amodal_data.encoder_target, for amod_enc; enc["tv"] the same
-             slots' TARGET-view records (target_view_target) where usable,
-             for the view-consistent part of amod_enc.
-        tgt: per sample, ONE actor with a usable TARGET-view record and a
-             token, chosen with probability ~ (0.2 + its hidden fraction) so
-             the term concentrates on actors whose occluded part is in view:
-             the counterfactual composite, its masks, the blanked conditioning
-             and the depth ranks with that actor moved to the front.
-             Under slc.amodal_plain (the extra-data control) the same actor and
-             the same masks, but the REAL target view, its own conditioning and
-             its own ranks -- and enc stays empty, so amod_enc does not run.
-        Slots whose id appears twice (a rider and its bicycle share one id
-        and become two slots) are skipped: the record covers both."""
-        slc, gate = self.slc, self.amodal_gate
-        plain = bool(getattr(slc, "amodal_plain", False))
-        B, A = assets["crops"].shape[:2]
-        H, W = cond.shape[-2:]
-        enc = {k: [] for k in ("b", "a", "rgb", "mask", "hidden", "geom")}
-        enc["tv"] = {k: [] for k in ("b", "a", "rgb", "mask", "hidden", "geom")}
-        tg = {k: [] for k in ("b", "img", "amodal", "hidden", "cond", "rank")}
-        n_rec = 0
-        for i in range(B):
-            sd = self.amodal_dir / batch["sample_name"][i]
-            try:
-                rec = load_amodal(sd)
-            except Exception as e:
-                log.debug(f"amodal: {sd.name}: {e}")
-                continue
-            n_rec += 1
-            inst = batch["src_instance"][i, 0].numpy()
-            seg = batch["src_seg"][i, 0].numpy()
-            ids = assets["inst_id"][i].numpy()
-            n_act = int(assets["n_actors"][i])
-            dup = {int(v) for v in ids[:n_act] if (ids[:n_act] == v).sum() > 1}
-            choices = []
-            for k in range(n_act):
-                iid = int(ids[k])
-                if iid < 0 or iid in dup:
-                    continue
-                r = rec.index_of(iid)
-                if r is None:
-                    continue
-                if not plain and gate.usable(rec, r, "src"):
-                    cls_simple = int(assets["class_id"][i, k]) + 1
-                    vis = (inst == iid) & (seg == cls_simple)
-                    et = encoder_target(rec, r, vis, CROP_RES)
-                    if et is not None:
-                        enc["b"].append(i); enc["a"].append(k)
-                        for key in ("rgb", "mask", "hidden", "geom"):
-                            enc[key].append(et[key])
-                if not plain and slc.amodal_view_weight > 0 and gate.usable(rec, r, "tgt"):
-                    tv = target_view_target(rec, r, batch["tgt_instance"][i, 0].numpy() == iid,
-                                            CROP_RES)
-                    if tv is not None:
-                        enc["tv"]["b"].append(i); enc["tv"]["a"].append(k)
-                        for key in ("rgb", "mask", "hidden", "geom"):
-                            enc["tv"][key].append(tv[key])
-                if gate.usable(rec, r, "tgt"):
-                    amo = float(rec["tgt_amodal_px"][r])
-                    vis_t = float(rec["tgt_visible_px"][r])
-                    choices.append((k, r, 0.2 + max(0.0, 1.0 - vis_t / max(amo, 1.0))))
-            if not choices:
-                continue
-            pw = np.array([c[2] for c in choices]); pw = pw / pw.sum()
-            k, r, _ = choices[int(np.random.choice(len(choices), p=pw))]
-            tgt_u8 = ((batch["tgt_rgb"][i].permute(1, 2, 0).numpy() + 1.0) * 127.5
-                      ).clip(0, 255).astype(np.uint8)
-            comp = target_view_composite(rec, r, tgt_u8, batch["tgt_instance"][i, 0].numpy())
-            if comp is None or comp["amodal"].shape != (H, W):
-                continue
-            tg["b"].append(i)
-            tg["amodal"].append(comp["amodal"])
-            tg["hidden"].append(comp["hidden"])
-            if plain:     # same pixels and weights, nothing the photo pair lacks
-                tg["img"].append(tgt_u8)
-                tg["cond"].append(cond[i].numpy().copy())
-                tg["rank"].append(assets["rank"][i].numpy().copy())
-            else:
-                tg["img"].append(comp["image"])
-                tg["cond"].append(blank_actor_in_cond(cond[i].numpy(), comp["amodal"],
-                                                      int(assets["class_id"][i, k]) + 1))
-                tg["rank"].append(rank_to_front(assets["rank"][i].numpy(), n_act, k))
-        return enc, tg, n_rec
-
-    def _amodal_enc_loss(self, assets, enc, delta_v=None):
-        """amod_enc: asset code -> the whole actor, in the source view (hidden
-        pixels x amodal_hidden_weight) and -- view-consistent part, weight
-        amodal_view_weight -- in the target view, decoded from the SAME source
-        code under that sample's camera move."""
-        dev, slc = self.device, self.slc
-        composer = self._unwrap(self.composer)   # single-GPU: the encoder submodule directly
-        ident = CameraMove().encode(self.cfg).to(dev).float()[None]
-
-        def part(d, deltas, hidden_weight):
-            b = torch.as_tensor(d["b"]); a = torch.as_tensor(d["a"])
-            pose = assets["pose"][b, a].to(dev).float()
-            with self.accelerator.autocast():
-                tok = composer.asset_encoder(assets["crops"][b, a].to(dev).float(),
-                                             assets["class_id"][b, a].to(dev), pose)
-                rgb_p, mlogit = self.amodal_head(
-                    tok, torch.as_tensor(np.stack(d["geom"])).to(dev),
-                    torch.cat([deltas, pose], 1))
-            st = lambda key: torch.as_tensor(np.stack(d[key])).to(dev).float()
-            return amodal_decoder_loss(rgb_p.float(), mlogit.float(), st("rgb"), st("mask"),
-                                       st("hidden"), hidden_weight)
-
-        loss = None
-        if enc["b"]:
-            loss = part(enc, ident.expand(len(enc["b"]), -1), slc.amodal_hidden_weight)
-        tv = enc.get("tv") or {}
-        if slc.amodal_view_weight > 0 and tv.get("b") and delta_v is not None:
-            dv = delta_v[torch.as_tensor(tv["b"])].to(dev).float()
-            lt = slc.amodal_view_weight * part(tv, dv, 1.0)
-            loss = lt if loss is None else loss + lt
-        return loss
-
-    def _amodal_tgt_loss(self, delta_v, assets, tg):
-        """amod_tgt: generate the bring-to-front composite; see SLConfig."""
-        if not tg["b"]:
-            return None
-        dev, slc = self.device, self.slc
-        b = torch.as_tensor(tg["b"])
-        cond = torch.as_tensor(np.stack(tg["cond"])).float()
-        sub = {k: v[b] for k, v in assets.items()}
-        sub["rank"] = torch.as_tensor(np.stack(tg["rank"])).long()
-        img = torch.as_tensor(np.stack(tg["img"])).permute(0, 3, 1, 2).float() / 127.5 - 1.0
-        with torch.no_grad():
-            lat = (self.vae.encode(img.to(dev, self.weight_dtype)).latent_dist.sample()
-                   * self.vae.config.scaling_factor)
-        ehs = self._compose(cond, delta_v[b], sub)
-        region = actor_region(slc, sub, tuple(lat.shape[-2:]))   # None unless grounded / pad mask
-        model_pred, _, eps_target, t, ac = self._pred(
-            lat, ehs, cond_img=None if slc.amodal_controlnet_off else cond, region=region)
-        hw = model_pred.shape[-2:]
-        to_lat = lambda m: F.max_pool2d(
-            F.interpolate(torch.as_tensor(np.stack(m))[:, None].float().to(dev),
-                          size=hw, mode="area"), 3, 1, 1)
-        amo, hid = to_lat(tg["amodal"]), to_lat(tg["hidden"]).clamp(max=1.0)
-        w = (amo > 0.05).float() * (1.0 + (slc.amodal_hidden_weight - 1.0) * hid)
-        err = (model_pred.float() - eps_target.float()).pow(2).mean(1, keepdim=True)
-        if getattr(slc, "amodal_tgt_norm", "mask") == "frame":   # see SLConfig
-            per = (w * err).flatten(1).sum(1) / float(hw[0] * hw[1])
-        else:
-            per = (w * err).flatten(1).sum(1) / w.flatten(1).sum(1).clamp(min=1.0)
-        if slc.min_snr_gamma > 0:
-            snr = ac.flatten() / (1.0 - ac.flatten()).clamp(min=1e-8)
-            per = per * (snr.clamp(max=slc.min_snr_gamma) / snr.clamp(min=1e-8))
-        return per.mean()
 
     def _nll_loss(self, cond, tgt, delta_v, assets, names):
         """beta-NLL for the uncertainty head ONLY. The generation
@@ -2886,13 +2378,6 @@ class CompositionalTrainer:
         logvar = self.unc_head(pred_img, hole, delta_v.to(self.device))
         return beta_nll_loss(pred_img, tgt.float(), logvar, self.slc.beta_nll)
 
-    # ── epoch loop ─────────────────────────────────────────────────────
-    def _next_real(self):
-        try:
-            return next(self._real_iter)
-        except StopIteration:
-            self._real_iter = iter(self.real_loader)
-            return next(self._real_iter)
 
     def _build_lr_sched(self, start_epoch: int, total_epochs: int,
                         origin: Optional[int] = None):
@@ -2951,15 +2436,6 @@ class CompositionalTrainer:
                  + f" | floor={self.cfg.lr * mn:.2e}"
                  + ("  (per-batch)" if kind != "exponential" else ""))
 
-    def _consistency_scale(self, epoch: int) -> float:
-        """Linear 0->1 ramp of the identity/equivariance/inverse weights over
-        the first slc.consistency_warmup_epochs. Job 62970486's equiv term
-        blew up 0.076->0.24 during epochs 1-6, exactly while the model was
-        still delta-invariant and the term was therefore satisfiable in the
-        wrong direction (by staying invariant). Let the anchor establish
-        input-dependence first, then start asking for consistency."""
-        w = self.slc.consistency_warmup_epochs
-        return 1.0 if w <= 0 else min(1.0, epoch / float(w))
 
     def _flip_aug(self, cond, tgt, delta_v, assets, src_rgb, names):
         """Horizontal-flip augmentation, TRAIN ONLY, decided per sample.
@@ -3115,26 +2591,19 @@ class CompositionalTrainer:
     def train_epoch(self, epoch: int) -> dict:
         self.controlnet.train(); self.composer.train()
         self.unc_head.train(); self.unet.train()
-        agg = dict(total=0.0, anchor=0.0, ident=0.0, equiv=0.0, inv=0.0,
-                   pix=0.0, percep=0.0, adv=0.0, nll=0.0, amod_enc=0.0,
-                   amod_tgt=0.0, recon=0.0, d=0.0, n=0)
-        # Terms run on different duty cycles (heavy_every, consistency_every),
-        # so a plain sum/n under-reports them by that factor -- which made job
-        # 63136347's epoch means incomparable to 62970486's. Count the steps
-        # each term actually ran on and report BOTH its true raw mean and its
-        # duty-adjusted weighted share of the total.
-        cnt = dict(anchor=0, ident=0, equiv=0, inv=0, pix=0, percep=0,
-                   adv=0, nll=0, amod_enc=0, amod_tgt=0, recon=0)
+        agg = dict(total=0.0, anchor=0.0, nll=0.0, recon=0.0, n=0)
+        # The NLL term runs 1 step in heavy_every: count the steps each term
+        # actually ran on, and report its true raw mean and its duty-adjusted
+        # share of the total.
+        cnt = dict(anchor=0, nll=0, recon=0)
         # GRADIENT DIAGNOSTICS (SLConfig.grad_probe_every). gsum/gcnt: each
         # term's own gradient norm on probe steps; pre-clip total every step.
-        # The generator and the auxiliary heads (uncertainty, amodal decoder:
-        # neither feeds the generator) are listed apart so that
+        # The generator and the uncertainty head (which does not feed the
+        # generator) are listed apart so that
         # SLConfig.clip_heads_separately can clip them apart.
         gen_params = (list(self.controlnet.parameters()) + list(self.composer.parameters())
                       + self.unet_lora_params + self.unet_unfrozen_params)
         head_groups = [list(self.unc_head.parameters())]
-        if self.amodal_head is not None:
-            head_groups.append(list(self.amodal_head.parameters()))
         clip = gen_params + [q for g_ in head_groups for q in g_]
         sep_clip = bool(getattr(self.slc, "clip_heads_separately", False))
         gp_every = int(getattr(self.slc, "grad_probe_every", 0) or 0)
@@ -3143,14 +2612,6 @@ class CompositionalTrainer:
         gsum, gcnt = {}, {}
         pre_norms = []
         probe = False
-        cs = self._consistency_scale(epoch)
-        cons_on = (self.slc.w_identity > 0 or self.slc.w_compose > 0
-                   or self.slc.w_inverse > 0)
-        log.info(f"  consistency weight scale this epoch: {cs:.2f} "
-                 f"(warmup {self.slc.consistency_warmup_epochs} epochs), "
-                 f"consistency_every={self.slc.consistency_every}, "
-                 f"heavy_every={self.slc.heavy_every}")
-
         # TIMING, as the ControlNet baseline logs it: time the main loop spent
         # BLOCKED on batch building (prefetch working -> ~0) vs the GPU step.
         t_epoch0, t_wait, t_step = time.perf_counter(), 0.0, 0.0
@@ -3159,6 +2620,8 @@ class CompositionalTrainer:
         pool = getattr(self, "_prefetch_pool", None)
         dev = getattr(self, "device", None)
         adrop_fr = []                       # SLConfig.actor_dropout_p: rows dropped per step
+        real_steps, cache_checked = 0, False    # SLConfig.warpback_frac's steps; the cache check
+        real_anchor = 0.0                       # their summed anchor loss
 
         def build(raw):
             out = self._build_carla_batch(raw)
@@ -3174,21 +2637,21 @@ class CompositionalTrainer:
                 break
             t_wait += waited
             heavy = (bidx % self.slc.heavy_every == 0)
-            # The three consistency terms are ~4 of the ~6 UNet forwards per
-            # step -- the reason job 62970486 ran at ~20.4 min/epoch. Running
-            # them 1-in-N is the single biggest iteration-speed lever here.
-            # With all three weights at 0 (--w_identity 0 --w_inverse 0
-            # --w_compose 0) they are skipped outright, not computed and
-            # multiplied by zero.
-            do_cons = (bidx % self.slc.consistency_every == 0) and cons_on
-            do_id = do_cons and self.slc.w_identity > 0
-            do_comp = do_cons and (self.slc.w_compose > 0 or self.slc.w_inverse > 0)
-            use_real = self.use_real and (random.random() < self.slc.real_frac)
 
             if err is not None:
                 log.warning(f"batch {bidx}: carla build failed: {err}")
                 continue
-            cond, tgt, delta_v, assets, names = built
+            # SLConfig.warpback_frac (29 Nov): this step takes a warp-back batch
+            # instead (the CARLA one built for it is dropped).
+            real = (getattr(self, "real_loader", None) is not None
+                    and self._real_rng.random() < float(self.slc.warpback_frac))
+            r_lat = r_valid = None
+            if real:
+                cond, tgt, delta_v, assets, names, r_lat, r_valid = self._next_real()
+                names = list(names)
+                real_steps += 1
+            else:
+                cond, tgt, delta_v, assets, names = built
             if dev is not None and torch.is_tensor(cond):
                 # ONCE per step (151 MB at batch 12): every term reads it on the GPU
                 # instead of copying it host->device again (_compose, _pred, the hole
@@ -3243,9 +2706,7 @@ class CompositionalTrainer:
                 is what killed job 63098303 ("backward through the graph a
                 second time"): the first backward frees the shared graph. Use
                 this whenever two losses descend from the same forward pass;
-                use bw() separately only when the graphs are genuinely
-                disjoint (as _compose_loss deliberately makes equiv/inverse
-                by detaching x0_1)."""
+                use bw() separately only when the graphs are disjoint."""
                 live = [(w, t) for w, t in pairs
                         if torch.is_tensor(t) and t.requires_grad]
                 if live:
@@ -3256,98 +2717,47 @@ class CompositionalTrainer:
                 return [float(t.detach()) if torch.is_tensor(t) else float(t)
                         for _, t in pairs]
 
-            # TRAIN-ONLY augmentation -- validate()/_sampled_eval() never see it.
-            # `names` MUST come back out of it: mirrored rows are re-keyed so
-            # the latent cache serves the mirrored target (job 63750583).
-            cond, tgt, delta_v, assets, src_rgb, names = self._flip_aug(
-                cond, tgt, delta_v, assets, batch["src_rgb"], names)
-            if bidx == 0:
-                corr = (self._check_latent_cache(tgt, names, cond=cond)
-                        if getattr(self.slc, "w_recon", 0) > 0
-                        else self._check_latent_cache(tgt, names))
-                log.info(f"  latent-cache consistency: min corr {corr:.4f} "
-                         f"(floor {self.slc.latent_cache_min_corr})")
-            l_anchor = self._anchor_loss(cond, tgt, delta_v, assets, names)
+            if real:
+                # Warp-back rows: their own latents and loss mask; no flip (the
+                # stored latent is the unflipped photo's) and no cache check.
+                l_anchor = self._anchor_loss(cond, tgt, delta_v, assets, names,
+                                             latents=r_lat, wmap=r_valid)
+            else:
+                # TRAIN-ONLY augmentation -- validate()/_sampled_eval() never see it.
+                # `names` MUST come back out of it: mirrored rows are re-keyed so
+                # the latent cache serves the mirrored target (job 63750583).
+                cond, tgt, delta_v, assets, src_rgb, names = self._flip_aug(
+                    cond, tgt, delta_v, assets, batch["src_rgb"], names)
+                if not cache_checked:
+                    corr = (self._check_latent_cache(tgt, names, cond=cond)
+                            if getattr(self.slc, "w_recon", 0) > 0
+                            else self._check_latent_cache(tgt, names))
+                    log.info(f"  latent-cache consistency: min corr {corr:.4f} "
+                             f"(floor {self.slc.latent_cache_min_corr})")
+                    cache_checked = True
+                l_anchor = self._anchor_loss(cond, tgt, delta_v, assets, names)
             if getattr(self, "_last_actor_drop_frac", None) is not None:
                 adrop_fr.append(self._last_actor_drop_frac)
             a_rec = 0.0
             if isinstance(l_anchor, tuple):
-                # (eps, recon) share one forward -> ONE backward (bw_joint).
-                a_anchor, a_rec = bw_joint((self.slc.w_anchor, l_anchor[0]),
-                                           (self.slc.w_recon, l_anchor[1]), name="anchor")
-                agg["recon"] += a_rec; cnt["recon"] += 1
+                # Terms of one forward (eps, recon) -> ONE backward.
+                vals = bw_joint((self.slc.w_anchor, l_anchor[0]),
+                                (self.slc.w_recon, l_anchor[1]), name="anchor")
+                a_anchor, a_rec = vals[0], vals[1]
+                if not real:                        # warp-back rows have no recon term
+                    agg["recon"] += a_rec; cnt["recon"] += 1
             else:
                 a_anchor = bw(self.slc.w_anchor, l_anchor, "anchor")
-
-            # Pixel-space anchor (L1 + perceptual on the decoded low-t x0).
-            # The only term with pixel supervision; gated by heavy_every
-            # because it holds the one grad-enabled VAE decode.
-            a_pix = a_per = 0.0
-            if heavy and (self.slc.w_pixel > 0 or self.slc.w_percep > 0):
-                l_pix, l_per = self._pixel_loss(cond, tgt, delta_v, assets, names)
-                # ONE backward: l_pix and l_per share the same graph (both
-                # descend from the same decoded pred_img).
-                a_pix, a_per = bw_joint((self.slc.w_pixel, l_pix),
-                                        (self.slc.w_percep, l_per), name="pix")
-
-            a_id = a_eq = a_inv = 0.0
-            if do_cons:
-                src_lat = self._encode_src(src_rgb)
-                if do_id:
-                    a_id = bw(cs * self.slc.w_identity,
-                              self._identity_loss(src_lat, cond, assets), "ident")
-                if do_comp:
-                    l_eq, l_inv = self._compose_loss(src_lat, cond, assets, heavy)
-                    a_eq = bw(cs * self.slc.w_compose, l_eq, "equiv")
-                    a_inv = bw(cs * self.slc.w_inverse, l_inv, "inv")
+            if real:
+                real_anchor += a_anchor
 
             a_nll = 0.0
             ran_nll = False
-            if heavy and self.slc.w_nll > 0:
+            if heavy and self.slc.w_nll > 0 and not real:
                 l_nll = self._nll_loss(cond, tgt, delta_v, assets, names)
                 if l_nll is not None:      # None: no row saw its conditioning this step
                     a_nll = bw(self.slc.w_nll, l_nll, "nll")
                     ran_nll = True
-
-            a_adv = 0.0
-            fake_for_d = None
-            if use_real:
-                rb = self._next_real()
-                r_assets = dict(crops=rb["crops"], class_id=rb["class_id"], pose=rb["pose"],
-                                tgt_uv=rb["tgt_uv"], tgt_iz=rb["tgt_iz"],
-                                tgt_box=rb["tgt_box"], rank=rb["rank"],
-                                n_actors=rb["n_actors"])
-                r_src_lat = self._encode_src(rb["src_rgb"])
-                if do_id:
-                    bw(cs * self.slc.w_identity,
-                       self._identity_loss(r_src_lat, rb["cond"], r_assets))
-                if do_comp:
-                    l_eq_r, l_inv_r = self._compose_loss(r_src_lat, rb["cond"], r_assets, heavy)
-                    bw(cs * self.slc.w_compose, l_eq_r)
-                    bw(cs * self.slc.w_inverse, l_inv_r)
-                l_adv, fake_for_d = self._adv_gen_loss(r_src_lat, rb["cond"],
-                                                       rb["delta"], r_assets)
-                a_adv = bw(self.slc.w_adv, l_adv, "adv")
-
-            # AMODAL terms on their own batch from --amodal_dir (SLConfig).
-            a_aenc = a_atgt = 0.0
-            ran_aenc = ran_atgt = False
-            if self.slc.amodal_on and bidx % max(1, self.slc.amodal_every) == 0:
-                try:
-                    ab = self._next_amodal()
-                    a_cond, _a_tgt, a_delta, a_assets, _a_names = self._build_carla_batch(
-                        ab, builder=self.amodal_builder)
-                    enc_t, tgt_t, _n = self._amodal_targets(ab, a_cond, a_assets)
-                except Exception as e:
-                    log.warning(f"batch {bidx}: amodal build failed: {e}")
-                    enc_t = tgt_t = None
-                if enc_t is not None:
-                    l_ae = self._amodal_enc_loss(a_assets, enc_t, a_delta)
-                    if l_ae is not None:
-                        a_aenc = bw(self.slc.w_amodal_enc, l_ae, "amod_enc"); ran_aenc = True
-                    l_at = self._amodal_tgt_loss(a_delta, a_assets, tgt_t)
-                    if l_at is not None:
-                        a_atgt = bw(self.slc.w_amodal_tgt, l_at, "amod_tgt"); ran_atgt = True
 
             if sep_clip:
                 # The generator alone sets (and is scaled by) the logged pre-clip
@@ -3370,47 +2780,29 @@ class CompositionalTrainer:
                 torch.cuda.synchronize()   # so t_step holds the GPU work, not just launches
             t_step += time.perf_counter() - t0
 
-            if use_real and fake_for_d is not None and (bidx % self.cfg.d_update_every == 0):
-                agg["d"] += self._disc_step(rb["src_rgb"], fake_for_d)
-
-            step_total = (self.slc.w_anchor * a_anchor
-                          + self.slc.w_pixel * a_pix + self.slc.w_percep * a_per
-                          + cs * (self.slc.w_identity * a_id
-                                  + self.slc.w_compose * a_eq
-                                  + self.slc.w_inverse * a_inv)
-                          + self.slc.w_nll * a_nll + self.slc.w_adv * a_adv
-                          + self.slc.w_amodal_enc * a_aenc + self.slc.w_amodal_tgt * a_atgt
+            step_total = (self.slc.w_anchor * a_anchor + self.slc.w_nll * a_nll
                           + float(getattr(self.slc, "w_recon", 0.0) or 0.0) * a_rec)
-            agg["amod_enc"] += a_aenc; agg["amod_tgt"] += a_atgt
-            cnt["amod_enc"] += int(ran_aenc); cnt["amod_tgt"] += int(ran_atgt)
-            agg["total"] += step_total; agg["anchor"] += a_anchor
-            agg["ident"] += a_id; agg["equiv"] += a_eq
-            agg["inv"] += a_inv; agg["pix"] += a_pix; agg["percep"] += a_per
-            agg["adv"] += a_adv; agg["nll"] += a_nll
+            agg["total"] += step_total; agg["anchor"] += a_anchor; agg["nll"] += a_nll
             agg["n"] += 1
             cnt["anchor"] += 1
-            if heavy:
-                cnt["pix"] += 1; cnt["percep"] += 1
             if ran_nll:
                 cnt["nll"] += 1
-            if do_id:
-                cnt["ident"] += 1
-            if do_comp:
-                cnt["equiv"] += 1; cnt["inv"] += 1
-            if use_real:
-                cnt["adv"] += 1
             if bidx % 20 == 0:
                 log.info(f"  E{epoch} [{bidx}/{len(self.train_loader)}] "
                          f"total={step_total:.4f} anch={a_anchor:.4f} "
-                         f"pix={a_pix:.4f} per={a_per:.4f} id={a_id:.4f} "
-                         f"eq={a_eq:.4f} inv={a_inv:.4f} adv={a_adv:.4f} nll={a_nll:.4f}"
-                         + (f" amod_enc={a_aenc:.4f} amod_tgt={a_atgt:.4f}"
-                            if self.slc.amodal_on else ""))
+                         f"recon={a_rec:.4f} nll={a_nll:.4f}")
         n = max(agg["n"], 1)
         out = {f"train_{k}": v / n for k, v in agg.items() if k != "n"}
         # Surfaced so train() can assert a pre-flight actually executed
         # something. An epoch that ran zero batches used to be silent.
         out["steps"] = agg["n"]
+        if getattr(self, "real_loader", None) is not None:   # warpback_frac > 0 only
+            out["train_real_steps"] = real_steps
+            n_c = agg["n"] - real_steps
+            out["train_real_anchor"] = real_anchor / max(real_steps, 1)
+            log.info(f"  warp-back steps: {real_steps} of {agg['n']} | anchor loss: warp-back "
+                     f"{out['train_real_anchor']:.4f}, CARLA "
+                     f"{(agg['anchor'] - real_anchor) / max(n_c, 1):.4f}")
         if adrop_fr:                        # only with actor_dropout_p > 0: old JSON unchanged
             out["train_actor_drop_frac"] = float(np.mean(adrop_fr))
             log.info(f"  actor-stream dropout: {100 * out['train_actor_drop_frac']:.1f}% of rows "
@@ -3424,18 +2816,9 @@ class CompositionalTrainer:
                  f"(prefetch {'on' if pool is not None else 'off'}) "
                  f"| peak GPU mem {peak_gb:.1f} GB")
 
-        # TRUE raw means (over the steps each term ran) + each term's
-        # duty-adjusted weighted share of the gradient budget. This is the
-        # number that would have caught lambda_recon=0.5, w_compose=0.5 and
-        # w_percep=0.5 immediately instead of a run later each time.
-        cs = self._consistency_scale(epoch)
-        W = {"anchor": self.slc.w_anchor, "pix": self.slc.w_pixel,
-             "percep": self.slc.w_percep, "ident": cs * self.slc.w_identity,
-             "equiv": cs * self.slc.w_compose, "inv": cs * self.slc.w_inverse,
-             "nll": self.slc.w_nll, "adv": self.slc.w_adv}
-        if self.slc.amodal_on:
-            W["amod_enc"] = self.slc.w_amodal_enc
-            W["amod_tgt"] = self.slc.w_amodal_tgt
+        # TRUE raw means (over the steps each term ran) and each term's
+        # duty-adjusted weighted share of the loss value.
+        W = {"anchor": self.slc.w_anchor, "nll": self.slc.w_nll}
         if float(getattr(self.slc, "w_recon", 0.0) or 0.0) > 0:
             W["recon"] = self.slc.w_recon
         shares = {}
@@ -3514,7 +2897,7 @@ class CompositionalTrainer:
                 # 63231002). Capped, it at least measures something learnable.
                 # The number that actually matters is _sampled_eval below.
                 _, x0, _, _, _ = self._pred(latents, ehs, cond_img=cond,
-                                            t_max=self.slc.pixel_t_max,
+                                            t_max=VAL_X0_T_MAX,
                                             region=self._region(assets))
                 tps += psnr(self._decode(x0), tgt.to(self.device).float())
             tot += float(l); n += 1
@@ -3833,17 +3216,19 @@ class CompositionalTrainer:
                  unet_lora=get_peft_model_state_dict(self._unwrap(self.unet)),
                  ema=self.ema.state_dict(),
                  best_sampled=getattr(self, "_best_sampled", float("inf")))
+        if getattr(self, "init_from", None):
+            d["init_from"] = self.init_from
+        if getattr(self, "adapter", False):
+            # The UNet's adapter tensors (PEFT's state dict leaves them out; the
+            # ControlNet's are in its state dict, the camera tokens in the
+            # composer's). The frozen baseline itself is saved as above.
+            d["unet_adapter"] = adapter_state(self._unwrap(self.unet))
+            d["adapter_base_info"] = self._adapter_base["info"]
         if optimizer:
             d["opt"] = self.opt.state_dict()
             d["lr_sched"] = self.lr_sched.state_dict()
         else:
             d["weights_only"] = True
-        if self.use_real:
-            d["disc"] = self._unwrap(self.disc).state_dict()
-            if optimizer:
-                d["opt_d"] = self.opt_d.state_dict()
-        if self.amodal_head is not None:
-            d["amodal_head"] = self._unwrap(self.amodal_head).state_dict()
         if self.unet_unfrozen_names:
             # Just the unfrozen subset (the ControlNet baseline's format).
             usd = self._unwrap(self.unet).state_dict()
@@ -3909,9 +3294,16 @@ class CompositionalTrainer:
                              f"'{ablation_of(self.slc)}'. Resume with --ablation {was}, "
                              f"or start a fresh run in its own output dir.")
         ck_slc = ck.get("slc", {})
-        for flag, how in (("amodal_on", "--amodal_dir"), ("amodal_cue", "--amodal_cue"),
-                          ("amodal_crop", "--amodal_crop"), ("amodal_plain", "--amodal_plain"),
-                          ("unet_unfreeze_up_blocks", "--unfreeze_up_blocks")):
+        # The token-route amodal arm (removed 2026-11-14) changed the encoder's
+        # input: a checkpoint trained with it cannot continue in this code.
+        gone = [f for f in ("amodal_on", "amodal_cue", "amodal_crop", "amodal_plain")
+                if ck_slc.get(f)]
+        if gone:
+            raise SystemExit(f"{path} was trained with {', '.join(gone)}: the token-route "
+                             f"amodal arm was removed on 2026-11-14 "
+                             f"(_archive/2026-11-14/code_before_cleanup has that code).")
+        refuse_pruned(ck_slc, path)
+        for flag, how in (("unet_unfreeze_up_blocks", "--unfreeze_up_blocks"),):
             if bool(ck_slc.get(flag, False)) != bool(getattr(self.slc, flag)):
                 raise SystemExit(f"{path} was trained with {flag}={bool(ck_slc.get(flag, False))}, "
                                  f"this run has {getattr(self.slc, flag)}: resume with the "
@@ -3921,9 +3313,13 @@ class CompositionalTrainer:
         # so every earlier checkpoint passes). actor_dropout_p (2026-10-19)
         # changes the training distribution: same rule.
         for flag, dflt in (("grounded_tokens", False), ("actor_tok_grid", 0),
+                           ("actor_crop", "box"), ("actor_loss_weight", 0.0),
+                           ("actor_blank_p", 0.0),
                            ("region_subgrid", True), ("cfg_null_image", False),
                            ("mask_pad_tokens", False), ("actor_dropout_p", 0.0),
-                           ("max_actors", None), ("n_tok_actor", None)):
+                           ("max_actors", None), ("n_tok_actor", None),
+                           ("composer_depth", None), ("warpback_frac", 0.0),
+                           ("adapter_base", "")):
             if dflt is None and flag not in ck_slc:
                 continue          # a fake/partial checkpoint: nothing to compare
             was_v, now_v = ck_slc.get(flag, dflt), getattr(self.slc, flag, dflt)
@@ -3955,14 +3351,8 @@ class CompositionalTrainer:
             set_peft_model_state_dict(self._unwrap(self.unet), ck["unet_lora"])
         if self.unet_unfrozen_names:
             _load_unfrozen(self._unwrap(self.unet), ck, path)
-        if self.amodal_head is not None and "amodal_head" in ck:
-            self._unwrap(self.amodal_head).load_state_dict(ck["amodal_head"])
-        if self.use_real and "disc" in ck:
-            self._unwrap(self.disc).load_state_dict(ck["disc"])
-            try:
-                self.opt_d.load_state_dict(ck["opt_d"])
-            except (ValueError, KeyError):
-                pass
+        if getattr(self, "adapter", False):
+            _load_unet_adapter(self._unwrap(self.unet), ck, path)
         if "opt" not in ck:
             log.warning(f"{path} holds no optimizer state (weights_only -- a best.pt): "
                         f"resuming with a FRESH AdamW state. Resume from a "
@@ -3989,6 +3379,141 @@ class CompositionalTrainer:
         se = ck.get("epoch", 0) + 1
         log.info(f"Resumed from {path} (epoch {ck.get('epoch', '?')} -> {se})")
         return se
+
+    def init_from_checkpoint(self, path: str) -> dict:
+        """--init_from (2026-11-14): a NEW run that starts from a trained
+        checkpoint's weights -- its EMA shadow, the weights it was selected and
+        scored on -- with a fresh optimizer, LR schedule, history and best.pt.
+
+        The architecture may have GROWN since (adapt_tensor): actor_crop
+        "whole" adds a mask channel, a 4 x 4 token grid resamples cell_embed.
+        New input channels start at zero, so the run starts out computing what
+        the checkpoint did. Refused: a different front-end (completer, geometry,
+        proxy cut), LoRA rank or up_blocks setting -- those are a different
+        model, not a grown one -- and a checkpoint of a deleted switch
+        (refuse_pruned). Returns what was loaded, for the log."""
+        ck = torch.load(path, map_location="cpu")
+        ck_slc = ck.get("slc", {}) or {}
+        refuse_pruned(ck_slc, f"--init_from {path}")
+        check_resume_frontend(self.cfg, ck.get("cfg"), path)
+        if getattr(self, "adapter", False):
+            return self._init_object_stream(ck, path)
+        for flag, now in (("unet_unfreeze_up_blocks", bool(self.slc.unet_unfreeze_up_blocks)),
+                          ("unet_lora_rank", int(self.slc.unet_lora_rank))):
+            was = ck_slc.get(flag, ck.get("cfg", {}).get(flag))
+            if was is not None and type(now)(was) != now:
+                raise SystemExit(f"--init_from {path}: trained with {flag}={was}, this run has "
+                                 f"{now}. Start from a checkpoint of the same backbone.")
+        mods = (("controlnet", self._unwrap(self.controlnet)),
+                ("composer", self._unwrap(self.composer)),
+                ("unc_head", self._unwrap(self.unc_head)))
+        unet = self._unwrap(self.unet)
+        grown, kept = [], 0
+
+        def put(name, p, src):
+            nonlocal kept
+            t = adapt_tensor(name, src, p.shape)
+            if t is None:
+                raise SystemExit(f"--init_from {path}: {name} is {tuple(src.shape)} there and "
+                                 f"{tuple(p.shape)} here, and no rule maps one onto the other")
+            if tuple(src.shape) != tuple(p.shape):
+                grown.append(f"{name} {tuple(src.shape)}->{tuple(p.shape)}")
+            p.data.copy_(t.to(p.device, p.dtype))
+            kept += 1
+
+        # 1. The raw weights, by name (shape-adapted), and the UNet's adapter.
+        with torch.no_grad():
+            for tag, m in mods:
+                own = dict(m.named_parameters())
+                sd = ck.get(tag) or {}
+                for n, v in sd.items():
+                    if n in own:
+                        put(f"{tag}.{n}", own[n], v)
+            if "unet_lora" in ck:
+                set_peft_model_state_dict(unet, ck["unet_lora"])
+            if self.unet_unfrozen_names:
+                _load_unfrozen(unet, ck, path)
+        # 2. Overwrite every trainable weight with the EMA shadow: a positional
+        #    list over the checkpoint's controlnet + composer + unc_head + UNet
+        #    trainables, which a grown model lists in the same order.
+        shadow = (ck.get("ema") or {}).get("shadow")
+        named = ([(f"{tag}.{n}", p) for tag, m in mods for n, p in m.named_parameters()
+                  if p.requires_grad]
+                 + [(f"unet.{n}", p) for n, p in unet.named_parameters() if p.requires_grad])
+        used = "raw weights (no EMA in the checkpoint)"
+        if shadow and len(shadow) == len(named):
+            grown.clear()
+            with torch.no_grad():
+                for (n, p), s in zip(named, shadow):
+                    put(n, p, s)
+            used = f"EMA shadow ({len(shadow)} tensors)"
+        elif shadow:
+            log.warning(f"--init_from: the EMA shadow has {len(shadow)} tensors, this model "
+                        f"{len(named)} -- starting from the RAW weights instead")
+        self.ema.reset()
+        self.init_from = str(path)
+        info = {"path": str(path), "weights": used, "epoch": ck.get("epoch"), "grown": grown}
+        log.info(f"--init_from {path} (epoch {ck.get('epoch', '?')}): {used}; "
+                 f"{len(grown)} grown tensor(s){': ' + ', '.join(grown) if grown else ''}")
+        return info
+
+    def _init_object_stream(self, ck: dict, path) -> dict:
+        """--init_from under adapter_base: only the OBJECT STREAM -- the composer
+        (its own bg / camera tokens included) and the uncertainty head -- of a
+        JOINT model's checkpoint, with its EMA shadow over the raw weights; the
+        frozen baseline and the zero gates stay as they are. The joint model's
+        EMA list is controlnet + composer + unc_head + UNet trainables, so the
+        composer's slice starts after the ControlNet's tensors."""
+        if (ck.get("slc") or {}).get("adapter_base"):
+            raise SystemExit(f"--init_from {path}: an adapter checkpoint -- resume it "
+                             f"(--resume) instead")
+        composer, unc = self._unwrap(self.composer), self._unwrap(self.unc_head)
+        comp_named = [(n, p) for n, p in composer.named_parameters()
+                      if not n.startswith("base_delta.")]
+        unc_named = list(unc.named_parameters())
+        grown = []
+
+        def put(name, p, src):
+            t = adapt_tensor(name, src, p.shape)
+            if t is None:
+                raise SystemExit(f"--init_from {path}: {name} is {tuple(src.shape)} there and "
+                                 f"{tuple(p.shape)} here, and no rule maps one onto the other")
+            if tuple(src.shape) != tuple(p.shape):
+                grown.append(f"{name} {tuple(src.shape)}->{tuple(p.shape)}")
+            p.data.copy_(t.to(p.device, p.dtype))
+
+        with torch.no_grad():
+            for tag, named in (("composer", comp_named), ("unc_head", unc_named)):
+                sd = ck.get(tag) or {}
+                for n, p in named:
+                    if n in sd:
+                        put(f"{tag}.{n}", p, sd[n])
+        shadow = (ck.get("ema") or {}).get("shadow")
+        used = "raw weights (no EMA in the checkpoint)"
+        if shadow:
+            n_cn = len([n for n, _ in self._unwrap(self.controlnet).named_parameters()
+                        if ".processor." not in n])
+            n_u = len(ck.get("unet_lora") or {}) + len(ck.get("unet_unfrozen") or {})
+            want = n_cn + len(comp_named) + len(unc_named) + n_u
+            if len(shadow) == want:
+                grown.clear()
+                o = n_cn
+                with torch.no_grad():
+                    for tag, named in (("composer", comp_named), ("unc_head", unc_named)):
+                        for (n, p), s in zip(named, shadow[o:o + len(named)]):
+                            put(f"{tag}.{n}", p, s)
+                        o += len(named)
+                used = f"EMA shadow (composer + unc head: {len(comp_named) + len(unc_named)} tensors)"
+            else:
+                log.warning(f"--init_from: the EMA shadow has {len(shadow)} tensors, a joint "
+                            f"model like this one {want} -- starting from the RAW weights")
+        self.ema.reset()
+        self.init_from = str(path)
+        info = {"path": str(path), "weights": used, "epoch": ck.get("epoch"), "grown": grown,
+                "part": "object stream only (adapter_base)"}
+        log.info(f"--init_from {path} (epoch {ck.get('epoch', '?')}): object stream only, "
+                 f"{used}; {len(grown)} grown tensor(s)")
+        return info
 
     def train(self, start_epoch: int = 1):
         # THE EPOCH RANGE. Job 63539936's pre-flight was invoked as
@@ -4028,6 +3553,20 @@ class CompositionalTrainer:
                     "[smoke] pre-flight ran ZERO training batches -- either "
                     "every batch raised inside _build_carla_batch or the "
                     "loader is empty. Failing rather than reporting a pass.")
+            if getattr(self, "adapter", False):
+                # The object adapter's gates start at 0 (= the frozen baseline
+                # exactly): their size says how far the run has moved from it.
+                gs = [p.detach().float().abs().flatten()
+                      for m in (self.unet, self.controlnet)
+                      for n, p in self._unwrap(m).named_parameters()
+                      if n.endswith(".processor.gate")]
+                if gs:
+                    ga = torch.cat(gs)
+                    tm["adapter_gate_mean"] = float(ga.mean())
+                    tm["adapter_gate_max"] = float(ga.max())
+                    log.info(f"  object adapter gates (live weights): mean |g| "
+                             f"{tm['adapter_gate_mean']:.4f}, max {tm['adapter_gate_max']:.4f} "
+                             f"over {len(gs)} layers")
             # Evaluate the EMA weights, not the live ones -- EMA is what
             # best.pt stores and what inference should use. validate() is
             # logging only (best.pt follows the sampled rule), so it runs every
@@ -4046,13 +3585,8 @@ class CompositionalTrainer:
             allm = {**tm, **vm, "epoch": epoch}
             self.history.append(allm)
             log.info(f"  train loss={tm['train_total']:.4f} "
-                     f"(anchor={tm['train_anchor']:.4f} pix={tm['train_pix']:.4f} "
-                     f"percep={tm['train_percep']:.4f} id={tm['train_ident']:.4f} "
-                     f"eq={tm['train_equiv']:.4f} inv={tm['train_inv']:.4f} "
-                     f"adv={tm['train_adv']:.4f} nll={tm['train_nll']:.4f}"
-                     + (f" amod_enc={tm.get('raw_amod_enc', 0.0):.4f} "
-                        f"amod_tgt={tm.get('raw_amod_tgt', 0.0):.4f}" if self.slc.amodal_on else "")
-                     + ")")
+                     f"(anchor={tm['train_anchor']:.4f} recon={tm['train_recon']:.4f} "
+                     f"nll={tm['train_nll']:.4f})")
             # LOG THE LR. Not logging it is why ExponentialLR(0.95) silently
             # decayed two runs into uselessness before anyone noticed.
             cur_lr = self.opt.param_groups[0]["lr"]
@@ -4134,6 +3668,21 @@ def _load_unfrozen(unet, ck: dict, path) -> int:
     return len(sd)
 
 
+def _load_unet_adapter(unet, ck: dict, path) -> int:
+    """Load an adapter checkpoint's UNet adapter tensors into `unet` (already
+    through install_actor_adapter). Refuses a checkpoint without every one of
+    them: the gates would silently stay at zero, i.e. the plain baseline."""
+    sd = ck.get("unet_adapter") or {}
+    want = adapter_state(unet)
+    miss = [k for k in want if k not in sd]
+    extra = [k for k in sd if k not in want]
+    if miss or extra:
+        raise SystemExit(f"{path}: the UNet adapter does not match this model (missing "
+                         f"{miss[:3]}, unexpected {extra[:3]})")
+    unet.load_state_dict(sd, strict=False)
+    return len(sd)
+
+
 def _apply_ema_shadow(ema_state: dict, controlnet, composer, unc_head, unet) -> str:
     """Swap a checkpoint's EMA weights into freshly-built modules, in place.
 
@@ -4195,6 +3744,7 @@ def _load_bundle(checkpoint_path: str, mixed_precision: str = "no",
                  use_ema: bool = True):
     cfg = cfg or Config()
     ck = torch.load(checkpoint_path, map_location="cpu")
+    refuse_pruned(ck.get("slc", {}), checkpoint_path)
     # Render the way this checkpoint was trained: with the person completer it
     # names, or none (every checkpoint before 2026-10-21).
     apply_saved_frontend(cfg, ck.get("cfg"), source=checkpoint_path)
@@ -4213,11 +3763,16 @@ def _load_bundle(checkpoint_path: str, mixed_precision: str = "no",
     wd = {"no": torch.float32, "fp16": torch.float16, "bf16": torch.bfloat16}[mixed_precision]
 
     vae, unet, sched = load_frozen_sd(model_id, device, wd)
-    controlnet = ControlNetModel.from_unet(unet, conditioning_channels=CONDITIONING_CHANNELS).to(device)
+    controlnet = ControlNetModel.from_unet(unet, conditioning_channels=CONDITIONING_CHANNELS
+                                           ).to(device)
     log.info(f"Rebuilding UNet LoRA at rank {slc.unet_lora_rank} (from checkpoint)"
              + (f" | parity switches: cfg_null_image={slc.cfg_null_image}"
                 if getattr(slc, "cfg_null_image", False) else ""))
     add_unet_lora(unet, slc.unet_lora_rank)
+    if adapter_on(slc):
+        # The processors first: the checkpoint's ControlNet state holds the
+        # ControlNet's adapter tensors (the UNet's are loaded below).
+        install_actor_adapter(unet, controlnet, n_pre=ADAPTER_N_PRE)
     composer = SceneComposer(unet.config.cross_attention_dim, slc).to(device)
     unc_head = UncertaintyHead().to(device)
     controlnet.load_state_dict(ck["controlnet"])
@@ -4233,7 +3788,15 @@ def _load_bundle(checkpoint_path: str, mixed_precision: str = "no",
         # order, LoRA and up_blocks interleaved) lines up in _apply_ema_shadow.
         unfreeze_unet_up_blocks(unet)
         _load_unfrozen(unet, ck, checkpoint_path)
-    if needs_attn_processor(slc):
+    if adapter_on(slc):
+        # The trainer's freezing, so the EMA list (adapter + composer + unc head)
+        # lines up in _apply_ema_shadow.
+        n_a = _load_unet_adapter(unet, ck, checkpoint_path)
+        freeze_for_adapter(unet, controlnet)
+        log.info(f"Object adapter on the frozen baseline "
+                 f"{(ck.get('adapter_base_info') or {}).get('path', slc.adapter_base)} "
+                 f"({n_a} UNet adapter tensors)")
+    elif needs_attn_processor(slc):
         n_l = install_grounded_attention(unet, controlnet)
         log.info((f"Grounded actor tokens: region-masked cross-attention on {n_l} layers "
                   f"(token grid {slc.actor_tok_grid}, dilate {slc.region_dilate})")
@@ -4287,13 +3850,20 @@ def _bundle_ehs(b, cond, delta_v, assets):
     and the three-branch sampler's no-actor branch's (2026-10-19), one call."""
     dev, wd = b["device"], b["wd"]
     # composer weights are fp32 (see _load_bundle); feed it fp32, then cast
-    # the resulting sequence to the frozen backbone's dtype.
-    return b["composer"](
-        cond.to(dev).float(), delta_v.to(dev).float(),
-        assets["crops"].to(dev).float(), assets["class_id"].to(dev),
-        assets["pose"].to(dev).float(), assets["tgt_uv"].to(dev).float(),
-        assets["tgt_iz"].to(dev).float(), assets["rank"].to(dev),
-        assets["n_actors"].to(dev)).to(wd)
+    # the resulting sequence to the frozen backbone's dtype. Under adapter_base
+    # it runs under autocast, as in training and as the baseline's sampler makes
+    # its camera tokens (sample_novel_view), so those tokens are the baseline's
+    # to the bit.
+    ctx = (torch.autocast(device_type=dev.type, dtype=wd)
+           if adapter_on(b["slc"]) and wd != torch.float32 else contextlib.nullcontext())
+    with ctx:
+        out = b["composer"](
+            cond.to(dev).float(), delta_v.to(dev).float(),
+            assets["crops"].to(dev).float(), assets["class_id"].to(dev),
+            assets["pose"].to(dev).float(), assets["tgt_uv"].to(dev).float(),
+            assets["tgt_iz"].to(dev).float(), assets["rank"].to(dev),
+            assets["n_actors"].to(dev))
+    return out.to(wd)
 
 
 def _bundle_conditioning(b, cond, delta_v, assets):
@@ -4412,8 +3982,196 @@ def _run_sample(b, cond, delta_v, assets, steps=24, generator=None,
         lat = sch.step(npd, t, lat, return_dict=False)[0]
         lat = blend_known(lat, known_lat, known_mask, known_blend, b["sched"],
                           ts[i + 1] if i + 1 < len(ts) else None, generator)
-    img = b["vae"].decode(lat.to(wd) / b["vae"].config.scaling_factor,
-                          return_dict=False)[0].float().clamp(-1, 1)
+    if getattr(b["vae"], "prov_decoder", None) is not None:
+        # 23 Nov: the provenance decoder (prov_decoder.attach); without one this
+        # is SD's decoder exactly as before.
+        from prov_decoder import decode_latents
+        img = decode_latents(b["vae"], lat.to(wd), cond).float().clamp(-1, 1)
+    else:
+        img = b["vae"].decode(lat.to(wd) / b["vae"].config.scaling_factor,
+                              return_dict=False)[0].float().clamp(-1, 1)
+    hole = F.interpolate(cond[:, 3:4].float().to(dev), size=img.shape[-2:], mode="area")
+    logvar = b["unc_head"](img, hole, delta_v.to(dev))
+    return img, logvar
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  REGION-FUSED SAMPLING (10 Dec 2026, inference only)
+#  One reverse-diffusion trajectory, two noise models: this file's model (the
+#  OBJECT expert) on the latent cells of the actors' target boxes, a SCENE
+#  expert everywhere else (a ControlNet checkpoint, or another compositional
+#  one; the caller binds its conditioning into a function of (latents, t)).
+#  At every step eps = m * eps_object + (1 - m) * eps_scene, m soft at the box
+#  edges (MultiDiffusion / Mixture-of-Diffusers style region composition).
+#  Why (val, 10 Dec): the object model leads ControlNet on every per-actor row
+#  but trails it in the holes beyond the source frame, which hold no actor.
+# ─────────────────────────────────────────────────────────────────────────────
+FUSE_DILATE_CELLS = 2      # latent cells (8 px each) every actor box is grown by
+FUSE_FEATHER_CELLS = 2     # half-width of the soft edge (a box filter), in cells
+
+
+def fusion_mask(assets: dict, lat_hw: Tuple[int, int],
+                dilate: int = FUSE_DILATE_CELLS,
+                feather: int = FUSE_FEATHER_CELLS) -> torch.Tensor:
+    """(B, 1, h, w) float32 on the CPU in [0, 1]: the object expert's weight in
+    region-fused sampling. The cells a valid actor's target box touches
+    (actor_cell_map), grown by `dilate` cells, then averaged over a
+    (2 * feather + 1)^2 window (cells past the frame left out). With feather <=
+    dilate every cell of the boxes themselves is exactly 1. No actor = all 0:
+    the scene expert alone."""
+    if not 0 <= feather <= dilate:
+        raise ValueError(f"fusion_mask needs 0 <= feather <= dilate (got {feather}, {dilate})")
+    m = actor_cell_map(assets, lat_hw)
+    if dilate > 0:
+        m = F.max_pool2d(m, 2 * dilate + 1, stride=1, padding=dilate)
+    if feather > 0:
+        m = F.avg_pool2d(m, 2 * feather + 1, stride=1, padding=feather,
+                         count_include_pad=False)
+    return m.clamp_(0.0, 1.0)
+
+
+def guided_eps_fn(b, cond, delta_v, assets, guidance_scale: float = 1.0,
+                  cfg_batch: bool = True):
+    """A _load_bundle dict's guided noise prediction as a function of
+    (scaled latents, t): _run_sample's two-branch step exactly (the same calls,
+    batch layout, autocast and arithmetic), so a fused sample whose mask is all
+    1 is _run_sample's sample to the bit."""
+    dev, wd = b["device"], b["wd"]
+    autocast_ctx = ((lambda: torch.autocast(device_type=dev.type, dtype=wd))
+                    if wd != torch.float32 else contextlib.nullcontext)
+    ehs, ehs_u, cond_d, cond_u, rk = _bundle_conditioning(b, cond, delta_v, assets)
+    use_cfg = guidance_scale > 1.0
+    batched = use_cfg and cfg_batch
+    if batched:
+        ehs2, cond2 = torch.cat([ehs, ehs_u]), torch.cat([cond_d, cond_u])
+        rk2 = tile_region_kwargs(rk, 2)
+
+    def eps(li, t):
+        with autocast_ctx():
+            if batched:
+                npd_c, npd_u = _bundle_eps(b, torch.cat([li, li]), t, ehs2, cond2, rk2).chunk(2)
+                return npd_u + guidance_scale * (npd_c - npd_u)
+            npd = _bundle_eps(b, li, t, ehs, cond_d, rk)
+            if use_cfg:
+                npd_u = _bundle_eps(b, li, t, ehs_u, cond_u, rk)
+                npd = npd_u + guidance_scale * (npd - npd_u)
+            return npd
+    return eps
+
+
+def run_sample_fused(b, scene_eps, cond, delta_v, assets, steps=24, generator=None,
+                     guidance_scale: float = 1.0, known_blend: float = 0.0,
+                     cfg_batch: bool = True, mask: Optional[torch.Tensor] = None):
+    """_run_sample with a second noise model (region-fused sampling). b = the
+    OBJECT expert's _load_bundle dict: it draws the initial noise as
+    _run_sample does, decodes, and gives the uncertainty map. scene_eps(li, t)
+    = the scene expert's guided noise prediction for the scaled latents li,
+    its conditioning bound in, its own guidance applied. At every step
+        eps = m * eps_object + (1 - m) * eps_scene,
+    m = fusion_mask(assets) unless `mask` ((B or 1, 1, h, w)) is given; the
+    blend runs in the object expert's output dtype, so m all 1 is _run_sample's
+    sample to the bit and m all 0 the scene expert's own sampler (same initial
+    noise, same scheduler). Actor guidance is not supported here."""
+    dev, wd = b["device"], b["wd"]
+    sch = UniPCMultistepScheduler.from_config(b["sched"].config)
+    sch.set_timesteps(steps, device=dev)
+    obj_eps = guided_eps_fn(b, cond, delta_v, assets, guidance_scale, cfg_batch)
+    lat_hw = (b["cfg"].image_h // 8, b["cfg"].image_w // 8)
+    lat = torch.randn((cond.shape[0], 4) + lat_hw,
+                      generator=generator, device=dev, dtype=wd) * sch.init_noise_sigma
+    known_lat = known_mask = None
+    if known_blend > 0:
+        known_lat, known_mask = build_known_anchor(b["vae"], cond, dev, wd, lat_hw)
+    m = (fusion_mask(assets, lat_hw) if mask is None else mask).to(dev)
+    if m.dim() != 4 or m.shape[1] != 1 or tuple(m.shape[-2:]) != lat_hw:
+        raise ValueError(f"fusion mask must be (B, 1, {lat_hw[0]}, {lat_hw[1]}), got {tuple(m.shape)}")
+    # A mask all 1 or all 0 needs only one model (run_sample_paste's scene
+    # sample, a frame without actors): that model's own step, the other not run.
+    only = "obj" if bool((m == 1).all()) else ("scene" if not bool(m.any()) else None)
+    ts = sch.timesteps
+    for i, t in enumerate(ts):
+        li = sch.scale_model_input(lat, t)
+        if only == "obj":
+            npd = obj_eps(li, t)
+        elif only == "scene":
+            npd = scene_eps(li, t)
+        else:
+            e_o = obj_eps(li, t)
+            e_s = scene_eps(li, t).to(e_o.dtype)
+            mm = m.to(e_o.dtype)
+            npd = mm * e_o + (1.0 - mm) * e_s
+        lat = sch.step(npd, t, lat, return_dict=False)[0]
+        lat = blend_known(lat, known_lat, known_mask, known_blend, b["sched"],
+                          ts[i + 1] if i + 1 < len(ts) else None, generator)
+    if getattr(b["vae"], "prov_decoder", None) is not None:
+        from prov_decoder import decode_latents
+        img = decode_latents(b["vae"], lat.to(wd), cond).float().clamp(-1, 1)
+    else:
+        img = b["vae"].decode(lat.to(wd) / b["vae"].config.scaling_factor,
+                              return_dict=False)[0].float().clamp(-1, 1)
+    hole = F.interpolate(cond[:, 3:4].float().to(dev), size=img.shape[-2:], mode="area")
+    logvar = b["unc_head"](img, hole, delta_v.to(dev))
+    return img, logvar
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  PASTED SAMPLING (2026-12-10, plan "NEXT LEVER, 10 Dec", variant F3)
+#  Two independent samples from the view's noise, each model's own sampler:
+#  the object expert's image on the actors' boxes, the scene expert's image
+#  elsewhere, blended in PIXELS by the same mask (bilinear to the image).
+#  Why: in one trajectory (run_sample_fused) the object expert's boxes also
+#  move the scene expert's own pixels away from the boxes (40 local val views:
+#  -0.026 dB outside the mask); pasted, every pixel the matte gives the scene
+#  is the scene model's own pixel, exactly.
+# ─────────────────────────────────────────────────────────────────────────────
+def paste_alpha(assets: dict, lat_hw: Tuple[int, int], out_hw: Tuple[int, int],
+                dilate: int = FUSE_DILATE_CELLS,
+                feather: int = FUSE_FEATHER_CELLS) -> torch.Tensor:
+    """(B, 1, H, W) float32 on the CPU in [0, 1]: the object expert's pixel
+    weight in pasted sampling, fusion_mask upsampled bilinearly. Values within
+    1e-6 of 1 or 0 are set to exactly 1 or 0, so a pixel the matte gives one
+    model is that model's pixel to the bit."""
+    m = fusion_mask(assets, lat_hw, dilate=dilate, feather=feather)
+    a = F.interpolate(m, size=tuple(out_hw), mode="bilinear", align_corners=False)
+    a = torch.where(a >= 1.0 - 1e-6, torch.ones_like(a), a)
+    a = torch.where(a <= 1e-6, torch.zeros_like(a), a)
+    return a.clamp_(0.0, 1.0)
+
+
+def clone_generator(generator: Optional[torch.Generator]) -> Optional[torch.Generator]:
+    """A new generator in the same state (same device): both samples of a
+    pasted view start from the view's own noise."""
+    if generator is None:
+        return None
+    g = torch.Generator(device=generator.device)
+    g.set_state(generator.get_state())
+    return g
+
+
+def run_sample_paste(b, scene_eps, cond, delta_v, assets, steps=24, generator=None,
+                     guidance_scale: float = 1.0, known_blend: float = 0.0,
+                     cfg_batch: bool = True, obj_ctx=None):
+    """Pasted sampling: the scene expert's own sample (run_sample_fused with a
+    mask of 0 = its own sampler, decoded by b's decoder) and the object
+    expert's own sample (_run_sample), both from `generator`'s current state,
+    blended in pixels by paste_alpha: img = a * object + (1 - a) * scene.
+    obj_ctx: a context manager the object sample runs in (the eval's object
+    references for the provenance decoder); the scene sample runs outside it,
+    decoded as its own run decodes. Returns (img, logvar), the uncertainty
+    head on the pasted image. Twice the sampling of one model."""
+    dev = b["device"]
+    lat_hw = (b["cfg"].image_h // 8, b["cfg"].image_w // 8)
+    g_scene = clone_generator(generator)
+    zeros = torch.zeros((cond.shape[0], 1) + lat_hw)
+    img_s, _ = run_sample_fused(b, scene_eps, cond, delta_v, assets, steps=steps,
+                                generator=g_scene, guidance_scale=guidance_scale,
+                                known_blend=known_blend, cfg_batch=cfg_batch, mask=zeros)
+    with (obj_ctx if obj_ctx is not None else contextlib.nullcontext()):
+        img_o, _ = _run_sample(b, cond, delta_v, assets, steps=steps, generator=generator,
+                               guidance_scale=guidance_scale, known_blend=known_blend,
+                               cfg_batch=cfg_batch)
+    a = paste_alpha(assets, lat_hw, tuple(img_o.shape[-2:])).to(img_o.device, img_o.dtype)
+    img = a * img_o + (1.0 - a) * img_s.to(img_o.dtype)
     hole = F.interpolate(cond[:, 3:4].float().to(dev), size=img.shape[-2:], mode="area")
     logvar = b["unc_head"](img, hole, delta_v.to(dev))
     return img, logvar
@@ -4471,565 +4229,15 @@ def infer_single_image(checkpoint_path, image_path, output_path,
 PROBE_ACTOR_LABELS = (1, 2)      # simple labels: 1 person, 2 vehicle
 
 
-def _probe_regions(seg_tgt: np.ndarray, hole: np.ndarray) -> dict:
-    """Target-view regions for the localised probe: actor pixels the geometry
-    rendered (person/vehicle labels on seen pixels), invented pixels (the hole),
-    and every other seen pixel."""
-    holeb = np.asarray(hole) > 0
-    actor = np.isin(np.asarray(seg_tgt), PROBE_ACTOR_LABELS) & ~holeb
-    return {"actor": actor, "hole": holeb, "seen_other": ~holeb & ~actor}
-
-
-def _region_means(diff: np.ndarray, regions: dict) -> dict:
-    """Mean |difference| (in /255) over the whole image and each region; NaN
-    for an empty region."""
-    out = {"all": float(diff.mean() * 255)}
-    for k, m in regions.items():
-        out[k] = float(diff[m].mean() * 255) if m.any() else float("nan")
-    return out
-
-
-@torch.no_grad()
-def probe_equivariance(checkpoint_path, data_dir, output_path,
-                       n_samples=6, coarse_cache_dir=None, use_coarse_cache=True,
-                       num_inference_steps=20, mixed_precision="no"):
-    """
-    The falsifiable anti-plateau check. For a few validation samples,
-    holds the source fixed and measures (mean |.|, in /255):
-
-      identity_err  || G(A0, 0) - VAE(A) ||                       want LOW
-                    A0 = the ZERO-move coarse render and actor layout
-      move_sens     || G(A, +d) - G(A, -d) ||                     want HIGH
-                    the coarse render stays the +d one, so this is the
-                    response to the camera TOKENS alone
-      layout_resp   || G(A, d) - G(A, d; actors shifted +0.15uv) ||
-      actor_resp    || G(A, d) - G(A, d; object stream OFF) ||
-      reseed        || G(A, d) - G(A, d; another seed) ||       the chance
-                    reference: how much the sampler alone moves things
-
-    actor_resp and reseed are also split by target-view REGION: actor pixels
-    the geometry rendered, invented (hole) pixels, other seen pixels. If the
-    tokens carry actor information, actor_resp is concentrated on the actor
-    region and clearly above the reseed there; if it sits in the holes at
-    about a reseed's size, removing the tokens just re-rolls invented content.
-
-    FIXED 2026-10-07. identity_err used to condition on the +d render (the
-    conditioning image was built once, for the sample's real move) while
-    asking for delta 0, i.e. it scored a TARGET-view generation against the
-    source photo -- 85.6/255 on the fixed-recipe method (64477615), and the
-    2026-09-10 reading of 101.9 as a training bug was wrong for the same
-    reason. It now renders the zero move (through an uncached builder, so
-    the shared cache never sees a zero-move entry under a sample's name).
-    The run on 64477615 also showed layout_resp 1.0 vs actor_resp 9.9 with
-    actor_resp tracking move_sens (r 0.61) more than the actor count (0.29),
-    which is what the region split and the reseed reference now test.
-
-    Writes the strip PNG and <output>.json (per sample + means).
-    """
-    b = _load_bundle(checkpoint_path, mixed_precision)
-    cfg, slc = b["cfg"], b["slc"]
-    parts = Pipeline2(refinement_model=None, cfg=cfg, device="cpu")
-    cb = CoarseBatchBuilder(cfg, parts, data_dir, cache_dir=coarse_cache_dir,
-                            use_cache=use_coarse_cache)
-    cb0 = CoarseBatchBuilder(cfg, parts, data_dir, cache_dir=coarse_cache_dir,
-                             use_cache=False)          # zero-move renders: never cached
-    val = CARLADataset(data_dir, cfg, split="val", val_split=cfg.val_split)
-
-    def gen(cond, dv, assets, seed=0):
-        g = torch.Generator(device=b["device"]).manual_seed(seed)
-        img, _ = _run_sample(b, cond, dv, assets, num_inference_steps, generator=g)
-        return img.float()
-
-    def assets_for(s, batch, move):
-        a = extract_actor_assets(
-            ((s["src_rgb"].permute(1, 2, 0).numpy() + 1) * 127.5).astype(np.uint8),
-            batch["src_seg"][0, 0].numpy().astype(np.int32),
-            batch["src_instance"][0, 0].numpy().astype(np.int32),
-            batch["src_depth"][0, 0].numpy(), move, cfg, b["renderer"], slc)
-        return a, pack_assets(a)
-
-    def absdiff(x, y):
-        return (x - y).abs().mean(1)[0].cpu().numpy()          # (H,W) in [0,2]/2 -> /255 below
-
-    u8 = lambda t: ((t[0].cpu().permute(1, 2, 0).numpy() + 1) / 2 * 255).clip(0, 255).astype(np.uint8)
-    rows, recs = [], []
-    for si in range(min(n_samples, len(val))):
-        s = val[si]
-        batch = {k: (v.unsqueeze(0) if torch.is_tensor(v) else [v]) for k, v in s.items()}
-        src_seg = batch["src_seg"][0, 0].numpy()
-        move = CameraMove.decode(s["delta"], cfg, s["move_type"])
-        coarse, hole, seg_tgt = cb.render_raw(batch, 0)
-        cond = conditioning_image(slc, coarse, hole, seg_tgt, src_seg)[None]
-        a, assets = assets_for(s, batch, move)
-        n_act = int(a["n_actors"])
-
-        batch0 = dict(batch)
-        batch0["delta"] = CameraMove().encode(cfg)[None]
-        coarse0, hole0, seg0 = cb0.render_raw(batch0, 0)
-        cond0 = conditioning_image(slc, coarse0, hole0, seg0, src_seg)[None]
-        _a0, assets0 = assets_for(s, batch, CameraMove())
-
-        src_in = s["src_rgb"][None].to(b["device"], b["wd"])
-        src_rec = b["vae"].decode(
-            b["vae"].encode(src_in).latent_dist.mean, return_dict=False
-        )[0].float().clamp(-1, 1)
-
-        d_pos = move.encode(cfg)[None]
-        d_neg = move.scaled(-1.0).encode(cfg)[None]
-        d_zero = CameraMove().encode(cfg)[None]
-        assets_shift = dict(assets)
-        assets_shift["tgt_uv"] = assets["tgt_uv"] + 0.15
-        if "tgt_box" in assets:            # grounded tokens: the region moves too
-            assets_shift["tgt_box"] = assets["tgt_box"] + 0.15
-        assets_noact = dict(assets)
-        assets_noact["n_actors"] = torch.zeros_like(assets["n_actors"])
-
-        g0 = gen(cond0, d_zero, assets0)
-        g_pos = gen(cond, d_pos, assets)
-        g_neg = gen(cond, d_neg, assets)
-        g_shift = gen(cond, d_pos, assets_shift)
-        g_noact = gen(cond, d_pos, assets_noact)
-        g_seed = gen(cond, d_pos, assets, seed=1)
-
-        regions = _probe_regions(seg_tgt, hole)
-        d_act, d_seed = absdiff(g_pos, g_noact), absdiff(g_pos, g_seed)
-        rec = {"sample": s.get("sample_name", str(si)), "n_actors": n_act,
-               "hole_frac": round(float(regions["hole"].mean()), 4),
-               "actor_frac": round(float(regions["actor"].mean()), 4),
-               "identity_err": float((g0 - src_rec).abs().mean() * 255),
-               "move_sens": float((g_pos - g_neg).abs().mean() * 255),
-               "layout_resp": float((g_pos - g_shift).abs().mean() * 255) if n_act else float("nan"),
-               "actor_resp": _region_means(d_act, regions) if n_act else None,
-               "reseed": _region_means(d_seed, regions)}
-        recs.append(rec)
-        ar = rec["actor_resp"] or {}
-        log.info(f"  sample {si} (n_actors={n_act}, hole {100*rec['hole_frac']:.0f}%, "
-                 f"actor px {100*rec['actor_frac']:.1f}%): identity_err={rec['identity_err']:.1f} "
-                 f"move_sens={rec['move_sens']:.1f} layout_resp={rec['layout_resp']:.1f} | "
-                 f"actor_resp actor/hole/seen {ar.get('actor', float('nan')):.1f}/"
-                 f"{ar.get('hole', float('nan')):.1f}/{ar.get('seen_other', float('nan')):.1f} "
-                 f"vs reseed {rec['reseed']['actor']:.1f}/{rec['reseed']['hole']:.1f}/"
-                 f"{rec['reseed']['seen_other']:.1f}")
-        heat = np.repeat((np.clip(d_act * 4, 0, 1) * 255).astype(np.uint8)[..., None], 3, axis=2)
-        rows.append(np.concatenate([u8(src_rec), u8(g0), u8(g_pos), u8(g_noact),
-                                    u8(g_seed), heat], axis=1))
-
-    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(output_path, np.concatenate(rows, 0)[:, :, ::-1])
-
-    def m(key, sub=None):
-        v = [(r[key] or {}).get(sub, float("nan")) if sub else r[key] for r in recs]
-        return float(np.nanmean(v)) if np.isfinite(v).any() else float("nan")
-    means = {"identity_err": m("identity_err"), "move_sens": m("move_sens"),
-             "layout_resp": m("layout_resp")}
-    for reg in ("all", "actor", "hole", "seen_other"):
-        means[f"actor_resp_{reg}"] = m("actor_resp", reg)
-        means[f"reseed_{reg}"] = m("reseed", reg)
-    Path(output_path).with_suffix(".json").write_text(json.dumps(
-        {"checkpoint": str(checkpoint_path), "epoch": b.get("epoch"),
-         "ablation": ablation_of(slc), "n_samples": len(recs), "means": means,
-         "samples": recs}, indent=2))
-    log.info(f"probe_equivariance -> {output_path} (+ .json)  cols: VAE(A) | G(A0,0) | "
-             f"G(A,+d) | G(A,+d; tokens OFF) | G(A,+d; seed 1) | |tokens on - off| x4")
-    log.info(f"  MEAN identity_err={means['identity_err']:.1f}  move_sens={means['move_sens']:.1f}  "
-             f"layout_resp={means['layout_resp']:.1f}  (/255)")
-    log.info(f"  {'region':<12}{'actor_resp':>11}{'reseed':>9}{'ratio':>8}")
-    for reg in ("all", "actor", "hole", "seen_other"):
-        ar, rs = means[f"actor_resp_{reg}"], means[f"reseed_{reg}"]
-        log.info(f"  {reg:<12}{ar:>11.1f}{rs:>9.1f}{ar / rs if rs and np.isfinite(rs) else float('nan'):>8.2f}")
-    log.info("  READ: tokens carry actor information if actor_resp is highest on the ACTOR "
-             "region and clearly above the reseed there. actor_resp sitting in the holes "
-             "at about a reseed's size = removing the tokens just re-rolls invented content.")
-    return means
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-#  EVAL: perception consistency + uncertainty calibration  (idea D + framing 7)
-# ─────────────────────────────────────────────────────────────────────────────
-@torch.no_grad()
-def eval_perception(checkpoint_path, data_dir, n_samples=200,
-                    coarse_cache_dir=None, use_coarse_cache=True,
-                    num_inference_steps=24, mixed_precision="no"):
-    """
-    Two numbers the six reviewed papers do not report:
-
-      (1) Perception consistency. Run a frozen COCO Faster R-CNN on the
-          GENERATED novel view and on the real CARLA target. Report
-          person/car detection-count agreement and mean IoU of greedily
-          matched boxes. Reframes "is it pretty" as "is it 3D-consistent
-          enough for a downstream detector to agree with reality".
-
-      (2) AUSE of the uncertainty head -- how well predicted per-pixel
-          uncertainty ranks true error (0 = perfect, lower is better).
-    """
-    try:
-        from torchvision.models.detection import (
-            fasterrcnn_resnet50_fpn, FasterRCNN_ResNet50_FPN_Weights)
-        det = fasterrcnn_resnet50_fpn(weights=FasterRCNN_ResNet50_FPN_Weights.DEFAULT)
-    except Exception as e:
-        log.error(f"Could not load torchvision detector ({e}). "
-                  f"Pre-download its weights on a login node, then rerun.")
-        return
-    b = _load_bundle(checkpoint_path, mixed_precision)
-    cfg, slc = b["cfg"], b["slc"]
-    det.eval().to(b["device"])
-    COCO_PERSON, COCO_CAR = 1, 3
-
-    parts = Pipeline2(refinement_model=None, cfg=cfg, device="cpu")
-    cb = CoarseBatchBuilder(cfg, parts, data_dir, cache_dir=coarse_cache_dir,
-                            use_cache=use_coarse_cache)
-    val = CARLADataset(data_dir, cfg, split="val", val_split=cfg.val_split)
-
-    def boxes(img_m11):
-        x = (img_m11.to(b["device"]).float() + 1) / 2
-        out = det([x[0]])[0]
-        keep = out["scores"] > 0.5
-        return out["boxes"][keep], out["labels"][keep]
-
-    def iou_match(ba, bb):
-        if len(ba) == 0 or len(bb) == 0:
-            return 0.0
-        ious = []
-        used = set()
-        for i in range(len(ba)):
-            best, bj = 0.0, -1
-            for j in range(len(bb)):
-                if j in used:
-                    continue
-                xa = max(ba[i, 0], bb[j, 0]); ya = max(ba[i, 1], bb[j, 1])
-                xb = min(ba[i, 2], bb[j, 2]); yb = min(ba[i, 3], bb[j, 3])
-                inter = max(0.0, float(xb - xa)) * max(0.0, float(yb - ya))
-                ua = float((ba[i, 2] - ba[i, 0]) * (ba[i, 3] - ba[i, 1]))
-                ub = float((bb[j, 2] - bb[j, 0]) * (bb[j, 3] - bb[j, 1]))
-                v = inter / (ua + ub - inter + 1e-6)
-                if v > best:
-                    best, bj = v, j
-            if bj >= 0:
-                used.add(bj); ious.append(best)
-        return float(np.mean(ious)) if ious else 0.0
-
-    cnt_err, iou_acc, ause_acc, n = [], [], [], 0
-    for si in range(min(n_samples, len(val))):
-        s = val[si]
-        batch = {k: (v.unsqueeze(0) if torch.is_tensor(v) else [v]) for k, v in s.items()}
-        try:
-            coarse, hole, seg_tgt = cb.render_raw(batch, 0)
-        except Exception:
-            continue
-        cond = conditioning_image(slc, coarse, hole, seg_tgt,
-                                  batch["src_seg"][0, 0].numpy())[None]
-        move = CameraMove.decode(s["delta"], cfg, s["move_type"])
-        a = extract_actor_assets(
-            ((s["src_rgb"].permute(1, 2, 0).numpy() + 1) * 127.5).astype(np.uint8),
-            batch["src_seg"][0, 0].numpy().astype(np.int32),
-            batch["src_instance"][0, 0].numpy().astype(np.int32),
-            batch["src_depth"][0, 0].numpy(), move, cfg, b["renderer"], slc)
-        assets = pack_assets(a)
-        dv = s["delta"][None]
-        g = torch.Generator(device=b["device"]).manual_seed(0)
-        gen_img, logvar = _run_sample(b, cond, dv, assets, num_inference_steps, generator=g)
-        tgt = s["tgt_rgb"][None]
-
-        gb, gl = boxes(gen_img)
-        tb, tl = boxes(tgt)
-        for cls in (COCO_PERSON, COCO_CAR):
-            cnt_err.append(abs(int((gl == cls).sum()) - int((tl == cls).sum())))
-        iou_acc.append(iou_match(gb.cpu().numpy(), tb.cpu().numpy()))
-
-        err = (gen_img.cpu() - tgt).abs().mean(1, keepdim=True)
-        unc = logvar.cpu().exp().sqrt()
-        ause_acc.append(compute_ause(err[0, 0], F.interpolate(unc, size=err.shape[-2:])[0, 0]))
-        n += 1
-
-    log.info(f"eval_perception over {n} val samples (checkpoint epoch {b['epoch']}):")
-    log.info(f"  detection-count |gen - tgt|  (person & car): {np.mean(cnt_err):.3f}")
-    log.info(f"  matched-box mean IoU (gen vs tgt):           {np.mean(iou_acc):.3f}")
-    log.info(f"  uncertainty AUSE (lower=better, 0=perfect):  {np.nanmean(ause_acc):.4f}")
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-#  CLI
-# ─────────────────────────────────────────────────────────────────────────────
-# ─────────────────────────────────────────────────────────────────────────────
-#  AMODAL PROBE: does a checkpoint's actor code CONTAIN the hidden appearance?
-# ─────────────────────────────────────────────────────────────────────────────
-def _ema_into_composer(ck: dict, composer: nn.Module) -> str:
-    """Copy a checkpoint's EMA weights into `composer` alone. EMA.shadow is a
-    positional list over controlnet + composer + unc_head + LoRA parameters
-    (_apply_ema_shadow); the composer's block is found by its parameter
-    shapes followed immediately by the uncertainty head's, so neither
-    ControlNet nor the UNet has to be built. Refuses -- raw weights stay --
-    unless exactly one position matches."""
-    shadow = (ck.get("ema") or {}).get("shadow")
-    if not shadow:
-        return "absent (raw weights)"
-    cp = [q for q in composer.parameters() if q.requires_grad]
-    want = [tuple(q.shape) for q in cp] + [tuple(q.shape) for q in UncertaintyHead().parameters()]
-    shapes = [tuple(t.shape) for t in shadow]
-    hits = [k for k in range(len(shapes) - len(want) + 1) if shapes[k:k + len(want)] == want]
-    if len(hits) != 1:
-        return f"not located ({len(hits)} shape matches) -- raw weights used"
-    with torch.no_grad():
-        for sh, q in zip(shadow[hits[0]:hits[0] + len(cp)], cp):
-            q.data.copy_(sh.to(q.dtype))
-    return f"applied (composer block at shadow[{hits[0]}])"
-
-
-def _probe_items(amodal_dir: str, cfg: Config, slc: SLConfig, split: str, max_items: int,
-                 encoders: dict, device, num_workers: int, seed: int) -> dict:
-    """Per actor with a usable source-view amodal record: the codes every
-    encoder in `encoders` gives it (computed once; the encoders are frozen),
-    its pose and camera move, and its source- and target-view targets
-    (uint8 RGB + masks, to keep thousands of actors in memory)."""
-    ds = CARLADataset(amodal_dir, cfg, split=split, val_split=cfg.val_split)
-    ds.samples = [d for d in ds.samples if (d / AMODAL_FILE).is_file()]
-    if not ds.samples:
-        raise SystemExit(f"probe_amodal: no {split} samples with {AMODAL_FILE} in {amodal_dir}")
-    random.Random(seed).shuffle(ds.samples)          # a capped probe samples the whole split
-    loader = DataLoader(ds, batch_size=1, shuffle=False, num_workers=num_workers)
-    renderer = CoarseRenderer(cfg)
-    gate = AmodalGate(min_agree_psnr=slc.amodal_min_psnr)
-    to_u8 = lambda x: np.clip((x + 1.0) * 127.5, 0, 255).astype(np.uint8)
-    keys = ("cls", "pose", "delta", "s_rgb", "s_mask", "s_hid", "s_geom",
-            "t_ok", "t_rgb", "t_mask", "t_geom")
-    out = {k: [] for k in keys}
-    out["tok"] = {name: [] for name in encoders}
-    pend = []                                        # (crop, cls, pose) awaiting encoding
-
-    def flush():
-        if not pend:
-            return
-        crops = torch.as_tensor(np.stack([c for c, _k, _p in pend])).to(device)
-        cls = torch.as_tensor([k for _c, k, _p in pend]).to(device)
-        pose = torch.as_tensor(np.stack([q for _c, _k, q in pend])).to(device)
-        with torch.no_grad():
-            for name, enc in encoders.items():
-                t = (torch.zeros(len(pend), slc.n_tok_actor, enc.C, device=device)
-                     if name == "zero_code" else enc(crops, cls, pose))
-                out["tok"][name].append(t.half().cpu())
-        pend.clear()
-
-    n_samples = 0
-    for batch in loader:
-        name = batch["sample_name"][0]
-        try:
-            rec = load_amodal(Path(amodal_dir) / name)
-        except Exception as e:
-            log.debug(f"probe: {name}: {e}")
-            continue
-        n_samples += 1
-        move = CameraMove.decode(batch["delta"][0], cfg)
-        src = ((batch["src_rgb"][0].permute(1, 2, 0).numpy() + 1.0) * 127.5).astype(np.uint8)
-        seg = batch["src_seg"][0, 0].numpy().astype(np.int32)
-        inst = batch["src_instance"][0, 0].numpy().astype(np.int32)
-        a = extract_actor_assets(src, seg, inst, batch["src_depth"][0, 0].numpy(),
-                                 move, cfg, renderer, slc)
-        tinst = batch["tgt_instance"][0, 0].numpy()
-        ids = a["inst_id"][:a["n_actors"]]
-        for k, iid in enumerate(ids):
-            iid = int(iid)
-            r = rec.index_of(iid)
-            if iid < 0 or (ids == iid).sum() > 1 or r is None or not gate.usable(rec, r, "src"):
-                continue
-            et = encoder_target(rec, r, (inst == iid) & (seg == int(a["class_id"][k]) + 1), CROP_RES)
-            if et is None:
-                continue
-            tv = (target_view_target(rec, r, tinst == iid, CROP_RES)
-                  if gate.usable(rec, r, "tgt") else None)
-            pend.append((a["crops"][k], int(a["class_id"][k]), a["pose"][k]))
-            out["cls"].append(int(a["class_id"][k])); out["pose"].append(a["pose"][k])
-            out["delta"].append(batch["delta"][0].numpy())
-            out["s_rgb"].append(to_u8(et["rgb"])); out["s_mask"].append(et["mask"][0] > 0.5)
-            out["s_hid"].append(et["hidden"][0] > 0.5); out["s_geom"].append(et["geom"])
-            out["t_ok"].append(tv is not None)
-            out["t_rgb"].append(to_u8(tv["rgb"]) if tv else np.zeros((3, CROP_RES, CROP_RES), np.uint8))
-            out["t_mask"].append(tv["mask"][0] > 0.5 if tv else np.zeros((CROP_RES, CROP_RES), bool))
-            out["t_geom"].append(tv["geom"] if tv else np.zeros(5, np.float32))
-            if len(pend) >= 256:
-                flush()
-        if len(out["cls"]) >= max_items:
-            break
-    flush()
-    res = {k: np.stack(v) if k != "t_ok" else np.array(v, bool) for k, v in out.items() if k != "tok"}
-    res["tok"] = {name: torch.cat(v) for name, v in out["tok"].items()}
-    res["n_samples"] = n_samples
-    return res
-
-
-def _probe_batch(d: dict, idx, tok: torch.Tensor, ident: torch.Tensor, device):
-    f = lambda a: torch.as_tensor(a[idx])
-    rgb = lambda a: f(a).float().to(device) / 127.5 - 1.0
-    pose = f(d["pose"]).float().to(device)
-    return dict(tok=tok[idx].float().to(device),
-                s_view=torch.cat([ident.expand(len(idx), -1), pose], 1),
-                t_view=torch.cat([f(d["delta"]).float().to(device), pose], 1),
-                s_geom=f(d["s_geom"]).to(device), t_geom=f(d["t_geom"]).to(device),
-                s_rgb=rgb(d["s_rgb"]), t_rgb=rgb(d["t_rgb"]),
-                s_mask=f(d["s_mask"]).float()[:, None].to(device),
-                s_hid=f(d["s_hid"]).float()[:, None].to(device),
-                t_mask=f(d["t_mask"]).float()[:, None].to(device),
-                t_ok=f(d["t_ok"]).to(device))
-
-
-def _fit_probe(tr: dict, tok: torch.Tensor, C: int, n_tok: int, slc: SLConfig, ident,
-               steps: int, batch_size: int, lr: float, device, seed: int) -> "AmodalDecoder":
-    """A FRESH AmodalDecoder on frozen codes, with the training loss of
-    amod_enc (source + view-consistent target part)."""
-    torch.manual_seed(seed)
-    dec = AmodalDecoder(C, n_tok).to(device)
-    opt = torch.optim.Adam(dec.parameters(), lr=lr)
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, max(1, steps))
-    g = np.random.default_rng(seed)
-    N = tok.shape[0]
-    for _step in range(steps):
-        idx = g.integers(0, N, size=min(batch_size, N))
-        b = _probe_batch(tr, idx, tok, ident, device)
-        rgb_p, ml = dec(b["tok"], b["s_geom"], b["s_view"])
-        loss = amodal_decoder_loss(rgb_p, ml, b["s_rgb"], b["s_mask"], b["s_hid"],
-                                   slc.amodal_hidden_weight)
-        if slc.amodal_view_weight > 0 and bool(b["t_ok"].any()):
-            k = b["t_ok"]
-            rgb_t, ml_t = dec(b["tok"][k], b["t_geom"][k], b["t_view"][k])
-            loss = loss + slc.amodal_view_weight * amodal_decoder_loss(
-                rgb_t, ml_t, b["t_rgb"][k], b["t_mask"][k], torch.zeros_like(b["t_mask"][k]), 1.0)
-        opt.zero_grad(); loss.backward(); opt.step(); sched.step()
-    return dec.eval()
-
-
-@torch.no_grad()
-def _score_probe(dec, va: dict, tok: torch.Tensor, ident, device, batch_size: int = 256) -> dict:
-    """Pixel-pooled mean absolute error in grey levels (0-255) on the HIDDEN
-    part of the source view (the number this probe exists for), the visible
-    part, and the whole actor in the target view; plus amodal-mask IoU."""
-    acc = dict(hid=[0.0, 0], vis=[0.0, 0], tv=[0.0, 0], iou_i=0.0, iou_u=0.0)
-    N = tok.shape[0]
-    for s0 in range(0, N, batch_size):
-        idx = np.arange(s0, min(N, s0 + batch_size))
-        b = _probe_batch(va, idx, tok, ident, device)
-        rgb_p, ml = dec(b["tok"], b["s_geom"], b["s_view"])
-        err = (rgb_p - b["s_rgb"]).abs().mean(1, keepdim=True) * 127.5
-        hid, vis = b["s_hid"] > 0.5, (b["s_mask"] > 0.5) & (b["s_hid"] < 0.5)
-        acc["hid"][0] += float(err[hid].sum()); acc["hid"][1] += int(hid.sum())
-        acc["vis"][0] += float(err[vis].sum()); acc["vis"][1] += int(vis.sum())
-        pm, gm = ml > 0, b["s_mask"] > 0.5
-        acc["iou_i"] += float((pm & gm).sum()); acc["iou_u"] += float((pm | gm).sum())
-        k = b["t_ok"]
-        if bool(k.any()):
-            rgb_t, _ = dec(b["tok"][k], b["t_geom"][k], b["t_view"][k])
-            e = (rgb_t - b["t_rgb"][k]).abs().mean(1, keepdim=True) * 127.5
-            tm = b["t_mask"][k] > 0.5
-            acc["tv"][0] += float(e[tm].sum()); acc["tv"][1] += int(tm.sum())
-    mean = lambda a: round(a[0] / a[1], 3) if a[1] else None
-    return {"hidden_l1": mean(acc["hid"]), "hidden_px": acc["hid"][1],
-            "visible_l1": mean(acc["vis"]), "target_view_l1": mean(acc["tv"]),
-            "target_view_px": acc["tv"][1],
-            "mask_iou": round(acc["iou_i"] / max(acc["iou_u"], 1.0), 4)}
-
-
-def composer_width(state: dict, slc: SLConfig) -> int:
-    """A saved composer's token width C (the cross-attention dim). With
-    actor_tok_grid (grounded tokens) the asset head emits ONE token per grid
-    cell -- C rows, not n_tok_actor * C -- so probe_amodal's old head-based
-    rule divided 768 by 4 and rebuilt a 192-wide composer (job 66418747).
-    type_embed is (3, C) whatever the token layout."""
-    if "type_embed.weight" in state:
-        return int(state["type_embed.weight"].shape[1])
-    grid = int(getattr(slc, "actor_tok_grid", 0) or 0)
-    return int(state["asset_encoder.head.1.weight"].shape[0]) // (1 if grid else slc.n_tok_actor)
-
-
-def probe_amodal(checkpoint: str, amodal_dir: str, output: str, steps: int = 3000,
-                 batch_size: int = 128, lr: float = 1e-3, max_train_items: int = 8000,
-                 max_val_items: int = 3000, train_split: str = "train", val_split: str = "val",
-                 num_workers: int = 2, use_ema: bool = True, seed: int = 0,
-                 cfg: Optional[Config] = None) -> dict:
-    """
-    THE MECHANISM TEST: does an actor's code CONTAIN the appearance its
-    source photo did not show? Freeze the checkpoint's AmodalAssetEncoder,
-    train a FRESH AmodalDecoder on top of it (same objective as amod_enc) on
-    the amodal train towns, and score how well the HIDDEN part of each actor
-    can be read back out on the held-out town. Two controls get the same
-    decoder, data and budget:
-      random_encoder  the same architecture, never trained (seeded)
-      zero_code       no code at all: the decoder sees only geometry, pose and
-                      the camera move -- what class/shape priors alone recover
-    "hidden_gain" = control L1 minus model L1 on hidden pixels: what the code
-    adds. Run it on the plain method, the amodal arm, the inputs-only arm and
-    the extra-data control (amodal_plain) with the same data: the claim is that
-    amodal supervision -- not the architecture, not the inputs, not the extra
-    pairs -- puts the hidden appearance into the code.
-    A probe that retrains its own readout is fair to a checkpoint whose
-    training never had a decoder (the plain method).
-
-    Needs only the checkpoint file and an amodal_capture.py dataset: no SD
-    weights, no ControlNet, no UNet. GPU if available, CPU otherwise.
-    """
-    cfg = cfg or Config()
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    ck = torch.load(checkpoint, map_location="cpu")
-    slc = SLConfig(**{k: v for k, v in ck.get("slc", {}).items() if k in SLConfig().__dict__})
-    grid = int(getattr(slc, "actor_tok_grid", 0) or 0)
-    C = composer_width(ck["composer"], slc)
-    composer = SceneComposer(C, slc)
-    miss = composer.load_state_dict(ck["composer"], strict=False)
-    if miss.unexpected_keys:
-        log.warning(f"probe: unexpected composer keys {miss.unexpected_keys[:4]}")
-    ema = _ema_into_composer(ck, composer) if use_ema else "skipped (--no_ema)"
-    log.info(f"probe_amodal: {checkpoint} | epoch {ck.get('epoch', '?')} | ablation "
-             f"{ablation_of(slc)} | amodal_on={slc.amodal_on} cue={slc.amodal_cue} "
-             f"crop={slc.amodal_crop} | C={C} | EMA {ema} | {device}")
-    torch.manual_seed(seed)
-    rand = AmodalAssetEncoder(C, slc.n_tok_actor, in_ch=crop_channels(slc), grid=grid)
-    encoders = {"model": composer.asset_encoder.to(device).eval(),
-                "random_encoder": rand.to(device).eval(),
-                "zero_code": composer.asset_encoder}       # placeholder: zeros are made in flush
-    tr = _probe_items(amodal_dir, cfg, slc, train_split, max_train_items, encoders,
-                      device, num_workers, seed)
-    va = _probe_items(amodal_dir, cfg, slc, val_split, max_val_items, encoders,
-                      device, num_workers, seed + 1)
-    log.info(f"probe_amodal: {len(tr['cls'])} train actors ({tr['n_samples']} samples, "
-             f"{int(tr['t_ok'].sum())} with a target view) | {len(va['cls'])} val actors "
-             f"({va['n_samples']} samples) | {int(va['s_hid'].sum())} hidden val pixels")
-    ident = CameraMove().encode(cfg).float()[None].to(device)
-    results = {}
-    for name in encoders:
-        dec = _fit_probe(tr, tr["tok"][name], C, slc.n_tok_actor, slc, ident, steps,
-                         batch_size, lr, device, seed)
-        results[name] = _score_probe(dec, va, va["tok"][name], ident, device)
-        log.info(f"  {name:<15} {results[name]}")
-    for ctrl in ("random_encoder", "zero_code"):
-        m, c = results["model"]["hidden_l1"], results[ctrl]["hidden_l1"]
-        results[f"hidden_gain_vs_{ctrl}"] = round(c - m, 3) if m is not None and c is not None else None
-    out = {"checkpoint": checkpoint, "epoch": ck.get("epoch"), "ema": ema,
-           "slc": {k: getattr(slc, k) for k in ("amodal_on", "amodal_cue", "amodal_crop",
-                                                "amodal_plain", "amodal_view_weight",
-                                                "abl_no_actor_tokens")},
-           "amodal_dir": amodal_dir, "train_split": train_split, "val_split": val_split,
-           "n_train_actors": int(len(tr["cls"])), "n_val_actors": int(len(va["cls"])),
-           "steps": steps, "seed": seed, "results": results}
-    Path(output).parent.mkdir(parents=True, exist_ok=True)
-    with open(output, "w") as f:
-        json.dump(out, f, indent=2)
-    log.info(f"probe_amodal: hidden-pixel L1 (grey levels, lower = the code holds more of "
-             f"the hidden actor): model {results['model']['hidden_l1']} | random encoder "
-             f"{results['random_encoder']['hidden_l1']} | no code "
-             f"{results['zero_code']['hidden_l1']} -> wrote {output}")
-    return out
-
-
 def parse_args():
     p = argparse.ArgumentParser(
-        description="Pipeline 2, compositional / cycle-consistent backbone (SceneLift-C): "
-                    "amodal per-object asset codes + scene-graph composition + "
-                    "cycle/equivariance training on unpaired real images + calibrated uncertainty.")
+        description="Pipeline 2, compositional backend (SceneLift-C): per-actor tokens "
+                    "grounded on their target-view boxes, on frozen SD 1.5 + ControlNet.")
     sub = p.add_subparsers(dest="mode", required=True)
 
-    t = sub.add_parser("train", help="Train the compositional / cycle-consistent backend")
+    t = sub.add_parser("train", help="Train the compositional backend")
     t.add_argument("--data_dir", required=True)
     t.add_argument("--output_dir", default="./checkpoints_comp")
-    t.add_argument("--real_dir", default=None,
-                   help="folder of unpaired real street photos (enables the "
-                        "cycle/equivariance-on-real stream + realism discriminator)")
     t.add_argument("--pretrained_model", default=DEFAULT_PRETRAINED_MODEL)
     t.add_argument("--batch_size", type=int, default=None)
     t.add_argument("--num_epochs", type=int, default=None)
@@ -5046,10 +4254,8 @@ def parse_args():
     t.add_argument("--no_coarse_cache", action="store_true")
     t.add_argument("--mixed_precision", choices=["no", "fp16", "bf16"], default="no")
     t.add_argument("--no_compile", action="store_true")
-    t.add_argument("--real_frac", type=float, default=None,
-                   help="fraction of steps that also draw a real batch (default SLConfig 0.5)")
     t.add_argument("--heavy_every", type=int, default=None,
-                   help="run decode-based loss terms (inverse-pixel, NLL) 1 step in N")
+                   help="run the uncertainty NLL term 1 step in N (default 4)")
     t.add_argument("--unet_lora_rank", type=int, default=None,
                    help="UNet LoRA rank (default SLConfig 16). Owned by this backend, "
                         "NOT pipeline2_carla_v2.Config -- a --resume auto-overrides this "
@@ -5060,31 +4266,14 @@ def parse_args():
                         "trainable size matches it). See SLConfig.unet_unfreeze_up_blocks")
     t.add_argument("--unet_unfrozen_lr", type=float, default=None,
                    help="LR of the unfrozen up_blocks (default 1e-5, the baseline's)")
-    t.add_argument("--w_identity", type=float, default=None,
-                   help="identity consistency weight G(A,0)~A (default 0.5; 0 = off)")
-    t.add_argument("--w_inverse", type=float, default=None,
-                   help="inverse consistency weight G(G(A,+d),-d)~A (default 0.5; 0 = off). "
-                        "With --w_identity 0 --w_inverse 0 --w_compose 0 the consistency "
-                        "terms are skipped entirely")
-    t.add_argument("--consistency_every", type=int, default=None,
-                   help="run identity/equivariance/inverse 1 step in N (default 4). "
-                        "These are ~4 of the ~6 UNet forwards per step -- the main "
-                        "iteration-speed lever.")
-    t.add_argument("--consistency_warmup_epochs", type=int, default=None,
-                   help="ramp the consistency weights 0->1 over the first N epochs "
-                        "(default 10)")
-    t.add_argument("--w_compose", type=float, default=None,
-                   help="equivariance weight (default 0.05, was 0.5 through job 62970486 "
-                        "where it grew to 58%% of total loss)")
+    t.add_argument("--composer_depth", type=int, default=None,
+                   help="the composer's transformer layers (default 3). 0 = none: with no "
+                        "--grounded_tokens and --ablation no_depth_rank, Neural Assets' token "
+                        "design. See SLConfig.composer_depth")
     t.add_argument("--ablation", default="none", choices=("none",) + ABLATIONS,
                    help="matched ablation: switch off ONE piece of the method "
                         "(object tokens, layout embedding, depth order, or target-view "
                         "labels -> source-view labels); everything else unchanged")
-    t.add_argument("--w_pixel", type=float, default=None,
-                   help="L1 weight on the decoded low-t x0 vs tgt_rgb (default 0: "
-                        "it blurred the samples, see SLConfig.w_pixel)")
-    t.add_argument("--w_percep", type=float, default=None,
-                   help="VGG perceptual weight on the same (default 0, ditto)")
     t.add_argument("--min_snr_gamma", type=float, default=None,
                    help="min-SNR-gamma reweighting of the anchor loss (default 5.0, 0=off)")
     t.add_argument("--cond_dropout_p", type=float, default=None,
@@ -5134,8 +4323,8 @@ def parse_args():
     t.add_argument("--grounded_tokens", action="store_true",
                    help="GROUNDED ACTOR TOKENS: each actor's tokens are visible only to "
                         "the latent cells of its target-view box (UNet + ControlNet), "
-                        "actors do not attend to each other in the composer. Needs the "
-                        "consistency terms off. See SLConfig.grounded_tokens")
+                        "actors do not attend to each other in the composer. See "
+                        "SLConfig.grounded_tokens")
     t.add_argument("--actor_tok_grid", type=int, default=None,
                    help="g > 0: a g x g grid of tokens per actor (sets n_tok_actor = g*g); "
                         "with --grounded_tokens each is grounded on its cell of the box")
@@ -5144,17 +4333,43 @@ def parse_args():
     t.add_argument("--region_dilate", type=float, default=None,
                    help="grow each target-view box by this fraction of its size per side "
                         "(default 0.15)")
+    t.add_argument("--actor_crop", choices=list(ACTOR_CROPS), default=None,
+                   help="what the asset encoder sees of an actor: 'box' (default) = the RGB "
+                        "of its visible box; 'whole' = the actor alone over its whole box, "
+                        "the completer's texture where it is hidden, plus its mask. See "
+                        "SLConfig.actor_crop")
+    t.add_argument("--actor_loss_weight", type=float, default=None,
+                   help="METHOD: weight the epsilon loss (1 + this) times on the latent cells "
+                        "an actor's target box touches (default 0 = off). See "
+                        "SLConfig.actor_loss_weight")
+    t.add_argument("--actor_blank_p", type=float, default=None,
+                   help="METHOD: per training row, with this probability one actor's target "
+                        "box is blanked to a hole in the ControlNet image, so the actor must "
+                        "be drawn from its tokens (default 0 = off). See SLConfig.actor_blank_p")
+    t.add_argument("--warpback_dir", default=None,
+                   help="29 Nov: warpback.py prepare's folder of real photos' warp-back samples "
+                        "(with --warpback_frac). See SLConfig.warpback_dir")
+    t.add_argument("--warpback_frac", type=float, default=None,
+                   help="29 Nov: the share of steps that train on a warp-back batch instead of "
+                        "a CARLA one (0-1, with --warpback_dir)")
+    t.add_argument("--init_from", default=None,
+                   help="start a NEW run from this checkpoint's (EMA) weights: fresh optimizer, "
+                        "schedule and best.pt; inputs that grew (whole-actor crops, a larger "
+                        "token grid) start at zero. Not with --resume. With --adapter_base: "
+                        "only the object stream (composer, unc head) of a joint model")
+    t.add_argument("--adapter_base", default=None,
+                   help="9 Dec: OBJECT ADAPTER. A ControlNet-baseline checkpoint (.pt) whose "
+                        "backbone is loaded (EMA) and frozen; the object stream enters through "
+                        "a gated, box-grounded second cross-attention that starts at zero. "
+                        "Needs --grounded_tokens. See SLConfig.adapter_base")
+    t.add_argument("--adapter_gate_lr_mult", type=float, default=None,
+                   help="the adapter gates' lr as a multiple of --lr (default 10)")
     t.add_argument("--max_actors", type=int, default=None,
                    help="actor slots per frame, nearest first (default 10)")
     t.add_argument("--lr_warmup_steps", type=int, default=None,
                    help="linear LR warmup steps (default 300)")
     t.add_argument("--lr_min_factor", type=float, default=None,
                    help="cosine floor as a fraction of base lr (default 0.05)")
-    t.add_argument("--pixel_t_max", type=int, default=None,
-                   help="timestep cap for the pixel/perceptual term (default 100). "
-                        "Tighter than consistency_t_max so the decoded single-step x0 "
-                        "is close enough to tgt for the perceptual gradient to mean "
-                        "something.")
     t.add_argument("--sampled_eval_every", type=int, default=None,
                    help="run the REAL multi-step sampled eval every N epochs (default 5)")
     t.add_argument("--sampled_eval_images", type=int, default=None,
@@ -5191,49 +4406,20 @@ def parse_args():
                         "against the persistent data dir before paying for staging -- "
                         "jobs 62908089/62908990/63098303 each lost ~1h of rsync before "
                         "crashing on their first step.")
-    t.add_argument("--amodal_dir", default=None,
-                   help="AMODAL SUPERVISION (paper-plan option 3): a dataset collected "
-                        "by amodal_capture.py. Its samples feed ONLY the two amodal "
-                        "terms (see SLConfig); --data_dir is unchanged. Off when absent.")
-    t.add_argument("--amodal_cache_dir", default=None,
-                   help="coarse cache for --amodal_dir (default <amodal_dir>/_coarse_cache; "
-                        "never share --data_dir's: the sample names collide)")
-    t.add_argument("--amodal_cue", action="store_true",
-                   help="fill pose[6] (is_occluded) with the occlusion cue for EVERY "
-                        "term (default off = the 0 every earlier model saw)")
-    t.add_argument("--w_amodal_enc", type=float, default=None)
-    t.add_argument("--w_amodal_tgt", type=float, default=None)
-    t.add_argument("--amodal_every", type=int, default=None)
-    t.add_argument("--amodal_hidden_weight", type=float, default=None)
-    t.add_argument("--amodal_min_psnr", type=float, default=None)
-    t.add_argument("--amodal_controlnet_off", action="store_true",
-                   help="run amod_tgt with ControlNet OFF (token-only routing)")
-    t.add_argument("--amodal_crop", action="store_true",
-                   help="occlusion-aware actor crops for EVERY term: RGB + visible mask + "
-                        "nearer-occluder mask over a context window (encoder 3 -> 5 channels)")
-    t.add_argument("--amodal_context", type=float, default=None,
-                   help="context window = visible box x this (default 1.4)")
-    t.add_argument("--amodal_view_weight", type=float, default=None,
-                   help="weight of the target-view decoding inside amod_enc (default 0.5, "
-                        "0 = source view only)")
-    t.add_argument("--amodal_plain", action="store_true",
-                   help="EXTRA-DATA CONTROL: the --amodal_dir stream with the same pairs, "
-                        "steps and masked loss but ORDINARY targets (real target view, its "
-                        "own conditioning and ranks) and no amod_enc -- no hidden parts")
     t.add_argument("--amodal_completer", default=None,
                    help="AMODAL FRONT-END (2026-10-21): a person completer trained by "
                         "amodal_completer.py. Each person is lifted over their WHOLE body, "
                         "the part the photo hid included (Config.amodal_completer); the "
                         "coarse cache is keyed by its hash and the checkpoint records it, "
                         "so evaluation renders the same way. Off when absent.")
-    t.add_argument("--amodal_tgt_norm", choices=["mask", "frame"], default=None,
-                   help="amod_tgt: average the masked error over the actor's mask "
-                        "(default, every run so far) or over the whole frame (the "
-                        "anchor's per-cell weight). See SLConfig.amodal_tgt_norm")
+    # ESTIMATED GEOMETRY (2026-11-11, plan Week 3 C): the coarse render AND the
+    # actor tokens of a training batch from the estimators' maps -- the scene
+    # eval_all --geometry estimated builds. Same flags as eval_all's.
+    add_geometry_args(t)
+    add_renderer_args(t)
     t.add_argument("--no_grad_checkpoint", action="store_true",
                    help="disable gradient checkpointing on UNet/ControlNet. Faster "
-                        "(~30%%) but more memory -- worth trying now that the "
-                        "consistency terms only run 1 step in N.")
+                        "(~30%%) but more memory.")
 
     i = sub.add_parser("infer", help="single image -> novel view + uncertainty map")
     i.add_argument("--checkpoint", required=True)
@@ -5258,43 +4444,7 @@ def parse_args():
                         "deliberately has no such flag -- its protocol is held fixed so "
                         "its numbers stay comparable across runs.")
 
-    pe = sub.add_parser("probe_equivariance",
-                        help="falsifiable check: is the compositional conditioning compositional?")
-    pe.add_argument("--checkpoint", required=True)
-    pe.add_argument("--data_dir", required=True)
-    pe.add_argument("--output", default="equivariance_probe.png")
-    pe.add_argument("--n_samples", type=int, default=6)
-    pe.add_argument("--coarse_cache_dir", default=None)
-    pe.add_argument("--no_coarse_cache", action="store_true")
-    pe.add_argument("--num_inference_steps", type=int, default=20)
-    pe.add_argument("--mixed_precision", choices=["no", "fp16", "bf16"], default="no")
 
-    pa = sub.add_parser("probe_amodal",
-                        help="mechanism test: does the frozen actor code hold the HIDDEN "
-                             "appearance? (fresh decoder vs random-encoder / no-code controls)")
-    pa.add_argument("--checkpoint", required=True)
-    pa.add_argument("--amodal_dir", required=True)
-    pa.add_argument("--output", default="amodal_probe.json")
-    pa.add_argument("--steps", type=int, default=3000)
-    pa.add_argument("--batch_size", type=int, default=128)
-    pa.add_argument("--lr", type=float, default=1e-3)
-    pa.add_argument("--max_train_items", type=int, default=8000)
-    pa.add_argument("--max_val_items", type=int, default=3000)
-    pa.add_argument("--train_split", default="train", choices=["train", "val", "test"])
-    pa.add_argument("--val_split", default="val", choices=["train", "val", "test"])
-    pa.add_argument("--num_workers", type=int, default=2)
-    pa.add_argument("--no_ema", action="store_true")
-    pa.add_argument("--seed", type=int, default=0)
-
-    ep = sub.add_parser("eval_perception",
-                        help="detector-consistency (gen vs tgt) + uncertainty AUSE")
-    ep.add_argument("--checkpoint", required=True)
-    ep.add_argument("--data_dir", required=True)
-    ep.add_argument("--n_samples", type=int, default=200)
-    ep.add_argument("--coarse_cache_dir", default=None)
-    ep.add_argument("--no_coarse_cache", action="store_true")
-    ep.add_argument("--num_inference_steps", type=int, default=24)
-    ep.add_argument("--mixed_precision", choices=["no", "fp16", "bf16"], default="no")
     return p.parse_args()
 
 
@@ -5341,19 +4491,39 @@ def main():
             v = getattr(args, k)
             if v is not None:
                 setattr(cfg, k, v)
-        for k in ("real_frac", "heavy_every", "unet_lora_rank", "consistency_every",
-                  "consistency_warmup_epochs", "w_compose", "w_pixel", "w_percep",
-                  "w_identity", "w_inverse", "unet_unfrozen_lr",
+        for k in ("heavy_every", "unet_lora_rank", "unet_unfrozen_lr",
                   "min_snr_gamma", "cond_dropout_p", "lr_schedule",
                   "lr_warmup_steps", "lr_min_factor", "sample_guidance",
-                  "pixel_t_max", "sampled_eval_every", "sampled_eval_images",
+                  "sampled_eval_every", "sampled_eval_images",
                   "sampled_eval_steps", "sampled_eval_known_blend", "ema_decay",
                   "flip_aug_p", "w_recon", "grad_probe_every", "region_dilate",
                   "max_actors", "validate_every", "actor_dropout_p",
-                  "sample_actor_guidance", "sampled_eval_actor_guidance"):
+                  "actor_loss_weight", "actor_blank_p", "composer_depth",
+                  "sample_actor_guidance", "sampled_eval_actor_guidance",
+                  "warpback_dir", "warpback_frac", "adapter_base", "adapter_gate_lr_mult"):
             v = getattr(args, k)
             if v is not None:
                 setattr(slc, k, v)
+        if slc.adapter_base:
+            # 9 Dec (SLConfig.adapter_base): checked before SD is loaded.
+            if not os.path.isfile(slc.adapter_base):
+                raise SystemExit(f"--adapter_base: no checkpoint file {slc.adapter_base}")
+            if not args.grounded_tokens:
+                raise SystemExit("--adapter_base needs --grounded_tokens")
+            if slc.warpback_dir:
+                raise SystemExit("--adapter_base with --warpback_dir is not a declared run")
+            if not slc.adapter_gate_lr_mult > 0:
+                raise SystemExit("--adapter_gate_lr_mult must be > 0")
+            log.info(f"Object adapter on the frozen baseline {slc.adapter_base} "
+                     f"(gates at {slc.adapter_gate_lr_mult:g}x the lr)")
+        # (29 Nov: not "real_frac" -- that was the unpaired real-photo stream
+        # deleted 14 Nov, and test_backends_smoke keeps the name gone)
+        if (bool(slc.warpback_dir) != (slc.warpback_frac > 0)
+                or not 0.0 <= slc.warpback_frac <= 1.0):
+            raise SystemExit("--warpback_dir and --warpback_frac (0 < f <= 1) go together")
+        if slc.warpback_dir:
+            log.info(f"Real warp-back rows: {100 * slc.warpback_frac:.0f}% of steps from "
+                     f"{slc.warpback_dir}")
         if args.unfreeze_up_blocks:
             slc.unet_unfreeze_up_blocks = True
         slc.cfg_null_image = bool(args.cfg_null_image)
@@ -5363,9 +4533,25 @@ def main():
         slc.nll_reuse_anchor = not args.no_nll_reuse_anchor
         slc.grounded_tokens = bool(args.grounded_tokens)
         slc.region_subgrid = not args.no_region_subgrid
+        if args.init_from and args.resume:
+            raise SystemExit("--init_from starts a NEW run from a checkpoint's weights; "
+                             "--resume continues one. Pass one of them.")
         if args.actor_tok_grid:
             slc.actor_tok_grid = int(args.actor_tok_grid)
             slc.n_tok_actor = slc.actor_tok_grid ** 2
+        if args.actor_crop:
+            slc.actor_crop = args.actor_crop
+        if slc.actor_crop == "whole":
+            log.info("Actor crops: WHOLE (the actor alone over its whole box, completed where "
+                     "hidden; 4 channels)"
+                     + ("" if args.amodal_completer else
+                        " -- without --amodal_completer nothing is completed: masked crops only"))
+        if slc.actor_loss_weight or slc.actor_blank_p:
+            if not 0.0 <= slc.actor_blank_p <= 1.0 or slc.actor_loss_weight < 0:
+                raise SystemExit("--actor_blank_p is a probability and --actor_loss_weight >= 0")
+            log.info(f"Actor-focused training: loss weight x{1 + slc.actor_loss_weight:g} on "
+                     f"actor cells | one actor's box blanked in the ControlNet image on "
+                     f"{100 * slc.actor_blank_p:.0f}% of rows")
         if slc.grounded_tokens or slc.actor_tok_grid:
             log.info(f"Grounded tokens: {'ON' if slc.grounded_tokens else 'off'} | token grid "
                      f"{slc.actor_tok_grid or 'off'} (n_tok_actor {slc.n_tok_actor}) | "
@@ -5373,25 +4559,15 @@ def main():
         if args.ablation != "none":
             setattr(slc, f"abl_{args.ablation}", True)
         log.info(f"Matched ablation: {ablation_of(slc)}")
-        for k in ("w_amodal_enc", "w_amodal_tgt", "amodal_every",
-                  "amodal_hidden_weight", "amodal_min_psnr", "amodal_context",
-                  "amodal_view_weight", "amodal_tgt_norm"):
-            v = getattr(args, k)
-            if v is not None:
-                setattr(slc, k, v)
-        slc.amodal_on = bool(args.amodal_dir)
-        slc.amodal_cue = bool(args.amodal_cue)
-        slc.amodal_controlnet_off = bool(args.amodal_controlnet_off)
-        slc.amodal_crop = bool(args.amodal_crop)
-        slc.amodal_plain = bool(args.amodal_plain)
-        if slc.amodal_plain and not slc.amodal_on:
-            raise SystemExit("--amodal_plain is a control on the amodal stream: give --amodal_dir too")
-        log.info(f"Amodal supervision: {'ON from ' + args.amodal_dir if slc.amodal_on else 'off'}"
-                 f"{' (PLAIN: extra-data control, no hidden parts)' if slc.amodal_plain else ''}"
-                 f" | amodal_cue: {'on' if slc.amodal_cue else 'off'}"
-                 f" | amodal_crop: {'on (x%.2f context)' % slc.amodal_context if slc.amodal_crop else 'off'}"
-                 f" | view weight {slc.amodal_view_weight}")
+        # before the completer and the geometry: their log lines print the cache key
+        enable_proxy_carve(cfg, args.proxy_carve)
         enable_amodal_completer(cfg, args.amodal_completer)
+        # The source geometry, after the completer: both key the coarse cache.
+        enable_estimated_geometry(
+            cfg, args.geometry, args.geometry_cache, depth_crossfit=args.depth_crossfit,
+            depth_global_scale=args.depth_global_scale, depth_ruler=args.depth_ruler,
+            depth_edge_tau=args.depth_edge_tau, camera_height=args.camera_height,
+            seg_crossfit=args.seg_crossfit)
         if not args.resume and not args.smoke_steps:
             stale = stale_run_files(args.output_dir)
             if stale:
@@ -5419,15 +4595,16 @@ def main():
             del _rck
         tr = CompositionalTrainer(
             cfg, slc, args.data_dir, args.output_dir,
-            pretrained_model=args.pretrained_model, real_dir=args.real_dir,
+            pretrained_model=args.pretrained_model,
             coarse_cache_dir=args.coarse_cache_dir,
             use_coarse_cache=not args.no_coarse_cache,
             mixed_precision=args.mixed_precision, compile_model=not args.no_compile,
             grad_checkpoint=not args.no_grad_checkpoint,
             smoke_steps=args.smoke_steps,
-            amodal_dir=args.amodal_dir, amodal_cache_dir=args.amodal_cache_dir,
             prefetch=not args.no_prefetch)
         se = tr.load_checkpoint(args.resume) if args.resume else 1
+        if args.init_from:
+            tr.init_from_checkpoint(args.init_from)
         tr.lr_origin_epoch = args.lr_origin_epoch
         tr.train(start_epoch=se)
 
@@ -5442,23 +4619,6 @@ def main():
                                            tz=args.tz, move_type="user"),
                            camera_height=args.camera_height)
 
-    elif args.mode == "probe_equivariance":
-        probe_equivariance(args.checkpoint, args.data_dir, args.output,
-                           args.n_samples, args.coarse_cache_dir,
-                           not args.no_coarse_cache, args.num_inference_steps,
-                           args.mixed_precision)
-
-    elif args.mode == "probe_amodal":
-        probe_amodal(args.checkpoint, args.amodal_dir, args.output, steps=args.steps,
-                     batch_size=args.batch_size, lr=args.lr,
-                     max_train_items=args.max_train_items, max_val_items=args.max_val_items,
-                     train_split=args.train_split, val_split=args.val_split,
-                     num_workers=args.num_workers, use_ema=not args.no_ema, seed=args.seed)
-
-    elif args.mode == "eval_perception":
-        eval_perception(args.checkpoint, args.data_dir, args.n_samples,
-                        args.coarse_cache_dir, not args.no_coarse_cache,
-                        args.num_inference_steps, args.mixed_precision)
 
 
 if __name__ == "__main__":

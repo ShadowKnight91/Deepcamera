@@ -96,6 +96,12 @@ set -euo pipefail
 export PYTHONUNBUFFERED=1
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 module load mamba/latest
+# sbatch --export=ALL,... copies the submitting shell, conda env included. Leave
+# that env first, with nounset off: a compiler package's (de)activate script
+# reads unset variables (20 Nov: flash3d's stopped two jobs here under set -u).
+set +u
+for _ in 1 2 3; do [ "${CONDA_SHLVL:-0}" -gt 0 ] && source deactivate || break; done
+set -u
 
 PROJECT_DIR=/scratch/vshonnav/deepcamera
 VC_DIR="${VC_DIR:-/scratch/vshonnav/ViewCrafter}"

@@ -34,7 +34,13 @@ set -euo pipefail
 export PYTHONUNBUFFERED=1
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 module load mamba/latest
+# sbatch --export=ALL,... copies the submitting shell, conda env included. Leave
+# that env first, with nounset off: a compiler package's (de)activate script
+# reads unset variables (20 Nov: flash3d's stopped two jobs here under set -u).
+set +u
+for _ in 1 2 3; do [ "${CONDA_SHLVL:-0}" -gt 0 ] && source deactivate || break; done
 source activate deepcamera
+set -u
 export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
 
 PROJECT_DIR=/scratch/vshonnav/deepcamera

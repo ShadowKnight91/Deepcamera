@@ -472,13 +472,16 @@ def test_selection_and_capture():
         check("report: selection counts and the audit's estimate",
               (sel["placements"], sel["saved"], sel["stage1_rejected"], sel["stage2_rejected"],
                sel["audited"], sel["audited_reaching_stage2"], sel["audited_passing_stage2"])
-              == (7, 1, 3, 3, 3, 3, 0) and sel["stage1_lost_share"] == 0.0)
+              == (7, 1, 3, 3, 3, 3, 0) and sel["stage1_lost_share"] == 0.0
+              and sel["fg_prechecked"] == 0 and sel["audited_saved_hid20_strict"] == 0
+              and sel["stage1_lost_share_people"] == 0.0)
         pe, sk = R["people"], R["skeletons"]
         check("report: hidden people, band, skeleton sanity",
               pe["usable"] == 3 and pe["hid20_strict"] >= 2 and R["band"]["band_share"] > 0
               and R["band"]["edge_share"] == 1.0 and "check" not in R["band"]
               and sk["matched_walkers"] == 3 and sk["shown_in_amodal"] >= 0.9
               and sk["hidden_in_amodal"] >= 0.9 and R["cue"]["people"] == 3
+              and sk["shown_in_amodal_body"] >= 0.9 and sk["hidden_in_amodal_body"] >= 0.9
               and (Path(td) / "capture_report.json").is_file())
 
 
@@ -531,14 +534,51 @@ def test_placement_and_defaults():
         sp = world.get_map().get_spawn_points()
         walker_xy = {(round(a._tf.location.x, 3), round(a._tf.location.y, 3))
                      for a in world.actors.values() if isinstance(a, FakeWalker)}
+        col.acfg.target_min_neighbors = 0                 # the original choice
         got = [col._spawn_index_near_actors(sp, 3) for _ in range(40)]
         # both spawn points sit at the origin: walker D (46 m) has none in the
         # ring, so it gets the nearest one instead
         far = [d for _i, d, t in got if np.hypot(t.x, t.y) > 25.0]
-        check("occlusion_rich placement: aimed at a walker, 5-25 m away when possible",
+        check("occlusion_rich placement (target_min_neighbors 0): aimed at any walker, "
+              "5-25 m away when possible",
               all(i in (0, 1) and (round(t.x, 3), round(t.y, 3)) in walker_xy
                   and (5.0 <= d <= 25.0 or np.hypot(t.x, t.y) > 25.0) for i, d, t in got)
-              and far and all(abs(d - 46.57) < 0.01 for d in far))
+              and far and all(abs(d - 46.57) < 0.01 for d in far)
+              and "target" not in col._sel)
+
+        # clustered targeting (the default): A, B and C stand 4-8 m apart, E
+        # and D alone; every spawn point is at the origin (E 10 m, D 46.6 m)
+        xy = lambda name: WALKERS[name][1]
+        abc = {xy(n) for n in "ABC"}
+        col.acfg.target_min_neighbors = ac.AmodalConfig.target_min_neighbors
+        got, lv = [], []
+        for _ in range(40):
+            col._sel = {}
+            got.append(col._spawn_index_near_actors(sp, 3))
+            lv.append(col._sel.get("target"))
+        check("clustered targeting: only walkers with company (A, B, C), 5-25 m away, logged",
+              ac.AmodalConfig.target_min_neighbors == 1
+              and all((round(t.x, 3), round(t.y, 3)) in abc and 5.0 <= d <= 25.0
+                      for _i, d, t in got)
+              and len({(round(t.x, 3), round(t.y, 3)) for _i, _d, t in got}) == 3
+              and all(x and x["level"] == "cluster" and x["neighbors"] == 2
+                      and x["eligible"] == 3 and x["walkers"] == 5 for x in lv))
+        col.acfg.target_cluster_m = 1.0                    # nobody has company
+        col._sel = {}
+        got = [col._spawn_index_near_actors(sp, 3) for _ in range(40)]
+        lone = col._sel.get("target")
+        check("clustered targeting, no cluster: any walker with a ring point (D never)",
+              all((round(t.x, 3), round(t.y, 3)) in abc | {xy("E")} for _i, _d, t in got)
+              and lone["level"] == "ring" and lone["eligible"] == 0)
+        col.acfg.target_min_m = 100.0                      # no ring point for anyone
+        col._sel = {}
+        i, d, t = col._spawn_index_near_actors(sp, 3)
+        check("clustered targeting, no ring point: the original nearest-point fallback",
+              col._sel["target"]["level"] == "nearest" and i in (0, 1)
+              and abs(d - np.hypot(t.x, t.y)) < 1e-6)
+        col.acfg.target_cluster_m = ac.AmodalConfig.target_cluster_m
+        col.acfg.target_min_m = ac.AmodalConfig.target_min_m
+        col._sel = {}
         col.acfg.occlusion_rich = False
         base = col._spawn_index_near_actors(sp, 3)
         col.acfg.occlusion_rich = True
@@ -560,6 +600,146 @@ def test_placement_and_defaults():
               and ad.has_band_qa(ad.load_amodal(path), "src"))
 
 
+def test_fg_precheck_and_report():
+    with tempfile.TemporaryDirectory() as td:
+        random.seed(5)
+        np.random.seed(5)
+        col, world = build(td, occlusion_rich=True, precheck_audit=1.0)
+        need = col.cfg.min_source_fg_pixels
+        # a pixel floor no box set can reach: every try rejected before anything
+        # renders, and never audited (precheck_audit is 1.0)
+        col.cfg.min_source_fg_pixels = 10 ** 9
+        f0 = world.frame
+        r = col.collect_sample(0, spawn_point_idx=0)
+        rows = log_rows(td)
+        check("pixel floor: every try rejected before a tick, never audited, step untouched",
+              r is None and len(rows) == 3 and all(x["result"] == "fg_precheck" for x in rows)
+              and all(0 < x["stage1"]["fg_bound"] < 10 ** 9 and "audit" not in x["stage1"]
+                      and "walkers" not in x["stage1"] for x in rows)
+              and world.frame == f0 and not list(Path(td).glob("TownFake_*"))
+              and world.settings.fixed_delta_seconds == 0.05)
+
+        # the real floor: the scene passes it, stage 1 runs, the frame is saved,
+        # and the full bound covers the person + vehicle pixels actually rendered
+        col.cfg.min_source_fg_pixels, col.acfg.precheck_audit = need, 0.0
+        path = col.collect_sample(1, spawn_point_idx=0)
+        last = log_rows(td)[-1]
+        src = col._placement[0]
+        cam = ac.Camera(ac.ue_matrix(src.location.x, src.location.y, src.location.z,
+                                     src.rotation.pitch, src.rotation.yaw, src.rotation.roll),
+                        col.cfg.focal_length, col.cfg.cx, col.cfg.cy,
+                        col.cfg.image_w, col.cfg.image_h)
+        full = ac.fg_area_bound(cam, col._fg_boxes(cam.origin))
+        fg_px = (int(np.isin(np.load(Path(path) / "src_seg.npy"),
+                             list(p2.CARLA_PERSON_TAGS + p2.CARLA_VEHICLE_TAGS)).sum())
+                 if path else -1)
+        check("pixel floor: a passing scene goes on to stage 1; the bound covers the rendered "
+              "person + vehicle pixels",
+              path is not None and last["result"] == "saved"
+              and last["stage1"]["fg_bound"] >= need and last["stage1"]["walkers"] >= 2
+              and full >= fg_px > 0)
+        R = ac.report(td)
+        check("report: the pixel-floor rejects are counted on their own",
+              R["selection"]["fg_prechecked"] == 3 and R["selection"]["saved"] == 1
+              and "fg_precheck" not in R["selection"]["other_results"])
+
+    # the lost-share estimate divides by ALL audited stage-1 rejects: 10 rejects,
+    # 4 audited (1 passes stage 2, 1 fails it, 2 never reach it), 2 kept passes
+    with tempfile.TemporaryDirectory() as td:
+        s2 = lambda ok: dict(n_cue=2 if ok else 0, need=2, walkers=2)
+        rows = ([dict(result="occlusion_precheck", stage1={"walkers": 1}, t=1.0)] * 10
+                + [dict(result="saved", stage1={"audit": True}, stage2=s2(True), sample="A1", t=2.0),
+                   dict(result="amodal_occlusion_cue", stage1={"audit": True}, stage2=s2(False), t=3.0),
+                   dict(result="source_no_actors", stage1={"audit": True}, t=4.0),
+                   dict(result="source_no_actors", stage1={"audit": True}, t=5.0),
+                   dict(result="saved", stage1={}, stage2=s2(True), sample="K1", t=6.0),
+                   dict(result="saved", stage1={}, stage2=s2(True), sample="K2", t=7.0)])
+        (Path(td) / ac.SELECTION_LOG).write_text("".join(json.dumps(x) + "\n" for x in rows))
+        sel = ac.report(td)["selection"]
+        check("report: lost share = rejects x P(pass | audited) over ALL audited (10 x 1/4 = 2.5 "
+              "of 4.5), not over those reaching stage 2 (5 of 7)",
+              abs(sel["stage1_lost_share"] - 2.5 / 4.5) < 1e-9
+              and (sel["audited"], sel["audited_reaching_stage2"]) == (4, 2))
+
+
+def test_position_cap():
+    """max_per_position and position_cap (2026-11-09). Both fake spawn points
+    sit at the origin, so every placement lands on ONE camera position."""
+    key = ac.position_key("TownFake", 0.0, 0.0)
+    with tempfile.TemporaryDirectory() as td:
+        random.seed(7)
+        np.random.seed(7)
+        col, world = build(td, occlusion_rich=True, max_per_position=1)
+        path = col.collect_sample(0, spawn_point_idx=0)
+        rows = log_rows(td)
+        check("cap 1: the first frame at a position is saved, logged with its position, counted",
+              path is not None and rows[-1]["result"] == "saved" and rows[-1]["position"] == key
+              and col._pos_counts == {key: 1} and ac.frame_position(path) == key)
+        f0, n0 = world.frame, len(rows)
+        r1 = col.collect_sample(1, spawn_point_idx=0)
+        r2 = col.collect_sample(2)                       # random placement, same position
+        new = log_rows(td)[n0:]
+        check("...then every placement there is rejected before anything moves or renders",
+              r1 is None and r2 is None and len(new) == 6
+              and all(x["result"] == "position_cap" and x["position"] == key for x in new)
+              and world.frame == f0 and len(ac.finished_frames(td)) == 1
+              and world.settings.fixed_delta_seconds == 0.05)
+        R = ac.report(td)
+        check("report: position-cap rejects counted on their own; the position spread",
+              R["selection"]["position_capped"] == 6
+              and "position_cap" not in R["selection"]["other_results"]
+              and (R["positions"]["positions"], R["positions"]["max_frames"]) == (1, 1))
+
+        col2, _w2 = build(td, occlusion_rich=True, max_per_position=2)
+        p2_ = col2.collect_sample(3, spawn_point_idx=0)
+        check("a new collector counts the frames already on disk: cap 2 allows one more",
+              p2_ is not None and col2._pos_counts == {key: 2})
+        col3, _w3 = build(td, occlusion_rich=True)
+        p3 = col3.collect_sample(4, spawn_point_idx=0)
+        check("cap off (the default, 0): saved as before, the position still logged",
+              ac.AmodalConfig.max_per_position == 0 and p3 is not None
+              and log_rows(td)[-1]["position"] == key)
+
+        col4, _w4 = build(td, occlusion_rich=True, max_per_position=1)
+        try:
+            col4.collect_dataset(num_samples=10)
+            refused = None
+        except SystemExit as e:
+            refused = str(e)
+        check("collect_dataset refuses a folder over the cap before connecting, and names the fix",
+              refused is not None and "2 frames" in refused and "position_cap --data_dir" in refused
+              and "--apply" in refused)
+
+        tsv = Path(td) / "q.tsv"
+        before = [p.name for p in ac.finished_frames(td)]
+        dry = ac.apply_position_cap(td, 1)
+        check("position_cap dry run: 2 over the cap, nothing moved or written; default TSV "
+              "beside the folder",
+              len(dry["over"]) == 2 and [p.name for p in ac.finished_frames(td)] == before
+              and not (Path(td) / ac.QUARANTINE_DIR).exists()
+              and dry["tsv"] == str(Path(td).resolve().parent / f"{Path(td).resolve().name}"
+                                                                 f"_quarantine.tsv"))
+        ac.apply_position_cap(td, 1, apply=True, tsv=str(tsv))
+        q = Path(td) / ac.QUARANTINE_DIR
+        listed = [ln.split("\t") for ln in tsv.read_text().splitlines()
+                  if ln and not ln.startswith("#") and not ln.startswith("sample\t")]
+        taken, finished = p2.reserved_sample_ids(td, "TownFake")
+        check("--apply: the first frame in capture order stays, the other two are MOVED into "
+              "_quarantine/ and listed; the collector keeps their names reserved",
+              [p.name for p in ac.finished_frames(td)] == ["TownFake_000000"]
+              and sorted(p.name for p in q.iterdir()) == ["TownFake_000003", "TownFake_000004"]
+              and sorted(r[0] for r in listed) == ["TownFake_000003", "TownFake_000004"]
+              and all(r[1:] in (["position_cap", key, "2", "1"], ["position_cap", key, "3", "1"])
+                      for r in listed)
+              and finished == 1 and {0, 3, 4} <= taken
+              and (q / "TownFake_000003" / ad.AMODAL_FILE).is_file())
+        again = ac.apply_position_cap(td, 1, apply=True, tsv=str(tsv))
+        check("...a second run finds nothing over the cap and adds no rows; collect would start",
+              not again["over"] and len([ln for ln in tsv.read_text().splitlines()
+                                         if ln.startswith("TownFake_")]) == 2
+              and not ac.plan_position_cap(td, 1)["over"])
+
+
 def test_cli():
     ap = ac.build_parser()
     c = ap.parse_args(["collect", "--occlusion_rich"])
@@ -574,12 +754,26 @@ def test_cli():
           and (c2.output_dir, c2.num_samples, c2.no_skeletons) == ("./carla_data_amodal", 1500, False)
           and c.placement_tries == ac.AmodalConfig.placement_tries
           and ap.parse_args(["report", "--data_dir", "x"]).out is None)
+    n = ap.parse_args(["collect", "--occlusion_rich", "--target_min_neighbors", "0",
+                       "--target_cluster_m", "6", "--no_fg_precheck"])
+    check("CLI: clustered targeting and the pixel floor are on by default, both switchable",
+          (c.target_min_neighbors, c.target_cluster_m, c.no_fg_precheck)
+          == (1, ac.AmodalConfig.target_cluster_m, False)
+          and (n.target_min_neighbors, n.target_cluster_m, n.no_fg_precheck) == (0, 6.0, True)
+          and ac.AmodalConfig.fg_precheck)
+    m = ap.parse_args(["collect", "--occlusion_rich", "--max_per_position", "30"])
+    pc = ap.parse_args(["position_cap", "--data_dir", "d", "--max_per_position", "30"])
+    pa = ap.parse_args(["position_cap", "--data_dir", "d", "--max_per_position", "30", "--apply"])
+    check("CLI: --max_per_position off by default; position_cap is a dry run unless --apply",
+          c.max_per_position == 0 and m.max_per_position == 30
+          and (pc.data_dir, pc.max_per_position, pc.apply, pc.tsv) == ("d", 30, False, None)
+          and pa.apply)
 
 
 if __name__ == "__main__":
     logging.getLogger().setLevel(logging.WARNING)      # pipeline2_carla_v2 sets INFO
     for t in (test_selection_and_capture, test_band_check_verdicts, test_placement_and_defaults,
-              test_cli):
+              test_fg_precheck_and_report, test_position_cap, test_cli):
         print(t.__name__)
         t()
     print(f"\n{'ALL PASS' if not FAILS else f'{len(FAILS)} FAILED: {FAILS}'}")

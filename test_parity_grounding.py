@@ -240,6 +240,14 @@ def test_composer_and_encoder():
     u1, _ = run(comp.SLConfig(max_actors=A), crops); u2, _ = run(comp.SLConfig(max_actors=A), crops2)
     check("(sanity) ungrounded: the same edit leaks into the other actors' tokens",
           float((u1 - u2).abs().amax(-1)[0][blk(0)].max()) > 1e-6)
+    na = comp.SLConfig(max_actors=A, composer_depth=0, abl_no_depth_rank=True)
+    n1, mn = run(na, crops); n2, _ = run(na, crops2)
+    check("composer_depth 0 (the Neural-Assets-style baseline): no transformer, so editing "
+          "actor 1 changes its tokens and no one else's",
+          mn.transformer is None and n1.shape == u1.shape
+          and bool((n1 - n2).abs().amax(-1)[0][blk(1)].min() > 1e-6)
+          and float((n1 - n2).abs().amax(-1)[0][blk(0)].max()) < 1e-6
+          and float((n1 - n2).abs().amax(-1)[0][blk(2)].max()) < 1e-6)
     check("the block mask is a non-persistent buffer (no new checkpoint keys)",
           "block_mask" not in m.state_dict())
 
@@ -421,11 +429,10 @@ def test_grad_probe():
         batches = [{"src_rgb": torch.zeros(1, 3, 4, 4)} for _ in range(4)]
         me = types.SimpleNamespace(
             slc=slc, cfg=types.SimpleNamespace(d_update_every=1), smoke_steps=0,
-            use_real=False, amodal_head=None, train_loader=batches,
+            train_loader=batches,
             controlnet=mod, composer=mod if dup else empty, unc_head=empty, unet=mod,
             unet_lora_params=[], unet_unfrozen_params=[],
             accelerator=acc, opt=noop, lr_sched=noop, ema=noop,
-            _consistency_scale=lambda e: 1.0,
             _build_carla_batch=lambda b: (None, None, None, {}, ["n"]),
             _flip_aug=lambda c, t, d_, a_, s_, n: (c, t, d_, a_, s_, n),
             _check_latent_cache=lambda t, n, cond=None: 1.0,
@@ -433,10 +440,10 @@ def test_grad_probe():
             _identity_loss=ident, _compose_loss=compose)
         return comp.CompositionalTrainer.train_epoch(me, 1)
 
-    base = dict(consistency_every=1, heavy_every=1, grad_probe_every=1)
+    base = dict(heavy_every=1, grad_probe_every=1)
     out = run_epoch(comp.SLConfig(**base))
     # own gradients wrt the one scalar parameter: weight x d(term)/dw
-    want = {"anchor": 2.0, "ident": 0.5, "equiv": 0.05, "inv": 0.5, "nll": 0.05 * 2.0}
+    want = {"anchor": 2.0, "nll": 0.05 * 2.0}
     got = {k: out.get(f"gnorm_{k}") for k in want}
     check("each term's OWN gradient norm is measured (not the running sum)",
           all(got[k] is not None and abs(got[k] - v) < 1e-6 for k, v in want.items()), str(got))
@@ -684,7 +691,7 @@ def test_trainer_paths_real():
     slc = comp.SLConfig(grounded_tokens=True, cfg_null_image=True, w_recon=0.03,
                         anchor_weight_norm=True, min_snr_gamma=0.0, cond_dropout_p=0.5,
                         max_actors=A, actor_tok_grid=2, n_tok_actor=4,
-                        w_identity=0.0, w_inverse=0.0, w_compose=0.0)
+                        )
     unet, controlnet = _tiny_nets(grounded=True, seed=4)
     controlnet.train(); unet.train()
     torch.manual_seed(5)
@@ -730,57 +737,600 @@ def test_trainer_paths_real():
           tuple(img.shape) == (1, 3, 64, 64) and bool(torch.isfinite(img).all()))
 
 
+def test_actor_training():
+    print("\nactor-focused training: actor_loss_weight, actor_blank_p (method only)")
+    import random as _random
+    B = 2
+    assets = {"tgt_box": torch.tensor([[[0.25, 0.5, 0.5, 1.0], [0.0, 0.0, 0.0, 0.0]],
+                                       [[0.0, 0.0, 0.26, 0.26], [0.75, 0.0, 1.5, 0.25]]]),
+              "n_actors": torch.tensor([1, 2]),
+              "class_id": torch.tensor([[0, 2], [1, 0]])}
+    m = comp.actor_cell_map(assets, (4, 4))
+    want = torch.zeros(B, 1, 4, 4)
+    want[0, 0, 2:4, 1] = 1            # x 0.25-0.5 -> column 1; y 0.5-1 -> rows 2, 3
+    want[1, 0, 0:2, 0:2] = 1          # 0-0.26 spills into the second cell
+    want[1, 0, 0, 3] = 1              # the box past the right edge still owns column 3
+    check("actor_cell_map: the cells each valid actor's box touches; padded slots nowhere",
+          torch.equal(m, want), str(m[:, 0].tolist()))
+
+    cond = torch.rand(B, 12, 32, 32)
+    same, n0 = comp.blank_actor_regions(cond, assets, 0.0)
+    check("actor_blank_p 0: the conditioning is handed back untouched", same is cond and n0 == 0)
+    keep = cond.clone()
+    out, n1 = comp.blank_actor_regions(cond, assets, 1.0, rng=_random.Random(0))
+    r0 = out[0, :, 16:32, 8:16]
+    check("p = 1: every row loses one actor's box -- RGB 0, hole 1, labels = the actor's class",
+          n1 == 2 and torch.equal(cond, keep) and not r0[0:3].any() and bool((r0[3] == 1).all())
+          and bool((r0[5] == 1).all()) and not r0[4].any() and not r0[6:].any())
+    outside = torch.ones(32, 32, dtype=torch.bool); outside[16:32, 8:16] = False
+    check("...and nothing outside the box changes",
+          torch.equal(out[0][:, outside], cond[0][:, outside]))
+    picks = set()
+    for seed in range(20):
+        o, _ = comp.blank_actor_regions(cond, assets, 1.0, rng=_random.Random(seed))
+        picks.add("vehicle" if bool((o[1, 6, 0:8, 0:8] == 1).all()) else "person")
+    check("a row with two actors loses either (uniform), the off-frame part of a box clipped",
+          picks == {"vehicle", "person"}, str(picks))
+    none = {"tgt_box": torch.zeros(1, 2, 4), "n_actors": torch.tensor([0]),
+            "class_id": torch.full((1, 2), 2)}
+    o, n = comp.blank_actor_regions(cond[:1], none, 1.0)
+    check("a row without actors is left alone", o is cond[:1] or (n == 0 and torch.equal(o, cond[:1])))
+
+    # the loss: actor cells weighted (1 + w), then renormalised; blanking changes
+    # what the model SEES, not what the loss counts as known
+    slc = comp.SLConfig(cfg_null_image=True, w_recon=0.03, anchor_weight_norm=True,
+                        min_snr_gamma=0.0, cond_dropout_p=0.0, actor_loss_weight=2.0,
+                        grounded_tokens=True)
+    me, rec, cond, (pred, x0, eps, ac, lat) = _fake_anchor_self(slc, B)
+    e, r = comp.CompositionalTrainer._anchor_loss(me, cond, torch.zeros(B, 3, 32, 32),
+                                                  torch.zeros(B, 7), assets, ["n"] * B)
+    h = torch.nn.functional.interpolate(cond[:, 3:4], size=(4, 4), mode="area")
+    w = ((1 - h) + slc.hole_pixel_weight * h) * (1 + 2.0 * want)
+    w = w / w.mean()
+    check("actor_loss_weight 2: actor cells count 3x, total weight still mean 1",
+          abs(float(e) - float((w * (pred - eps).pow(2)).mean())) < 1e-6
+          and torch.equal(rec["cond_img"], cond))
+    rw = (1 - h) * ac
+    check("the recon term is unchanged by it",
+          abs(float(r) - float((((x0 - lat["coarse"]) ** 2) * rw).sum() / (rw.sum() * 4))) < 1e-6)
+    slc_b = comp.SLConfig(cfg_null_image=True, w_recon=0.03, anchor_weight_norm=True,
+                          min_snr_gamma=0.0, cond_dropout_p=0.0, actor_blank_p=1.0,
+                          grounded_tokens=True)
+    me, rec, cond, (pred, x0, eps, ac, lat) = _fake_anchor_self(slc_b, B)
+    e_b, r_b = comp.CompositionalTrainer._anchor_loss(me, cond, torch.zeros(B, 3, 32, 32),
+                                                      torch.zeros(B, 7), assets, ["n"] * B)
+    w0 = (1 - h) + slc_b.hole_pixel_weight * h
+    w0 = w0 / w0.mean()
+    check("actor_blank_p 1: the model is shown the blanked image...",
+          not torch.equal(rec["cond_img"], cond) and bool((rec["cond_img"][0, 3, 16:32, 8:16] == 1).all()))
+    check("...while the loss weights and the recon term keep the ORIGINAL hole map",
+          abs(float(e_b) - float((w0 * (pred - eps).pow(2)).mean())) < 1e-6
+          and abs(float(r_b) - float((((x0 - lat["coarse"]) ** 2) * rw).sum() / (rw.sum() * 4))) < 1e-6)
+    e_v = comp.CompositionalTrainer._anchor_loss(me, cond, torch.zeros(B, 3, 32, 32),
+                                                 torch.zeros(B, 7), assets, ["n"] * B, train=False)
+    check("validation never blanks", torch.equal(rec["cond_img"], cond) and isinstance(e_v, tuple))
+    abl = comp.SLConfig(cfg_null_image=True, anchor_weight_norm=True, min_snr_gamma=0.0,
+                        cond_dropout_p=0.0, actor_blank_p=1.0, actor_loss_weight=2.0,
+                        abl_no_actor_tokens=True)
+    me, rec, cond, (pred, x0, eps, ac, lat) = _fake_anchor_self(abl, B)
+    e_a = comp.CompositionalTrainer._anchor_loss(me, cond, torch.zeros(B, 3, 32, 32),
+                                                 torch.zeros(B, 7), assets, ["n"] * B)
+    check("both are inert under the no-token ablation",
+          torch.equal(rec["cond_img"], cond)
+          and abs(float(e_a) - float((w0 * (pred - eps).pow(2)).mean())) < 1e-6)
+    src_l = __import__("inspect").getsource(comp.CompositionalTrainer.load_checkpoint)
+    check("a resume may not change either", "actor_loss_weight" in src_l and "actor_blank_p" in src_l)
+    saved, seen = sys.argv, {}
+
+    class _Built(Exception):
+        pass
+
+    class _Trainer:
+        def __init__(self, cfg_, slc_, *a, **k):
+            seen["slc"] = slc_
+            raise _Built()
+    trainer = comp.CompositionalTrainer
+    try:
+        sys.argv = ["x", "train", "--data_dir", "d", "--output_dir", "no_such_dir_xyz",
+                    "--actor_loss_weight", "2", "--actor_blank_p", "0.3"]
+        comp.CompositionalTrainer = _Trainer
+        try:
+            comp.main()
+        except _Built:
+            pass
+    finally:
+        sys.argv, comp.CompositionalTrainer = saved, trainer
+    s = seen.get("slc")
+    check("CLI: --actor_loss_weight 2 --actor_blank_p 0.3 reach SLConfig",
+          s is not None and s.actor_loss_weight == 2.0 and s.actor_blank_p == 0.3)
+
+
+def test_init_from_and_pruned():
+    print("\n--init_from's tensor rules, and checkpoints of deleted switches (2026-11-16)")
+    wide = comp.adapt_tensor("composer.asset_encoder.crop_cnn.0.weight", torch.ones(16, 3, 3, 3),
+                             (16, 4, 3, 3))
+    check("adapt_tensor: a conv with more input channels (the whole-actor crop's mask) keeps "
+          "the old ones and zeros the new",
+          tuple(wide.shape) == (16, 4, 3, 3) and float(wide[:, :3].min()) == 1.0
+          and float(wide[:, 3:].abs().max()) == 0.0)
+    ce = comp.adapt_tensor("composer.asset_encoder.cell_embed", torch.arange(8.).view(4, 2), (16, 2))
+    check("...a token grid's cell_embed is resampled 2x2 -> 4x4 (corners keep their cell)",
+          tuple(ce.shape) == (16, 2) and torch.allclose(ce[0], torch.tensor([0., 1.]))
+          and torch.allclose(ce[15], torch.tensor([6., 7.])))
+    check("...and an unrelated mismatch has no rule",
+          comp.adapt_tensor("a", torch.ones(3, 4), (4, 4)) is None)
+    check("the person layers and the who-hides-whom head are gone from SLConfig and the CLI",
+          not hasattr(comp.SLConfig(), "amodal_layers") and not hasattr(comp.SLConfig(), "w_visibility")
+          and not hasattr(comp, "VisibilityHead") and not hasattr(comp, "cond_channels"))
+    for flag in ("amodal_layers", "w_visibility"):
+        try:
+            comp.refuse_pruned({flag: 1}, "ck.pt")
+            refused = ""
+        except SystemExit as e:
+            refused = str(e)
+        check(f"a checkpoint trained with {flag} is refused, naming the commit that has it",
+              "ab579f5" in refused and flag in refused, refused[:120])
+    try:
+        comp.refuse_pruned({"amodal_layers": False, "w_visibility": 0.0, "actor_crop": "whole"})
+        ok = True
+    except SystemExit:
+        ok = False
+    check("...and one with them off (every other run) passes", ok)
+
+
+def test_object_adapter():
+    """SLConfig.adapter_base (9 Dec 2026): the gated, box-grounded actor attention
+    on a frozen baseline -- the baseline exactly at gate 0 and for zero actor
+    tokens, nothing outside the boxes, the composer's sequence, the freezing,
+    and loading a baseline checkpoint with its EMA shadow."""
+    print("\nobject adapter (adapter_base)")
+    names = ("gate 0: the processor IS AttnProcessor2_0 on the camera keys",
+             "gate on: == the explicit two-softmax formula",
+             "gate on: cells outside every box unchanged, inside changed",
+             "zero actor tokens (unconditional branch): the baseline exactly",
+             "effective weight == the LoRA-wrapped projection",
+             "whole networks at gate 0 == the baseline on its camera keys",
+             "freeze: only the adapter trains; gradients reach the gates",
+             "composer: [baseline camera tokens | actor tokens], null = baseline's",
+             "load_adapter_base: EMA shadow in, refuses a partial one")
+    if not REAL:
+        for n_ in names:
+            skip(n_)
+        return
+    import tempfile
+    from diffusers.models.attention_processor import Attention, AttnProcessor2_0
+    from peft.utils import get_peft_model_state_dict
+    torch.manual_seed(0)
+    attn = Attention(query_dim=32, cross_attention_dim=C, heads=2, dim_head=16).eval()
+    proc = comp.GatedActorAttnProcessor(attn, n_pre=3)
+    hs = torch.randn(2, 64, 32)
+    ehs = torch.randn(2, 3 + 2, C)                    # 3 camera keys, 2 actors x 1 token
+    reg = comp.ActorRegion(torch.tensor([[[0., 0., .5, .5], [.5, .5, 1., 1.]]] * 2),
+                           torch.tensor([[True, True], [True, False]]), 3, 1, (8, 8), 0.0)
+    base = AttnProcessor2_0()
+    with torch.no_grad():
+        o_ref = base(attn, hs, ehs[:, :3])
+        o0 = proc(attn, hs, ehs, region=reg)
+        o_noreg = proc(attn, hs, ehs)
+        proc.gate.fill_(0.7)
+        o1 = proc(attn, hs, ehs, region=reg)
+        ehs_z = ehs.clone(); ehs_z[:, 3:] = 0.0
+        o_z = proc(attn, hs, ehs_z, region=reg)
+        ehs_p = ehs.clone(); ehs_p[1, 4] += 5.0          # row 1's actor 1 is padding
+        o_p = proc(attn, hs, ehs_p, region=reg)
+        q = attn.to_q(hs).view(2, 64, 2, 16).transpose(1, 2)
+        k = attn.to_k(ehs[:, :3]).view(2, 3, 2, 16).transpose(1, 2)
+        v = attn.to_v(ehs[:, :3]).view(2, 3, 2, 16).transpose(1, 2)
+        b_out = ((q @ k.transpose(-1, -2) / 4.0).softmax(-1) @ v)
+        ka = proc.to_k_a(ehs[:, 3:]).view(2, 2, 2, 16).transpose(1, 2)
+        va = proc.to_v_a(ehs[:, 3:]).view(2, 2, 2, 16).transpose(1, 2)
+        zero = torch.zeros(2, 2, 1, 16)
+        ka, va = torch.cat([zero, ka], 2), torch.cat([zero, va], 2)
+        m = reg.mask(64, "cpu")[..., 3:]
+        m = torch.cat([torch.ones(2, 1, 64, 1, dtype=torch.bool), m], -1)
+        lg = (q @ ka.transpose(-1, -2) / 4.0).masked_fill(~m, float("-inf"))
+        a_out = lg.softmax(-1) @ va
+        mix = (b_out + 0.7 * a_out).transpose(1, 2).reshape(2, 64, 32)
+        man = attn.to_out[1](attn.to_out[0](mix))
+    check(names[0], float((o0 - o_ref).abs().max()) == 0.0
+          and float((o_noreg - o_ref).abs().max()) == 0.0,
+          f"{(o0 - o_ref).abs().max():.2e}")
+    check(names[1], torch.allclose(o1, man, atol=1e-5), f"{(o1 - man).abs().max():.2e}")
+    inside = m[:, 0, :, 1:].any(-1)                       # (B, 64)
+    changed = (o1 - o_ref).abs().amax(-1)
+    check(names[2], bool((changed[~inside] == 0).all() and (changed[inside] > 1e-6).all())
+          and float((o_p - o1).abs().max()) == 0.0)
+    check(names[3], float((o_z - o_ref).abs().max()) == 0.0, f"{(o_z - o_ref).abs().max():.2e}")
+
+    # the effective projection of a LoRA-wrapped layer
+    unet_a, cn_a = _tiny_nets(grounded=False, seed=11)
+    unet_b, cn_b = _tiny_nets(grounded=False, seed=11)
+    lin = next(mod for mod in unet_a.modules()
+               if isinstance(mod, Attention) and mod.is_cross_attention).to_k
+    x = torch.randn(5, C)
+    with torch.no_grad():
+        we = comp.effective_linear_weight(lin)
+        check(names[4], hasattr(lin, "base_layer") and torch.allclose(lin(x), x @ we.T, atol=1e-5),
+              f"{(lin(x) - x @ we.T).abs().max():.2e}")
+
+    # whole networks: the adapter at gate 0 is the baseline on its camera keys
+    n_x = comp.install_actor_adapter(unet_a, cn_a, n_pre=3)
+    torch.manual_seed(7)
+    L = 3 + 2 * 3                                          # 2 actors x 3 tokens
+    e = torch.randn(2, L, C)
+    cond = torch.rand(2, cn.CONDITIONING_CHANNELS, 64, 64)
+    boxes = torch.tensor([[[.1, .1, .4, .6], [.5, .2, .9, .9]]] * 2)
+    region = comp.ActorRegion(boxes, torch.tensor([[True, True], [True, False]]), 3, 3, (8, 8), 0.15)
+    rk = comp.region_kwargs(region, 2)
+    gates = [p_ for n_, p_ in list(unet_a.named_parameters()) + list(cn_a.named_parameters())
+             if n_.endswith(".processor.gate")]
+    with torch.no_grad():
+        o_a0 = _unet_out(unet_a, cn_a, e, cond, rk)
+        o_b = _unet_out(unet_b, cn_b, e[:, :3], cond, {})
+        for g_ in gates:
+            g_.fill_(0.5)
+        o_a1 = _unet_out(unet_a, cn_a, e, cond, rk)
+        e_z = e.clone(); e_z[:, 3:] = 0.0
+        o_az = _unet_out(unet_a, cn_a, e_z, cond, rk)
+    check(names[5], n_x > 0 and len(gates) == n_x
+          and float((o_a0 - o_b).abs().max()) == 0.0
+          and float((o_az - o_b).abs().max()) == 0.0
+          and float((o_a1 - o_b).abs().max()) > 1e-4,
+          f"{n_x} layers, gate 0 {(o_a0 - o_b).abs().max():.2e}, zero tokens "
+          f"{(o_az - o_b).abs().max():.2e}, gate on {(o_a1 - o_b).abs().max():.2e}")
+
+    # freezing, and the first gradients (gates at zero: only the gates get one)
+    n_tr = comp.freeze_for_adapter(unet_a, cn_a)
+    trainable = [n_ for m_ in (unet_a, cn_a) for n_, p_ in m_.named_parameters() if p_.requires_grad]
+    with torch.no_grad():
+        for g_ in gates:
+            g_.zero_()
+    unet_a.train(); cn_a.train()
+    _unet_out(unet_a, cn_a, e, cond, rk).pow(2).mean().backward()
+    ka_grads = [p_.grad for m_ in (unet_a, cn_a) for n_, p_ in m_.named_parameters()
+                if n_.endswith(".processor.to_k_a.weight")]
+    st = comp.adapter_state(unet_a)
+    check(names[6], n_tr > 0 and all(".processor." in n_ for n_ in trainable)
+          and all(g_.grad is not None and float(g_.grad.abs().max()) > 0 for g_ in gates)
+          and all(g_ is None or float(g_.abs().max()) == 0.0 for g_ in ka_grads)
+          and len(st) > 0 and all(".processor." in k_ for k_ in st)
+          and not any("lora" in k_ for k_ in st),
+          f"{len(trainable)} trainable tensors")
+
+    # the composer's sequence
+    def _slc(ad):
+        s = comp.SLConfig(max_actors=3, n_tok_actor=1, grounded_tokens=True,
+                          adapter_base=("base.pt" if ad else ""))
+        return s
+    torch.manual_seed(3)
+    comp_p = comp.SceneComposer(C, _slc(False)).eval()
+    torch.manual_seed(3)
+    comp_a = comp.SceneComposer(C, _slc(True)).eval()
+    with torch.no_grad():
+        comp_a.base_delta.null_embed.normal_()
+    B_, A_ = 2, 3
+    args_ = (torch.rand(B_, cn.CONDITIONING_CHANNELS, 64, 64), torch.randn(B_, p.DELTA_DIM),
+             torch.rand(B_, A_, comp.crop_channels(_slc(True)), comp.CROP_RES, comp.CROP_RES),
+             torch.zeros(B_, A_, dtype=torch.long), torch.randn(B_, A_, comp.POSE_DIM),
+             torch.rand(B_, A_, 2), torch.rand(B_, A_, 1), torch.zeros(B_, A_, dtype=torch.long),
+             torch.tensor([2, 1]))
+    with torch.no_grad():
+        s_p, s_a = comp_p(*args_), comp_a(*args_)
+        cam = comp_a.base_delta(args_[1].float())
+        nul = comp_a.null_sequence(B_)
+    n_pc = comp_p.slc.n_tok_bg + comp_p.slc.n_tok_delta
+    reg_a = comp.actor_region(_slc(True), {"n_actors": torch.tensor([2, 1]),
+                                           "tgt_box": torch.rand(B_, A_, 4)}, (8, 8))
+    check(names[7], comp_a.seq_len == 4 + A_ and tuple(s_a.shape) == (B_, 4 + A_, C)
+          and torch.equal(s_a[:, :4], cam) and torch.equal(s_a[:, 4:], s_p[:, n_pc:])
+          and torch.equal(nul[:, :4], comp_a.base_delta.null_embed.expand(B_, -1, -1))
+          and float(nul[:, 4:].abs().max()) == 0.0
+          and not any(q_.requires_grad for q_ in comp_a.base_delta.parameters())
+          and comp.n_prefix(_slc(True)) == 4 and reg_a.n_pre == 4)
+
+    # load_adapter_base: a baseline-format checkpoint from tiny nets
+    unet_s, cn_s = _tiny_nets(grounded=False, seed=21)
+    de_s = cn.DeltaEncoder(C, n_tokens=comp.ADAPTER_N_PRE)
+    named = ([("controlnet." + n_, p_) for n_, p_ in cn_s.named_parameters()]
+             + [("delta_encoder." + n_, p_) for n_, p_ in de_s.named_parameters()]
+             + [("unet." + n_, p_) for n_, p_ in unet_s.named_parameters() if p_.requires_grad])
+    torch.manual_seed(5)
+    shadow = {n_: torch.randn_like(p_) for n_, p_ in named}
+    ck = {"controlnet": cn_s.state_dict(), "delta_encoder": de_s.state_dict(),
+          "unet_lora": get_peft_model_state_dict(unet_s), "ema": shadow,
+          "config": {"unet_lora_rank": 4}, "epoch": 100}
+    sl = types.SimpleNamespace(unet_lora_rank=4, unet_unfreeze_up_blocks=False)
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, "base.pt")
+        torch.save(ck, path)
+        unet_t, cn_t = _tiny_nets(grounded=False, seed=22)
+        out = comp.load_adapter_base(path, cn_t, unet_t, sl)
+        ok = all(torch.equal(p_, shadow["controlnet." + n_]) for n_, p_ in cn_t.named_parameters())
+        ok = ok and all(torch.equal(p_, shadow["unet." + n_]) for n_, p_ in unet_t.named_parameters()
+                        if p_.requires_grad)
+        ok = ok and all(torch.equal(v_, shadow["delta_encoder." + k_])
+                        for k_, v_ in out["delta_encoder"].items())
+        bad = dict(ck, ema={k_: v_ for i_, (k_, v_) in enumerate(shadow.items()) if i_})
+        path2 = os.path.join(td, "bad.pt")
+        torch.save(bad, path2)
+        unet_u, cn_u = _tiny_nets(grounded=False, seed=23)
+        try:
+            comp.load_adapter_base(path2, cn_u, unet_u, sl)
+            refused = False
+        except SystemExit:
+            refused = True
+        del out
+    check(names[8], ok and refused)
+
+
+def test_region_fusion():
+    """Region-fused sampling (10 Dec): the mask, the two exact limits of the
+    sampler (mask all 1 = the object model's own sampler, all 0 = the scene
+    model's, compositional or ControlNet), and the eval's alias names."""
+    print("\nregion-fused sampling (fusion_mask / run_sample_fused / run_sample_paste / "
+          "__fuse__ and __paste__ aliases)")
+    import torch.nn.functional as F
+    import pipeline2_provenance as pv
+    A = 2
+    box = torch.tensor([[[0.25, 0.25, 0.375, 0.5], [0.8, 0.8, 0.9, 0.9]]])
+    ba = {"tgt_box": box, "n_actors": torch.tensor([1])}        # slot 2 is padding
+    m = comp.fusion_mask(ba, (32, 32))
+    cells = comp.actor_cell_map(ba, (32, 32))
+    check("fusion_mask: (B,1,h,w) in [0,1], every cell of a box exactly 1",
+          tuple(m.shape) == (1, 1, 32, 32) and float(m.min()) >= 0 and float(m.max()) <= 1
+          and bool((m[cells > 0] == 1).all()))
+    ys, xs = torch.nonzero(cells[0, 0], as_tuple=True)
+    r = comp.FUSE_DILATE_CELLS + comp.FUSE_FEATHER_CELLS
+    near = torch.zeros(32, 32, dtype=torch.bool)
+    near[max(0, int(ys.min()) - r):int(ys.max()) + r + 1,
+         max(0, int(xs.min()) - r):int(xs.max()) + r + 1] = True
+    check("fusion_mask: 0 beyond dilate + feather cells, and on padded slots",
+          bool((m[0, 0][~near] == 0).all()))
+    check("fusion_mask: a soft edge (values strictly between 0 and 1)",
+          bool(((m > 0) & (m < 1)).any()))
+    none = comp.fusion_mask({"tgt_box": box, "n_actors": torch.tensor([0])}, (32, 32))
+    check("fusion_mask: no actor = all 0 (the scene model alone)", float(none.abs().max()) == 0.0)
+    try:
+        comp.fusion_mask(ba, (32, 32), dilate=1, feather=2)
+        refused = False
+    except ValueError:
+        refused = True
+    check("fusion_mask refuses feather > dilate (the boxes would not stay 1)", refused)
+
+    # names: <object run>__fuse__<scene run>
+    obj, scn = "compositional_x_est_sft", "controlnet_alift_est_sft"
+    fz = f"{obj}{pv.FUSE_SEP}{scn}"
+    plan = {(a_, b_) for a_, b_, _f in pv.compare_plan(fz, [fz, obj, scn])}
+    check("__fuse__ alias: split, accepted, paired with both runs it is made of",
+          pv.split_fuse_alias(fz) == (obj, scn, "fuse") and pv.backend_name_ok(fz)
+          and (fz, scn) in plan and (fz, obj) in plan
+          and pv.backend_name_ok(f"{obj}{pv.FUSE_SEP}compositional_y_oa_est_sft")
+          and pv.split_fuse_alias(obj) == (obj, None, None))
+    check("__fuse__ alias refused: controlnet object, same run twice, nested, actor guidance, "
+          "no-actor-token ablation",
+          not any(pv.backend_name_ok(n_) for n_ in (
+              f"{scn}{pv.FUSE_SEP}{obj}", f"{obj}{pv.FUSE_SEP}{obj}",
+              f"{fz}{pv.FUSE_SEP}controlnet", f"{obj}__ag5{pv.FUSE_SEP}{scn}",
+              f"compositional_abl_no_actor_tokens{pv.FUSE_SEP}{scn}",
+              f"{obj}{pv.FUSE_SEP}")))
+    pz = f"{obj}{pv.PASTE_SEP}{scn}"
+    plan_p = {(a_, b_) for a_, b_, _f in pv.compare_plan(pz, [pz, fz, obj, scn])}
+    check("__paste__ alias: split with mode paste, accepted, paired with both runs and the "
+          "__fuse__ twin",
+          pv.split_fuse_alias(pz) == (obj, scn, "paste") and pv.backend_name_ok(pz)
+          and (pz, scn) in plan_p and (pz, obj) in plan_p and (pz, fz) in plan_p)
+    check("__paste__ alias refused: controlnet object, same run twice, mixed or nested "
+          "separators",
+          not any(pv.backend_name_ok(n_) for n_ in (
+              f"{scn}{pv.PASTE_SEP}{obj}", f"{obj}{pv.PASTE_SEP}{obj}",
+              f"{pz}{pv.FUSE_SEP}controlnet", f"{fz}{pv.PASTE_SEP}controlnet",
+              f"{obj}{pv.PASTE_SEP}")))
+    try:
+        pv.attach_scene_expert(None, "unused.pt", mode="mean")
+        refused = False
+    except SystemExit:
+        refused = True
+    check("attach_scene_expert refuses a mode other than fuse / paste, before loading", refused)
+
+    # the paste variant's pixel matte: fusion_mask, bilinear, snapped to 0 / 1
+    alpha = comp.paste_alpha(ba, (32, 32), (256, 256))
+    inner = F.max_pool2d(1.0 - cells, 3, stride=1, padding=1) == 0       # 3x3 all box cells
+    outer = F.max_pool2d(m, 3, stride=1, padding=1) == 0                 # 3x3 all mask 0
+    up = lambda x: F.interpolate(x.float(), size=(256, 256), mode="nearest") > 0.5
+    check("paste_alpha: (B,1,H,W) in [0,1]; exactly 1 inside the boxes, exactly 0 well "
+          "outside the mask, soft between",
+          tuple(alpha.shape) == (1, 1, 256, 256) and float(alpha.min()) >= 0
+          and float(alpha.max()) <= 1 and bool(up(inner).any()) and bool(up(outer).any())
+          and bool((alpha[up(inner)] == 1).all()) and bool((alpha[up(outer)] == 0).all())
+          and bool(((alpha > 0) & (alpha < 1)).any()))
+
+    if not REAL:
+        for n_ in ("run_sample_fused mask 1 = object model", "run_sample_fused mask 0 = scene model",
+                   "run_sample_fused default mask", "run_sample_fused runs one model at mask 0 / 1",
+                   "run_sample_paste limits", "mask 0 with ControlNet = sample_novel_view"):
+            skip(n_)
+        return
+    from diffusers import DDPMScheduler, AutoencoderKL
+    c64 = p.Config(); c64.image_h = c64.image_w = 64
+    sched = DDPMScheduler(beta_schedule="scaled_linear", beta_start=0.00085, beta_end=0.012)
+    torch.manual_seed(2)
+    vae = AutoencoderKL(in_channels=3, out_channels=3, latent_channels=4,
+                        block_out_channels=(8, 8, 8, 8),
+                        down_block_types=("DownEncoderBlock2D",) * 4,
+                        up_block_types=("UpDecoderBlock2D",) * 4,
+                        layers_per_block=1, norm_num_groups=8).eval()
+    unc = comp.UncertaintyHead().eval()
+
+    def bundle(seed):   # one autoencoder, uncertainty head and schedule: only the model differs
+        slc = comp.SLConfig(grounded_tokens=True, cfg_null_image=True, max_actors=A)
+        unet, controlnet = _tiny_nets(grounded=True, seed=seed)
+        torch.manual_seed(seed)
+        return dict(device=torch.device("cpu"), wd=torch.float32, slc=slc, cfg=c64,
+                    composer=comp.SceneComposer(C, slc).eval(), controlnet=controlnet,
+                    unet=unet, sched=sched, vae=vae, unc_head=unc)
+    b1, b2 = bundle(1), bundle(7)
+    assets = {"crops": torch.rand(1, A, 3, comp.CROP_RES, comp.CROP_RES),
+              "class_id": torch.zeros(1, A, dtype=torch.long),
+              "pose": torch.rand(1, A, comp.POSE_DIM), "tgt_uv": torch.rand(1, A, 2),
+              "tgt_iz": torch.rand(1, A, 1), "rank": torch.zeros(1, A, dtype=torch.long),
+              "n_actors": torch.tensor([1]),
+              "tgt_box": torch.tensor([[[.1, .1, .5, .5], [.5, .5, .9, .9]]])}
+    cond = torch.rand(1, cn.CONDITIONING_CHANNELS, 64, 64)
+    dv = torch.randn(1, p.DELTA_DIM)
+    gen = lambda: torch.Generator().manual_seed(0)
+    ones, zeros = torch.ones(1, 1, 8, 8), torch.zeros(1, 1, 8, 8)
+    kw = dict(steps=3, guidance_scale=3.0)
+    with torch.no_grad():
+        ref1, lv1 = comp._run_sample(b1, cond, dv, assets, generator=gen(), **kw)
+        ref2, _lv2 = comp._run_sample(b2, cond, dv, assets, generator=gen(), **kw)
+        f1, flv = comp.run_sample_fused(b1, comp.guided_eps_fn(b2, cond, dv, assets, 3.0),
+                                        cond, dv, assets, generator=gen(), mask=ones, **kw)
+        f0, _ = comp.run_sample_fused(b1, comp.guided_eps_fn(b2, cond, dv, assets, 3.0),
+                                      cond, dv, assets, generator=gen(), mask=zeros, **kw)
+        fs, _ = comp.run_sample_fused(b1, comp.guided_eps_fn(b2, cond, dv, assets, 3.0),
+                                      cond, dv, assets, generator=gen(), **kw)
+    check("run_sample_fused, mask all 1 = the object model's own _run_sample, to the bit",
+          torch.equal(f1, ref1) and torch.equal(flv, lv1))
+    check("run_sample_fused, mask all 0 = the scene model's own _run_sample, to the bit",
+          torch.equal(f0, ref2))
+    check("run_sample_fused, the default (box) mask: finite and neither model alone",
+          not torch.equal(ref1, ref2) and not torch.equal(fs, ref1)
+          and not torch.equal(fs, ref2) and bool(torch.isfinite(fs).all()),
+          f"|fused - obj| {float((fs - ref1).abs().max()):.3f}, "
+          f"|fused - scene| {float((fs - ref2).abs().max()):.3f}")
+
+    # mask all 1 / all 0: only one model runs (the paste variant's scene sample)
+    calls = {"scene": 0, "obj": 0}
+    scene_fn = comp.guided_eps_fn(b2, cond, dv, assets, 3.0)
+
+    def counted_scene(li, t):
+        calls["scene"] += 1
+        return scene_fn(li, t)
+    real_guided = comp.guided_eps_fn
+
+    def counted_guided(*a_, **k_):
+        f_ = real_guided(*a_, **k_)
+
+        def g_(li, t):
+            calls["obj"] += 1
+            return f_(li, t)
+        return g_
+    comp.guided_eps_fn = counted_guided
+    try:
+        with torch.no_grad():
+            comp.run_sample_fused(b1, counted_scene, cond, dv, assets, generator=gen(),
+                                  mask=ones, **kw)
+            n_scene_at_1, n_obj_at_1 = calls["scene"], calls["obj"]
+            comp.run_sample_fused(b1, counted_scene, cond, dv, assets, generator=gen(),
+                                  mask=zeros, **kw)
+    finally:
+        comp.guided_eps_fn = real_guided
+    check("run_sample_fused runs one model at mask 0 / 1: the scene model never at 1, the "
+          "object model never at 0",
+          n_scene_at_1 == 0 and n_obj_at_1 == kw["steps"]
+          and calls["obj"] == n_obj_at_1 and calls["scene"] == kw["steps"],
+          f"at 1: scene {n_scene_at_1}, obj {n_obj_at_1}; at 0: scene {calls['scene']}, "
+          f"obj {calls['obj'] - n_obj_at_1}")
+
+    # pasted sampling: each model's own image where the matte is 1 / 0, to the bit
+    # (a box in one corner, so the 8x8 latent grid has cells the mask leaves at 0)
+    pa = dict(assets, tgt_box=torch.tensor([[[0.0, 0.0, 0.3, 0.3], [.5, .5, .9, .9]]]))
+    with torch.no_grad():
+        r1p, _ = comp._run_sample(b1, cond, dv, pa, generator=gen(), **kw)
+        r2p, _ = comp._run_sample(b2, cond, dv, pa, generator=gen(), **kw)
+        pp, plv = comp.run_sample_paste(b1, comp.guided_eps_fn(b2, cond, dv, pa, 3.0),
+                                        cond, dv, pa, generator=gen(), **kw)
+    ref1, ref2 = r1p, r2p
+    a64 = comp.paste_alpha(pa, (8, 8), (64, 64)).expand_as(pp)
+    one, zero, mid = a64 == 1, a64 == 0, (a64 > 0) & (a64 < 1)
+    check("run_sample_paste: the object model's own image where the matte is 1, the scene "
+          "model's where it is 0 (to the bit), a blend between, finite uncertainty",
+          bool(one.any()) and bool(zero.any()) and bool(mid.any())
+          and torch.equal(pp[one], ref1[one]) and torch.equal(pp[zero], ref2[zero])
+          and bool(torch.isfinite(plv).all()),
+          f"matte 1 on {float(one.float().mean()) * 100:.0f}%, 0 on "
+          f"{float(zero.float().mean()) * 100:.0f}% of the pixels")
+
+    # Sol decodes every model through the provenance decoder (bf16). Equal latents
+    # must then give ControlNet's own pixels on the paste's scene side: its path
+    # (bf16 conditioning, sample_novel_view's 8-bit conversion) and the
+    # compositional one (fp32 conditioning, _generate_compositional's) agree.
+    import tempfile
+    import prov_decoder as pdm
+    pdec = pdm.ProvenanceDecoder(vae, in_ch=pdm.COND_CH, obj_ref=True)
+    with torch.no_grad():
+        for prm in pdec.parameters():
+            prm.add_(0.02 * torch.randn_like(prm))
+    vae_cn, vae_ob = copy.deepcopy(vae).to(torch.bfloat16), copy.deepcopy(vae).to(torch.bfloat16)
+    with tempfile.TemporaryDirectory() as td:
+        pth = os.path.join(td, "pd.pt")
+        torch.save({"state_dict": pdec.state_dict(), "in_ch": pdm.COND_CH, "obj_ref": True,
+                    "tag": "test"}, pth)
+        pdm.attach(vae_cn, pth, device=torch.device("cpu"))
+        pdm.attach(vae_ob, pth, device=torch.device("cpu"))
+    zl = torch.randn(1, 4, 8, 8).to(torch.bfloat16)
+    with torch.no_grad():
+        x_cn = pdm.decode_latents(vae_cn, zl, cond.to(torch.bfloat16)).float()
+        u_cn = ((x_cn / 2 + 0.5).clamp(0, 1).permute(0, 2, 3, 1).float().cpu().numpy()
+                * 255).astype(np.uint8)[0]
+        x_ob = pdm.decode_latents(vae_ob, zl.to(torch.bfloat16), cond).float().clamp(-1, 1)
+        u_ob = np.clip((x_ob[0].detach().float().cpu().permute(1, 2, 0).numpy() + 1.0)
+                       / 2.0 * 255.0, 0, 255).astype(np.uint8)
+    check("with a bf16 provenance decoder, ControlNet's decode + 8-bit conversion and the "
+          "compositional one give the same pixels from the same latents",
+          np.array_equal(u_cn, u_ob) and 0 < int(u_ob.std()),
+          f"{int(np.abs(u_cn.astype(int) - u_ob.astype(int)).max())} levels max")
+
+    # a ControlNet scene model: mask all 0 = sample_novel_view (final latents)
+    unet_c, cn_c = _tiny_nets(grounded=False, seed=3)
+    delta_enc = cn.DeltaEncoder(C)
+    with torch.no_grad():
+        delta_enc.null_embed.normal_(0, 0.5)
+    pb = pv.Bundle(backend="controlnet", vae=vae, unet=unet_c, controlnet=cn_c,
+                   noise_scheduler=sched, device=torch.device("cpu"),
+                   weight_dtype=torch.float32, autocast_ctx=None, cfg=c64,
+                   guidance_scale=3.0, known_blend=0.0, epoch=0, delta_encoder=delta_enc)
+    delta = pv.encode_move(p.CameraMove(yaw_right_deg=20.0), c64)
+    seen = []
+    real_decode = vae.decode
+
+    def spy(z, *a, **k):
+        seen.append(z.detach().clone())
+        return real_decode(z, *a, **k)
+    vae.decode = spy
+    try:
+        with torch.no_grad():
+            cn.sample_novel_view(vae, unet_c, cn_c, delta_enc, sched, torch.device("cpu"),
+                                 torch.float32, 64, 64, cond_image=cond, delta=delta,
+                                 num_inference_steps=3, generator=gen(), guidance_scale=3.0)
+            comp.run_sample_fused(b1, pv._controlnet_eps_fn(pb, cond, delta), cond, dv, assets,
+                                  generator=gen(), mask=zeros, **kw)
+    finally:
+        del vae.decode
+    check("mask all 0 with a ControlNet scene model = sample_novel_view's final latents, "
+          "to the bit", len(seen) == 2 and torch.equal(seen[0], seen[1]),
+          f"{float((seen[0] - seen[1]).abs().max()):.2e}" if len(seen) == 2 else f"{len(seen)} decodes")
+
+
 def test_trainer_guards():
     print("\ntrainer guards")
     import inspect
     src = inspect.getsource(comp.CompositionalTrainer.__init__)
-    check("grounded tokens refuse the consistency terms and --real_dir",
-          "grounded_tokens needs the consistency terms off" in src
-          and "does not support --real_dir" in src)
+    check("the trainer has no real-photo stream or consistency terms left to refuse",
+          "real_dir" not in src and "w_identity" not in src)
     src_l = inspect.getsource(comp.CompositionalTrainer.load_checkpoint)
-    check("a resume may not switch grounded/grid/cfg_null_image/max_actors",
+    check("a resume may not switch grounded/grid/cfg_null_image/max_actors/adapter_base",
           all(k in src_l for k in ("grounded_tokens", "actor_tok_grid", "cfg_null_image",
-                                   "max_actors")))
-    # amod_tgt normalisation switch
-    for norm, want in (("mask", 1.0), ("frame", None)):
-        slc = comp.SLConfig(amodal_on=True, amodal_tgt_norm=norm, min_snr_gamma=0.0)
-        hw = (4, 4)
-        pred = torch.ones(1, 4, *hw)
-
-        def _pred(lat, ehs, cond_img=None, **kw):
-            return pred, None, torch.zeros_like(pred), torch.tensor([500]), \
-                torch.tensor([0.5]).view(1, 1, 1, 1)
-
-        class _VAE:
-            config = types.SimpleNamespace(scaling_factor=1.0)
-
-            def encode(self, x):
-                lt = torch.zeros(x.shape[0], 4, *hw)
-                return types.SimpleNamespace(latent_dist=types.SimpleNamespace(sample=lambda: lt))
-        m = np.zeros((32, 32), np.float32); m[:8, :8] = 1.0
-        tg = {"b": [0], "cond": [np.zeros((12, 32, 32), np.float32)],
-              "rank": [np.zeros(2, np.int64)], "img": [np.zeros((32, 32, 3), np.uint8)],
-              "amodal": [m], "hidden": [np.zeros((32, 32), np.float32)]}
-        me = types.SimpleNamespace(device=torch.device("cpu"), slc=slc, vae=_VAE(),
-                                   weight_dtype=torch.float32,
-                                   _compose=lambda c_, d_, s_: torch.zeros(1, 3, C), _pred=_pred)
-        assets = {"rank": torch.zeros(1, 2, dtype=torch.long)}
-        v = float(comp.CompositionalTrainer._amodal_tgt_loss(me, torch.zeros(1, 7), assets, tg))
-        if norm == "mask":
-            check("amodal_tgt_norm 'mask' (default) averages over the actor's cells", abs(v - 1.0) < 1e-6)
-            mask_v = v
-        else:
-            cells = float((torch.nn.functional.max_pool2d(torch.nn.functional.interpolate(
-                torch.as_tensor(m)[None, None], size=hw, mode="area"), 3, 1, 1) > 0.05).sum())
-            check("amodal_tgt_norm 'frame' gives each actor cell the anchor's weight",
-                  abs(v - mask_v * cells / 16.0) < 1e-6, f"{v} vs {mask_v * cells / 16}")
+                                   "max_actors", "actor_crop", "adapter_base")))
 
 
 if __name__ == "__main__":
     print(f"real diffusers: {REAL}" + (f" (stubbed: {', '.join(STUBBED)})" if STUBBED else ""))
     for fn in (test_actor_region, test_target_box_and_flip, test_composer_and_encoder,
                test_lr_cn, test_anchor_parity, test_grad_probe, test_processor_and_unet,
-               test_denoise_and_eps_predictor, test_trainer_paths_real, test_trainer_guards):
+               test_denoise_and_eps_predictor, test_trainer_paths_real, test_actor_training,
+               test_init_from_and_pruned, test_object_adapter, test_region_fusion,
+               test_trainer_guards):
         fn()
     print("\n" + ("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED: {FAILS}"))
     sys.exit(1 if FAILS else 0)

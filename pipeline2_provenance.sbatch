@@ -29,7 +29,13 @@ export PYTHONUNBUFFERED=1
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 module load mamba/latest
+# sbatch --export=ALL,... copies the submitting shell, conda env included. Leave
+# that env first, with nounset off: a compiler package's (de)activate script
+# reads unset variables (20 Nov: flash3d's stopped two jobs here under set -u).
+set +u
+for _ in 1 2 3; do [ "${CONDA_SHLVL:-0}" -gt 0 ] && source deactivate || break; done
 source activate deepcamera
+set -u
 export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
 
 # --- dependency gate: CHECK the env, never modify it -----------------------
@@ -99,10 +105,75 @@ DATA_DIR=$PROJECT_DIR/carla_data_v4
 # moving by up to 0.23 dB between seeds, so compare now also reports
 # seed-aware intervals on merged roots. Same rows, same data; only the
 # intervals widen. Per-actor verdicts are unchanged by it.
+#
+# FRESH-TOWN PLAN (declared 2026-12-01 by the user, "you can run it now",
+# before any fresh-town image or number exists: new_weekly_plan.txt j.3,
+# fresh_town_capture_plan.md section 5). Run as SPLIT=fresh
+# FRESH_DECLARED=2026-12-01.
+# Data: carla_data_fresh (Town15), 2,447 frames from 194 camera positions,
+# checked against manifest_fresh.json at the start of every job. Nothing here
+# writes to it: check_geometry's quarantine is skipped.
+# Models, each folder's newest checkpoint (no selection on the fresh town),
+# every one decoded through prov_decoder/provdec_obj_v1.pt:
+#   A1 compositional_parity_grounded_alift_g4_whole_aw2_ab30_est_sft (METHOD);
+#   A2 controlnet_alift_est_sft.
+#      Both on ESTIMATED geometry, the val recipe: DEPTH_CROSSFIT depth_ft,
+#      SEG_CROSSFIT seg_ft, DEPTH_SCALE 0.965, DEPTH_EDGE 0.02. Town15 is in
+#      no fold, so both take the all/ models, which never saw it.
+#   B1 compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft (R1) and
+#   B2 controlnet_alift: the same pair on ground-truth geometry.
+#   C  compositional_parity_wb25_grounded_alift_g4_whole_aw2_ab30_ft_est_sft
+#      (WB2, the real-photo stage) on estimated geometry, against A1.
+#   D  Flash3D run1 (CARLA-trained): one pass, it has no seed.
+# Seeds: K=3 (EVAL_SEED 0, 1, 2) for A, B and C, merged with merge_seeds.
+# Headline rows (Town05's):
+#   - per-actor psnr_model / percep_model (all, person, heavily_occluded);
+#   - whole-image psnr_all and percep_disocc;
+#   - from pipeline2_amodal_eval.sbatch SPLIT=fresh (one seed), the hidden
+#     parts: strict hidden PSNR, low-frequency PSNR and VGG on people at
+#     least 20% hidden, silhouette recall.
+# Everything else is secondary. Every interval resamples whole camera
+# positions (--ci_unit position); a row with fewer than 30 positions gets no
+# verdict.
+# READING: C1 holds on the fresh town if A1 - A2 per actor (all) has its
+# interval above 0; person and heavily_occluded are Holm-corrected with it.
+# B, C and D are reported. A failed job is rerun as is, not changed.
+# ADDENDUM, MEAN OF 8 (drafted 2026-12-08 before any of its numbers existed,
+# then run by the user as drafted: new_weekly_plan.txt "FRESH-TOWN
+# MEAN-OF-8"). FRESH_DECLARED=2026-12-08, MEAN_OF=8: A1 at EVAL_SEED 0, 1, 2
+# and A2 at seed 0. Flash3D's outputs were rescored into fresh_flash3d_lpcal
+# for lpcal_all. PRIMARY: A1 mean of 8 - Flash3D, psnr_all, on the merged
+# seeds; it holds if the seed-aware 95% interval is above 0. Result
+# (2026-12-09): +0.51 [+0.34, +0.67], holds.
+# ADDENDUM, REGION-FUSED F1 (drafted 2026-12-10 before any of its fresh-town
+# numbers existed, then run by the user as drafted: new_weekly_plan.txt
+# "FRESH-TOWN F1"). FRESH_DECLARED=2026-12-10, RESULTS_SUFFIX=fuse: F1 = A1
+# __fuse__ A2 and A2 at EVAL_SEED 0, 1, 2. PRIMARY: F1 - A2 on the merged
+# seeds; it holds if per actor (all) is above 0 (Holm with person and
+# heavily_occluded) and no val-rule row has A2 ahead. Result (2026-12-11):
+# holds; F1 is ahead on every rule row, per actor +0.33 [+0.29, +0.37].
+# ADDENDUM, F1 AT THE MEAN OF 8 (drafted 2026-12-11 before any of its
+# fresh-town numbers existed, then run by the user as drafted:
+# new_weekly_plan.txt "FRESH-TOWN F1 AT THE MEAN OF 8"). FRESH_DECLARED=
+# 2026-12-11, MEAN_OF=8, RESULTS_SUFFIX=fuse: F1 and A2 (rescored) at
+# EVAL_SEED 0. PRIMARY: F1 m8 - A2 m8; it holds if per actor (all) is above 0
+# (all, person and heavily_occluded passing Holm) and no val-rule row has A2
+# m8 ahead. Result (2026-12-13): holds; F1 m8 is ahead on every rule row, per
+# actor +0.14 [+0.11, +0.18].
 SPLIT="${SPLIT:-val}"
+CI_ARGS=()
 case "$SPLIT" in
     val|test) ;;
-    *) echo "SPLIT must be val or test, got '$SPLIT'" >&2; exit 1 ;;
+    fresh)
+        [ -n "${FRESH_DECLARED:-}" ] || { echo "SPLIT=fresh is the untouched test town: it runs only as the declared final evaluation (the FRESH-TOWN PLAN above). Set FRESH_DECLARED=<the date it was declared>." >&2; exit 1; }
+        DATA_DIR=$PROJECT_DIR/carla_data_fresh
+        CI_ARGS=(--ci_unit position)          # declared 9 Nov: a missing camera position is an error
+        FIGURES="${FIGURES:-0}"; SWEEP="${SWEEP:-0}"; GALLERY="${GALLERY:-0}"; INSPECT="${INSPECT:-0}"
+        for v in FIGURES SWEEP GALLERY INSPECT STEPPED KNOWN_BLEND TTF_STEPS; do
+            [ "${!v:-0}" = "0" ] || { echo "SPLIT=fresh scores the declared rows only: $v must be 0, got '${!v}'" >&2; exit 1; }
+        done
+        ;;
+    *) echo "SPLIT must be val, test or fresh, got '$SPLIT'" >&2; exit 1 ;;
 esac
 echo "Split: $SPLIT"
 
@@ -155,6 +226,12 @@ BACKENDS="${BACKENDS:-compositional controlnet}"
 # (2026-10-19): the same checkpoint sampled with --actor_guidance <value>, into
 # its own results dir -- see split_backend below. Not controlnet, and not a
 # compositional_abl_no_actor_tokens* run: neither has an actor stream to guide.
+# A region-fused alias <object run>__fuse__<scene run> (2026-12-10) is the
+# compositional <object run> sampled with eval_all --fuse_scene: its model on
+# the actors' boxes, <scene run>'s (either backend) everywhere else, into its
+# own results dir; <object run>__paste__<scene run> the same with --fuse_mode
+# paste (two samples, blended in pixels). Tables only (FIGURES=0); see
+# run_backend below.
 # Names are validated (and the comparisons planned) by pipeline2_provenance.py
 # plan_compares, below, once the modules are known to be in step.
 METHOD="${METHOD:-compositional}"
@@ -192,6 +269,26 @@ if [ "$KNOWN_BLEND" != "0" ]; then
     KB_ARGS=(--known_blend "$KNOWN_BLEND")
     RESULTS_ROOT=${RESULTS_ROOT}_kb${KNOWN_BLEND}
 fi
+# PROVENANCE DECODER (2026-11-23). PROV_DECODER=<prov_decoder.py checkpoint>
+# decodes EVERY backend's latents with the conditioning image at full
+# resolution (eval_all --prov_decoder), into its own root (<split>_pd<name>).
+# One decoder for all backends, so ControlNet + the decoder is the ablation
+# beside the method. Default: SD's decoder, every earlier result.
+PROV_DECODER="${PROV_DECODER:-}"
+PD_ARGS=()
+if [ -n "$PROV_DECODER" ]; then
+    [ -f "$PROV_DECODER" ] || { echo "PROV_DECODER: no file $PROV_DECODER" >&2; exit 1; }
+    PD_ARGS=(--prov_decoder "$PROV_DECODER")
+    RESULTS_ROOT=${RESULTS_ROOT}_pd$(basename "$PROV_DECODER" .pt)
+fi
+# OBJECT LEVERS (2026-11-24), compositional refiner only (ControlNet ignores
+# them): TTF_STEPS=<n> test-time token fitting (adds _ttf<n> to the root's
+# name) and TTF_LR=<lr>.
+if [ -n "${TTF_STEPS:-}" ] && [ "$TTF_STEPS" != "0" ]; then
+    PD_ARGS+=(--actor_ttf_steps "$TTF_STEPS")
+    RESULTS_ROOT=${RESULTS_ROOT}_ttf${TTF_STEPS}
+fi
+[ -z "${TTF_LR:-}" ] || PD_ARGS+=(--actor_ttf_lr "$TTF_LR")
 # ESTIMATED GEOMETRY (2026-10-28). GEOMETRY=estimated lifts every source photo
 # from the estimators a real photo gets (Depth Anything + Mask2Former; eval_all
 # --geometry estimated) instead of CARLA's ground truth, into its own root
@@ -272,6 +369,41 @@ case "$GEOMETRY" in
             GEO_ARGS+=(--depth_crossfit "$DEPTH_CROSSFIT")
             GEO_SUFFIX=${GEO_SUFFIX}_$(basename "$DEPTH_CROSSFIT")
         fi
+        # 2026-11-25: DEPTH_DIR=<flash3d_carla.py export_depth folder> lifts every
+        # frame with that depth (UniDepth's) instead of Depth Anything's; not with
+        # DEPTH_CROSSFIT. Root: _<dir name>.
+        if [ -n "${DEPTH_DIR:-}" ]; then
+            [ -f "$DEPTH_DIR/export.json" ] || {
+                echo "DEPTH_DIR: no $DEPTH_DIR/export.json -- export the depth first (flash3d_carla.py export_depth)" >&2; exit 1; }
+            [ -z "${DEPTH_CROSSFIT:-}" ] || {
+                echo "DEPTH_DIR and DEPTH_CROSSFIT both choose the depth: give one" >&2; exit 1; }
+            case "$(basename "$DEPTH_DIR")" in
+                *[!A-Za-z0-9_.-]*) echo "DEPTH_DIR's folder name must be plain (letters, digits, _ . -)" >&2; exit 1 ;;
+            esac
+            GEO_ARGS+=(--depth_dir "$DEPTH_DIR")
+            GEO_SUFFIX=${GEO_SUFFIX}_$(basename "$DEPTH_DIR")
+        fi
+        # 2026-11-16: SEG_CROSSFIT=<dir>, the same for the labels and instances
+        # (finetune_seg.py's folder: ESTIMATOR=seg pipeline2_depth_finetune.sbatch).
+        # Root: _<dir name>.
+        if [ -n "${SEG_CROSSFIT:-}" ]; then
+            [ -d "$SEG_CROSSFIT" ] || { echo "SEG_CROSSFIT: no folder $SEG_CROSSFIT" >&2; exit 1; }
+            case "$(basename "$SEG_CROSSFIT")" in
+                *[!A-Za-z0-9_.-]*) echo "SEG_CROSSFIT's folder name must be plain (letters, digits, _ . -)" >&2; exit 1 ;;
+            esac
+            GEO_ARGS+=(--seg_crossfit "$SEG_CROSSFIT")
+            GEO_SUFFIX=${GEO_SUFFIX}_$(basename "$SEG_CROSSFIT")
+        fi
+        # 2026-11-13, the LABELS ORACLE (plan Week 4 C): EST_LABELS=gt lifts from the
+        # estimated depth with the simulator's labels and instance ids, to measure
+        # what the segmenter's misses cost. Its own root (_lgt); never a result to
+        # report as estimated geometry.
+        case "${EST_LABELS:-estimated}" in
+            estimated) ;;
+            gt) GEO_ARGS+=(--est_labels gt)
+                GEO_SUFFIX=${GEO_SUFFIX}_lgt ;;
+            *) echo "EST_LABELS must be estimated or gt, got '${EST_LABELS}'" >&2; exit 1 ;;
+        esac
         RESULTS_ROOT=${RESULTS_ROOT}${GEO_SUFFIX}
         case "${INSPECT_N:-200}" in
             ''|*[!0-9]*) echo "INSPECT_N must be a sample count, got '$INSPECT_N'" >&2; exit 1 ;;
@@ -302,6 +434,21 @@ SEED_ARGS=()
 if [ "$EVAL_SEED" != "0" ]; then
     SEED_ARGS=(--seed "$EVAL_SEED")
     RESULTS_ROOT=${RESULTS_ROOT}_seed${EVAL_SEED}
+fi
+# MEAN_OF=K (7 Dec 2026): score the pixel mean of K sampled views per image
+# (eval_all --mean_of: the model's estimate of the conditional mean, which PSNR
+# rewards; K times the sampling time) into its own root <root>_mean<K>.
+# Default 1 = one sample, every earlier result.
+MEAN_OF="${MEAN_OF:-1}"
+case "$MEAN_OF" in
+    ''|*[!0-9]*) echo "MEAN_OF must be a positive integer, got '$MEAN_OF'" >&2; exit 1 ;;
+esac
+MEAN_OF=$((10#$MEAN_OF))
+[ "$MEAN_OF" -ge 1 ] || { echo "MEAN_OF must be >= 1, got $MEAN_OF" >&2; exit 1; }
+MEAN_ARGS=()
+if [ "$MEAN_OF" != "1" ]; then
+    MEAN_ARGS=(--mean_of "$MEAN_OF")
+    RESULTS_ROOT=${RESULTS_ROOT}_mean${MEAN_OF}
 fi
 # RESULTS_SUFFIX (optional) is appended the same way, to keep a variant's
 # results apart: compare pairs whatever sits under one root.
@@ -347,6 +494,15 @@ for f in pipeline2_carla_v2.py pipeline2_controlnet.py pipeline2_compositional.p
          check_geometry.py carla_data_v4_quarantine.tsv amodal_data.py amodal_completer.py; do
     [ -f "$PROJECT_DIR/$f" ] || { echo "MISSING: $PROJECT_DIR/$f -- rsync it to Sol" >&2; exit 1; }
 done
+if [ "$SPLIT" = "fresh" ]; then
+    for f in freeze_manifest.py manifest_fresh.json; do
+        [ -f "$PROJECT_DIR/$f" ] || { echo "MISSING: $PROJECT_DIR/$f -- the frozen set's manifest and its checker" >&2; exit 1; }
+    done
+    echo "== the fresh town against its frozen manifest =="
+    python freeze_manifest.py check --data_dir "$DATA_DIR" --manifest manifest_fresh.json || {
+        echo "FATAL: $DATA_DIR does not match manifest_fresh.json" >&2; exit 1; }
+    export SCENELIFT_FRESH_DECLARED="$FRESH_DECLARED"
+fi
 # ONE declarative gate instead of a hand-written assert list. That list is
 # what failed job 63752033: it had just been extended for the compositional
 # module and pp.Bundle, but not for pipeline2_controlnet._apply_ema_shadow --
@@ -392,9 +548,14 @@ echo "=============================================="
 # Samples that fail the GT-depth warp test (a camera inside or against
 # something; check_geometry.py over every sample, 2026-09-26) never enter
 # val or test numbers. Same committed list as the training jobs; idempotent.
+# The fresh town is frozen: quarantining moves samples, so it is never run there.
+if [ "$SPLIT" = "fresh" ]; then
+    echo "== check_geometry skipped: nothing may move in the frozen fresh town (manifest checked above) =="
+else
 [ -f "$PROJECT_DIR/carla_data_v4_quarantine.tsv" ] || {
     echo "MISSING: $PROJECT_DIR/carla_data_v4_quarantine.tsv -- rsync it with the code" >&2; exit 1; }
 python check_geometry.py --data_dir "$DATA_DIR" --quarantine carla_data_v4_quarantine.tsv
+fi
 
 
 # ── SELFTEST: now OPT-IN ────────────────────────────────────────────────────
@@ -450,8 +611,8 @@ split_backend () {
 # with half its results missing.
 run_backend () {
     local BACKEND="$1"
-    local OUT_DIR RESULTS SRC_CKPT CKPT BASE AG
-    local -a AG_ARGS=()
+    local OUT_DIR RESULTS SRC_CKPT CKPT BASE AG FUSE="" FUSE_MODE="" SCENE_DIR="" SCENE_SRC="" SCENE_CKPT=""
+    local -a AG_ARGS=() FUSE_ARGS=()
     # The checkpoint dir comes from the BASE name; results go under the full
     # (alias) name. AG_ARGS reaches eval_all and every figure command.
     split_backend "$BACKEND"; BASE=$BK_BASE; AG=$BK_AG
@@ -460,6 +621,26 @@ run_backend () {
             echo "FATAL($BACKEND): controlnet has no actor stream to guide" >&2; return 1
         fi
         AG_ARGS=(--actor_guidance "$AG")
+    fi
+    # REGION-FUSED ALIASES (2026-12-10): <object run>__fuse__<scene run> is the
+    # compositional run <object run>, sampled with eval_all --fuse_scene <the
+    # scene run's checkpoint> (either backend): the object model on the actors'
+    # boxes, the scene model elsewhere; <object run>__paste__<scene run> the
+    # same with --fuse_mode paste. plan_compares has validated the name
+    # (pipeline2_provenance.split_fuse_alias, same separators). Tables only.
+    if [[ "$BACKEND" == *__fuse__* || "$BACKEND" == *__paste__* ]]; then
+        if [[ "$BACKEND" == *__fuse__* ]]; then FUSE_MODE=fuse; else FUSE_MODE=paste; fi
+        BASE="${BACKEND%%__${FUSE_MODE}__*}"; FUSE="${BACKEND#*__${FUSE_MODE}__}"
+        if [ "$FIGURES" != "0" ]; then
+            echo "FATAL($BACKEND): a fused backend is scored by eval_all only -- run it with FIGURES=0" >&2
+            return 1
+        fi
+        case "$FUSE" in
+            compositional) SCENE_DIR=$PROJECT_DIR/checkpoints_comp_v4 ;;
+            controlnet)    SCENE_DIR=$PROJECT_DIR/checkpoints_cn_v4 ;;
+            controlnet_*)  SCENE_DIR=$PROJECT_DIR/checkpoints_cn_v4_${FUSE#controlnet_} ;;
+            compositional_*) SCENE_DIR=$PROJECT_DIR/checkpoints_comp_v4_${FUSE#compositional_} ;;
+        esac
     fi
     case "$BASE" in
         compositional) OUT_DIR=$PROJECT_DIR/checkpoints_comp_v4 ;;
@@ -476,6 +657,7 @@ run_backend () {
     echo "# checkpoints: $OUT_DIR"
     echo "# results:     $RESULTS"
     [ -z "$AG" ] || echo "# actor guidance: $AG (alias of $BASE)"
+    [ -z "$FUSE" ] || echo "# fused ($FUSE_MODE) with: $FUSE ($SCENE_DIR) away from the actors (object model $BASE)"
     echo "# started:     $(date)"
     echo "############################################################"
 
@@ -518,7 +700,23 @@ run_backend () {
     cp "$SRC_CKPT" "$CKPT" || {
         echo "FATAL($BACKEND): could not snapshot $SRC_CKPT" >&2; return 1; }
     echo "Snapshotted $SRC_CKPT -> $CKPT ($(du -h "$CKPT" | cut -f1))"
-    RUN_AG="$AG" RUN_SEED="$EVAL_SEED" python - "$SRC_CKPT" "$CKPT" "$RESULTS/run_info.json" <<'PY'
+    # The scene expert of a fused backend: the same selection and snapshot.
+    if [ -n "$FUSE" ]; then
+        SCENE_SRC=$(python "$PROJECT_DIR/pipeline2_controlnet.py" verify_checkpoints \
+            --output_dir "$SCENE_DIR" --print_newest_only) || {
+            echo "FATAL($BACKEND): no loadable checkpoint in $SCENE_DIR (scene expert $FUSE)" >&2
+            rm -f "$CKPT"; return 1; }
+        if [ "${CKPT_SELECT:-latest}" = "best" ] && \
+           python -c "import torch,sys; torch.load('$SCENE_DIR/best.pt', map_location='cpu'); sys.exit(0)" 2>/dev/null; then
+            SCENE_SRC="$SCENE_DIR/best.pt"
+        fi
+        SCENE_CKPT="${TMPDIR:-/tmp}/eval_ckpt.${SLURM_JOB_ID}.${BACKEND}.scene.pt"
+        cp "$SCENE_SRC" "$SCENE_CKPT" || {
+            echo "FATAL($BACKEND): could not snapshot $SCENE_SRC" >&2; rm -f "$CKPT"; return 1; }
+        echo "Scene expert $FUSE: ${CKPT_SELECT:-latest} -> $SCENE_SRC, snapshotted -> $SCENE_CKPT"
+        FUSE_ARGS=(--fuse_scene "$SCENE_CKPT" --fuse_mode "$FUSE_MODE")
+    fi
+    RUN_AG="$AG" RUN_SEED="$EVAL_SEED" RUN_FUSE="$SCENE_SRC" RUN_FUSE_MODE="$FUSE_MODE" python - "$SRC_CKPT" "$CKPT" "$RESULTS/run_info.json" <<'PY'
 import json, sys, torch, datetime, os
 import pipeline2_provenance as pp
 src, snap, out = sys.argv[1:4]
@@ -561,6 +759,9 @@ info["recipe"]["sample_guidance"] = slc.get("sample_guidance")
 # actor guidance, and EVAL_SEED.
 info["actor_guidance"] = float(os.environ["RUN_AG"]) if os.environ.get("RUN_AG") else None
 info["eval_seed"] = int(os.environ.get("RUN_SEED") or 0)
+# Region-fused sampling (2026-12-10): the scene expert's source checkpoint.
+info["fuse_scene"] = os.environ.get("RUN_FUSE") or None
+info["fuse_mode"] = os.environ.get("RUN_FUSE_MODE") or None
 json.dump(info, open(out, "w"), indent=2)
 print("run_info:", {k: info[k] for k in ("epoch", "backend", "selection")},
       "| recipe:", info["recipe"])
@@ -608,10 +809,13 @@ PY
         --checkpoint "$CKPT" --data_dir "$DATA_DIR" --split "$SPLIT" \
         --n_samples "$N_SAMPLES" --min_identity_box 28 --mixed_precision bf16 \
         ${KB_ARGS[@]+"${KB_ARGS[@]}"} ${SEED_ARGS[@]+"${SEED_ARGS[@]}"} \
+        ${MEAN_ARGS[@]+"${MEAN_ARGS[@]}"} \
         ${AG_ARGS[@]+"${AG_ARGS[@]}"} ${GEO_ARGS[@]+"${GEO_ARGS[@]}"} \
+        ${PD_ARGS[@]+"${PD_ARGS[@]}"} ${FUSE_ARGS[@]+"${FUSE_ARGS[@]}"} \
         --out_provenance "$RESULTS/provenance_eval.json" \
         --out_identity "$RESULTS/identity_eval.json" || {
-        echo "FATAL($BACKEND): eval_all failed" >&2; rm -f "$CKPT"; return 1; }
+        echo "FATAL($BACKEND): eval_all failed" >&2
+        rm -f "$CKPT" ${SCENE_CKPT:+"$SCENE_CKPT"}; return 1; }
 
     # ── STEPPED LARGE-TURN PASS (STEPPED=1, off by default) ─────────────────
     # The same eval with every view generated in <= 20 deg steps, each fed
@@ -626,8 +830,9 @@ PY
             --checkpoint "$CKPT" --data_dir "$DATA_DIR" --split "$SPLIT" \
             --n_samples "$N_SAMPLES" --min_identity_box 28 --mixed_precision bf16 \
             --max_step_deg 20 ${KB_ARGS[@]+"${KB_ARGS[@]}"} \
-            ${SEED_ARGS[@]+"${SEED_ARGS[@]}"} ${AG_ARGS[@]+"${AG_ARGS[@]}"} \
-            ${GEO_ARGS[@]+"${GEO_ARGS[@]}"} \
+            ${SEED_ARGS[@]+"${SEED_ARGS[@]}"} ${MEAN_ARGS[@]+"${MEAN_ARGS[@]}"} \
+            ${AG_ARGS[@]+"${AG_ARGS[@]}"} ${FUSE_ARGS[@]+"${FUSE_ARGS[@]}"} \
+            ${GEO_ARGS[@]+"${GEO_ARGS[@]}"} ${PD_ARGS[@]+"${PD_ARGS[@]}"} \
             --out_provenance "$RESULTS_ROOT/stepped/$BACKEND/provenance_eval.json" \
             --out_identity "$RESULTS_ROOT/stepped/$BACKEND/identity_eval.json" \
             || echo "WARN($BACKEND): stepped eval failed -- one-shot results above are unaffected" >&2
@@ -637,7 +842,7 @@ PY
     # tables above.
     if [ "$FIGURES" = "0" ]; then
         echo "== figures skipped (FIGURES=0): export_views / orbit / edit_scene =="
-        rm -f "$CKPT"
+        rm -f "$CKPT" ${SCENE_CKPT:+"$SCENE_CKPT"}
         echo "# BACKEND $BACKEND finished: $(date)"
         return 0
     fi
@@ -884,8 +1089,11 @@ while read -r A B F; do
         continue
     fi
     echo ""; echo "== paired head-to-head ($A - $B) -> $F =="
+    # --data_dir (2026-11-09): the CIs resample whole camera positions, read
+    # from each sample's camera.json (fresh_town_capture_plan.md section 5).
     python pipeline2_provenance.py compare --results_root "$RESULTS_ROOT" \
-        --backend_a "$A" --backend_b "$B" --output "$RESULTS_ROOT/$F" < /dev/null || \
+        --backend_a "$A" --backend_b "$B" --output "$RESULTS_ROOT/$F" \
+        --data_dir "$DATA_DIR" ${CI_ARGS[@]+"${CI_ARGS[@]}"} < /dev/null || \
         echo "compare failed for $A - $B (both provenance_eval.json files are still on disk)" >&2
 done <<< "$COMPARE_PLAN"
 if [ "${STEPPED:-0}" = "1" ] && [ -d "$RESULTS_ROOT/stepped" ]; then
@@ -895,7 +1103,7 @@ if [ "${STEPPED:-0}" = "1" ] && [ -d "$RESULTS_ROOT/stepped" ]; then
     python pipeline2_provenance.py compare \
         --results_root "$RESULTS_ROOT/stepped" \
         --backend_a "$METHOD" --backend_b controlnet \
-        --output "$RESULTS_ROOT/stepped/$STEP_F" || \
+        --output "$RESULTS_ROOT/stepped/$STEP_F" --data_dir "$DATA_DIR" ${CI_ARGS[@]+"${CI_ARGS[@]}"} || \
         echo "stepped compare failed" >&2
 fi
 
@@ -913,7 +1121,7 @@ if [ "$GEOMETRY" = "estimated" ]; then
         echo ""; echo "== $B: estimated MINUS ground-truth geometry -> geo_${B}.json =="
         python pipeline2_provenance.py compare --results_root "$RESULTS_ROOT" --backend_a "$B" \
             --results_root_b "$GT_ROOT" --backend_b "$B" --output "$RESULTS_ROOT/geo_${B}.json" \
-            < /dev/null || echo "compare failed for $B estimated - GT" >&2
+            --data_dir "$DATA_DIR" ${CI_ARGS[@]+"${CI_ARGS[@]}"} < /dev/null || echo "compare failed for $B estimated - GT" >&2
     done
     if [ "${INSPECT:-1}" = "0" ]; then
         echo ""; echo "== inspect_geometry skipped (INSPECT=0) =="
@@ -923,7 +1131,7 @@ if [ "$GEOMETRY" = "estimated" ]; then
         --geometry_cache "$PROJECT_DIR/geometry_cache" \
         ${CAMERA_HEIGHT:+--camera_height "$CAMERA_HEIGHT"} ${DEPTH_RULER:+--depth_ruler "$DEPTH_RULER"} \
         ${DEPTH_SCALE:+--depth_global_scale "$DEPTH_SCALE"} ${DEPTH_EDGE:+--edge_taus "$DEPTH_EDGE"} \
-        ${DEPTH_CROSSFIT:+--depth_crossfit "$DEPTH_CROSSFIT"} \
+        ${DEPTH_CROSSFIT:+--depth_crossfit "$DEPTH_CROSSFIT"} ${DEPTH_DIR:+--depth_dir "$DEPTH_DIR"} \
         --n_samples "${INSPECT_N:-200}" --output_dir "$RESULTS_ROOT/inspect_geometry" < /dev/null \
         || echo "WARN: inspect_geometry failed -- the evals are unaffected" >&2
     fi

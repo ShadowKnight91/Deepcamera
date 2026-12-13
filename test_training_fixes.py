@@ -176,7 +176,7 @@ def test_pad_mask_networks():
 
 
 def test_pad_mask_wiring():
-    print("\n1c. pad masking reaches every forward the trainer runs")
+    print("\n1c. pad masking is installed wherever the trainer and the evaluation build the model")
     seen = []
 
     def _pred(latents, ehs, cond_img=None, t=None, noise=None, t_max=None, region=None):
@@ -189,16 +189,6 @@ def test_pad_mask_wiring():
         slc=slc, cfg=p.Config(), device=torch.device("cpu"), weight_dtype=torch.float32,
         _pred=_pred, _compose=lambda *a, **k: torch.zeros(2, 3 + 6, C))
     me._region = types.MethodType(comp.CompositionalTrainer._region, me)
-    lat = torch.zeros(2, 4, 8, 8)
-    comp.CompositionalTrainer._identity_loss(me, lat, None, assets)
-    check("identity term: a pad-only region with EVERY slot padding",
-          seen[-1] is not None and seen[-1].pad_only and not seen[-1].valid.any())
-    n0 = len(seen)
-    comp.CompositionalTrainer._compose_loss(me, lat, None, assets)
-    rs = seen[n0:]
-    check("composition / inverse terms: the same pad-only region in all 4 forwards",
-          len(rs) == 4 and all(r is not None and r.pad_only for r in rs)
-          and rs[0].valid.tolist() == [[True, False], [True, True]])
     src = inspect.getsource(comp.CompositionalTrainer.__init__)
     check("trainer installs the processor under mask_pad_tokens and skips torch.compile",
           "mask_pad_tokens" in src and "needs_attn_processor(slc)" in src)
@@ -247,11 +237,10 @@ def _fake_epoch(slc, anchor, nll, *, pool=None, device=None, n_batches=4, build=
     batches = [{"src_rgb": torch.zeros(1, 3, 4, 4), "i": i} for i in range(n_batches)]
     me = types.SimpleNamespace(
         slc=slc, cfg=types.SimpleNamespace(d_update_every=1), smoke_steps=0,
-        use_real=False, amodal_head=None, train_loader=batches,
+        train_loader=batches,
         controlnet=gen, composer=empty, unc_head=head, unet=empty,
         unet_lora_params=[], unet_unfrozen_params=[],
         accelerator=acc, opt=opt, lr_sched=noop, ema=noop,
-        _consistency_scale=lambda e: 1.0,
         _build_carla_batch=build or (lambda b: (None, None, None, {}, [f"n{b['i']}"])),
         _flip_aug=lambda c, t, d_, a_, s_, n: (c, t, d_, a_, s_, n),
         _check_latent_cache=lambda t, n, cond=None: 1.0,
@@ -268,7 +257,7 @@ def _fake_epoch(slc, anchor, nll, *, pool=None, device=None, n_batches=4, build=
 
 def test_separate_clip():
     print("\n2. clip_heads_separately")
-    base = dict(w_identity=0.0, w_inverse=0.0, w_compose=0.0, heavy_every=1, w_nll=1.0,
+    base = dict(heavy_every=1, w_nll=1.0,
                 grad_probe_every=0)
 
     def run(sep):
@@ -370,8 +359,7 @@ def test_nll_reuse():
     def pre(me_):
         holder["me"] = me_
         me_._anchor_aux = "stale-from-an-earlier-step"
-    out, _s, _me = _fake_epoch(comp.SLConfig(w_identity=0.0, w_inverse=0.0, w_compose=0.0,
-                                             heavy_every=1, grad_probe_every=0),
+    out, _s, _me = _fake_epoch(comp.SLConfig(heavy_every=1, grad_probe_every=0),
                                lambda *a, **k: (g * 1.0).sum(), nll_, gen_param=g,
                                n_batches=3, pre=pre)
     check("train_epoch: NLL returning None is skipped, not counted",
@@ -439,8 +427,7 @@ def test_prefetch():
         def anchor(*a, **kw):
             k["i"] += 1
             return (g * float(k["i"])).sum()
-        out, steps, _ = _fake_epoch(comp.SLConfig(w_identity=0.0, w_inverse=0.0, w_compose=0.0,
-                                                  w_nll=0.0, grad_probe_every=0),
+        out, steps, _ = _fake_epoch(comp.SLConfig(w_nll=0.0, grad_probe_every=0),
                                     anchor, None, pool=pool, gen_param=g, n_batches=5)
         return out, [float(s[0]) for s in steps]
     o1, s1 = run(None)
@@ -470,7 +457,7 @@ def test_cond_on_gpu():
     build = lambda b: (torch.rand(2, 12, 8, 8), torch.rand(2, 3, 8, 8), torch.zeros(2, 7), {},
                        ["a", "b"])
     with ThreadPoolExecutor(max_workers=1) as pool:
-        _fake_epoch(comp.SLConfig(w_identity=0.0, w_inverse=0.0, w_compose=0.0, w_nll=0.0,
+        _fake_epoch(comp.SLConfig(w_nll=0.0,
                                   grad_probe_every=0),
                     anchor, None, pool=pool, device=torch.device("cuda"), build=build,
                     n_batches=2)
@@ -499,8 +486,7 @@ def test_validate_every():
 
         def train_epoch(e):
             state["epoch"] = e
-            return {k: 0.0 for k in ("train_total", "train_anchor", "train_pix", "train_percep",
-                                     "train_ident", "train_equiv", "train_inv", "train_adv",
+            return {k: 0.0 for k in ("train_total", "train_anchor", "train_recon",
                                      "train_nll")} | {"steps": 1}
 
         def validate():
@@ -628,7 +614,7 @@ def test_best_weights_only():
             slc=slc, cfg=p.Config(), history=[{"epoch": 1}], _best_val=0.1,
             pretrained_model="x", controlnet=cnet, composer=composer, unc_head=unc, unet=unet,
             opt=opt, lr_sched=torch.optim.lr_scheduler.LambdaLR(opt, lambda s: 1.0), ema=ema,
-            use_real=False, amodal_head=None, unet_unfrozen_names=[], device=torch.device("cpu"),
+            unet_unfrozen_names=[], device=torch.device("cpu"),
             accelerator=types.SimpleNamespace(unwrap_model=lambda m: m))
         me._unwrap = types.MethodType(comp.CompositionalTrainer._unwrap, me)
         full = comp.CompositionalTrainer._ckpt(me, 7, {})
@@ -695,7 +681,7 @@ def test_real_epoch():
     slc = comp.SLConfig(max_actors=A, mask_pad_tokens=True, clip_heads_separately=True,
                         nll_reuse_anchor=True, cfg_null_image=True, w_recon=0.03,
                         anchor_weight_norm=True, min_snr_gamma=0.0, cond_dropout_p=0.3,
-                        w_identity=0.0, w_inverse=0.0, w_compose=0.0, heavy_every=1,
+                        heavy_every=1,
                         w_nll=0.05, grad_probe_every=1, flip_aug_p=0.5)
     unet, controlnet = tpg._tiny_nets(grounded=True, seed=8)
     torch.manual_seed(9)
@@ -738,7 +724,7 @@ def test_real_epoch():
             _prefetch_pool=pool, _build_carla_batch=build,
             _check_latent_cache=lambda t, n, cond=None: 1.0)
         for name in ("_compose", "_pred", "_region", "_decode", "_anchor_loss", "_nll_loss",
-                     "_flip_aug", "_consistency_scale"):
+                     "_flip_aug"):
             setattr(me, name, types.MethodType(getattr(comp.CompositionalTrainer, name), me))
         out = comp.CompositionalTrainer.train_epoch(me, 1)
     fin = lambda k: k in out and math.isfinite(out[k])
