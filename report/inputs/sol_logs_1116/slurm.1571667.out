@@ -1,0 +1,1098 @@
+== environment check ==
+torch 2.13.0+cu130 | torchvision 0.28.0+cu130 | numpy 2.2.6 | cv2 5.0.0 | scipy 1.15.3 | sklearn 1.7.2 | trimesh 5.0.0 | diffusers 0.40.0 | accelerate 1.14.0 | peft 0.20.0
+cuda: True NVIDIA A100-SXM4-80GB
+Sun Nov 15 05:42:19 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 615.71.09              KMD Version: 615.71.09     CUDA UMD Version: 13.4     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A100-SXM4-80GB          On  |   00000000:81:00.0 Off |                    0 |
+| N/A   41C    P0            120W /  500W |       0MiB /  81920MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+========================
+== required source files present in $PROJECT_DIR ==
+all present.
+Matched ablation: none
+Recipe: parity | grounded: 1 (token grid 4) | actor crop: whole | amodal lift: 1 | layers: 0 | who-hides-whom: 0 | init from: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift/best.pt | geometry: gt | args: --unet_lora_rank 128 --unfreeze_up_blocks --min_snr_gamma 0 --cfg_null_image --w_recon 0.03 --anchor_weight_norm --ema_decay 0.9995 --lr_schedule cn --lr_warmup_steps 0 --batch_size 12 --lr 1.5e-4 --mask_pad_tokens --clip_heads_separately --no_grad_checkpoint --grounded_tokens --actor_tok_grid 4 --max_actors 24 --amodal_completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt --actor_crop whole --actor_loss_weight 4 --actor_blank_p 0.50 --init_from /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift/best.pt --lr 9e-5
+Run tag: parity_grounded_alift_g4_whole_aw4_ab50_ft | epochs: 25 | extra args: <none>
+== project import + config sanity check ==
+sanity OK | SLConfig: {'max_actors': 10, 'n_tok_bg': 1, 'n_tok_delta': 2, 'n_tok_actor': 3, 'composer_depth': 3, 'composer_heads': 8, 'w_anchor': 1.0, 'w_nll': 0.05, 'beta_nll': 0.5, 'unet_lora_rank': 16, 'unet_unfreeze_up_blocks': False, 'unet_unfrozen_lr': 1e-05, 'heavy_every': 4, 'hole_pixel_weight': 0.3, 'sampled_eval_every': 5, 'sampled_eval_images': 16, 'sampled_eval_steps': 20, 'sampled_eval_known_blend': 0.0, 'sampled_eval_actor_guidance': 0.0, 'ema_decay': 0.999, 'flip_aug_p': 0.5, 'latent_cache_min_corr': 0.9, 'best_sharpness_floor': 0.8, 'sampled_eval_large_frac': 0.5, 'abl_no_actor_tokens': False, 'abl_no_layout': False, 'abl_no_depth_rank': False, 'abl_source_labels': False, 'cfg_null_image': False, 'w_recon': 0.0, 'anchor_weight_norm': False, 'grad_probe_every': 20, 'mask_pad_tokens': False, 'clip_heads_separately': False, 'nll_reuse_anchor': True, 'validate_every': 5, 'grounded_tokens': False, 'actor_tok_grid': 0, 'region_subgrid': True, 'region_dilate': 0.15, 'lr_schedule': 'cosine', 'lr_warmup_steps': 300, 'lr_min_factor': 0.05, 'sample_guidance': 3.0, 'sample_actor_guidance': None, 'min_snr_gamma': 5.0, 'cond_dropout_p': 0.1, 'actor_dropout_p': 0.0, 'actor_crop': 'box', 'actor_loss_weight': 0.0, 'actor_blank_p': 0.0, 'amodal_layers': False, 'w_visibility': 0.0}
+==================================
+== cross-module contracts ==
+== static self-call check ==
+self-call check OK: pipeline2_compositional.py
+self-call check OK: pipeline2_controlnet.py
+self-call check OK: pipeline2_carla_v2.py
+===========================
+== compositional unit tests ==
+target: pipeline2_compositional.py
+
+_flip_aug (horizontal-flip augmentation)
+  PASS  the target imports FLIP_KEY_SUFFIX from pipeline2_controlnet
+  PASS  involution: cond
+  PASS  involution: tgt
+  PASS  involution: src_rgb
+  PASS  involution: delta
+  PASS  involution: assets[crops]
+  PASS  involution: assets[class_id]
+  PASS  involution: assets[pose]
+  PASS  involution: assets[tgt_uv]
+  PASS  involution: assets[tgt_iz]
+  PASS  involution: assets[rank]
+  PASS  involution: assets[n_actors]
+  PASS  cond mirrored on W
+  PASS  tgt mirrored on W
+  PASS  src_rgb mirrored on W
+  PASS  actor crops mirrored on W
+  PASS  delta[2] sin(yaw) NEGATED
+  PASS  delta[3] cos(yaw) unchanged
+  PASS  delta[0:2] pitch unchanged
+  PASS  delta[4] tx (sideways) NEGATED
+  PASS  delta[5:7] ty (height), tz (forward) unchanged
+  PASS  pose[...,0] camera-space X NEGATED
+  PASS  pose[...,1:] unchanged
+  PASS  tgt_uv u -> 1-u for real actors
+  PASS  tgt_uv padded slots left at 0
+  PASS  tgt_uv v unchanged
+  PASS  assets[tgt_iz] unchanged (mirror-invariant)
+  PASS  assets[rank] unchanged (mirror-invariant)
+  PASS  assets[class_id] unchanged (mirror-invariant)
+  PASS  assets[n_actors] unchanged (mirror-invariant)
+  PASS  mirrored rows re-keyed with the flip suffix
+  PASS  caller's names list not mutated
+  PASS  p=0.5: a row is re-keyed IFF it was mirrored
+  PASS  flip_aug_p=0 returns the inputs themselves
+  PASS  flip_aug_p=0 leaves every name alone
+  PASS  output does not alias input tgt
+  PASS  output does not alias input delta
+  PASS  output does not alias input assets
+  PASS  p=0.5 flips a strict subset
+  PASS  unflipped rows bit-identical (cond)
+  PASS  unflipped rows bit-identical (delta)
+  PASS  flipped rows are exactly the mirror (cond)
+
+train() epoch range (the pre-flight that was a silent no-op)
+  PASS  smoke + resume-at-401 + --num_epochs 1 runs epoch 401
+  PASS  the same range without smoke exits NON-ZERO
+  PASS  normal resume 401->550, LR schedule spans 401-550
+  PASS  cold start 1->50
+  PASS  smoke on a cold start runs exactly one epoch
+
+--resume: a run directory, a file, or a clear refusal
+  PASS  a run directory resolves to its newest checkpoint_epoch*.pt
+  PASS  an existing checkpoint file is used as given
+  PASS  the NNNN placeholder is refused, naming the checkpoints that exist
+  PASS  a directory holding only best.pt is refused (no optimizer state)
+  PASS  a path under a missing directory is refused
+
+ALL PASS
+==============================
+== amodal tests ==
+amodal_capture.selftest (geometry + format)
+  skip  carla not importable: get_matrix cross-check
+  PASS  world<->camera round trip
+  PASS  project/backproject round trip
+  PASS  optical axis -> principal point
+  PASS  OBB contains
+  PASS  ray hits box, entry before centre
+  PASS  ray away from box misses
+  PASS  ray_dirs parameter is camera z
+  PASS  entry point lies on the box surface
+  PASS  assign_layers: conflict-free
+  PASS  candidate_ids finds both
+  PASS  match_ids: person->its walker, car->vehicle
+  PASS  front_pixels finds the pole, not the walker
+  PASS  objects_containing picks the pole only
+  PASS  save/load: crops survive
+  PASS  save/load: absent view is None
+  PASS  save/load: meta + index_of
+  PASS  encoder_target shapes
+  PASS  target_view_composite pastes the amodal pixels
+  PASS  band QA: saved, strict fraction, band fraction, gate
+  PASS  band QA: a record without it loads, strict is nan, the gate ignores it
+  PASS  band_qa: the rim and the ground pixels are band, the car's part is not
+  PASS  outline_change: a 1 px shift gains and loses one column
+  PASS  box_occlusion_cues: part hidden / nothing in front / too far
+  PASS  is_body_bone: hands, fingers and crl_root out; head, spine, feet in
+  PASS  fg_area_bound: sums rectangles; behind / off-frame 0; straddling = frame; stop_at
+  PASS  occlusion_cue: the pole's strip, nothing without it
+  PASS  skeleton_projection: shown / hidden / out, own id and depth rules
+  PASS  skeletons: save/load round trip
+  PASS  position_key at 0.1 m; position_cap keeps the first N per position in LOG order
+  PASS  band_verdict: hiding / renderer / freeze / not reproduced / no data
+  PASS  tag tables match pipeline2_carla_v2
+
+ALL PASS
+
+extract_actor_assets: inst_id join
+  PASS  inst_id joins slots to instance ids (nearest first), -1 pads
+  PASS  box crops: 3 channels, pose[6] stays 0 (every model before 2026-11-14)
+
+actor_crop = 'whole': the actor alone, completed, lined up with its target box
+  PASS  crop_channels: 3 for 'box', 4 for 'whole'
+  PASS  whole_crop: RGB in [-1, 1] with the outside at 0, the mask as the 4th channel
+  PASS  without a completer: masked crops, nothing completed, pose[6] = 0
+  PASS  tgt_box, tgt_uv, rank and ids are the 'box' mode's
+  PASS  the completed person: photo colours on top, the completion's below, all inside the mask
+  PASS  pose[6] = the share of the body that was completed (20 of 100 rows)
+  PASS  its tokens are grounded on the same whole-body box in both modes
+  PASS  the composer takes 4-channel crops and a 4 x 4 token grid (16 tokens per actor)
+  PASS  CLI: --actor_crop whole --actor_tok_grid 4 reach SLConfig (n_tok_actor 16)
+  PASS  a resume may not change actor_crop
+
+classify_actor_pixels (pipeline2_provenance.eval_amodal)
+        observed 18  occluded 12  unseen 20 px
+  PASS  labels cover exactly the actor's target pixels
+  PASS  all three kinds present
+  PASS  occluded = below the observed part (behind the low wall)
+  PASS  without amodal data nothing can be called occluded
+
+ALL PASS
+==================
+== amodal front-end tests ==
+amodal_completer.selftest
+  PASS  window is square
+  PASS  window holds the WHOLE person from its visible top part alone
+  PASS  every hidden pixel is allowed (the box is nearer)
+  PASS  the wall behind is not allowed
+  PASS  nothing visible is allowed
+  PASS  input is (5, R, R) in [-1, 1]
+  PASS  crop_window fills beyond the frame
+  PASS  network output shapes
+  PASS  an always-on network still completes only INSIDE allowed
+  PASS    completed pixels are nearer-than or beyond the frame
+  PASS    the whole mask keeps every visible pixel
+  PASS    visible pixels keep the photo's colour
+  PASS  a person nothing is in front of gets None (plain billboard)
+  PASS  real example: target mask covers the hidden legs
+  PASS  synthetic occlusions are produced
+  PASS    synthetic target is the whole person, input sees less of them
+  PASS  overfits one person (loss 2.893 -> 0.063, hidden IoU 0.9725)
+  PASS    and beats the grey fill on the hidden colour
+  PASS  save / load round trip
+  PASS  get_completer refuses a changed file
+
+ALL PASS
+
+completer training data from an amodal record
+  PASS  train: the hidden walker + the whole one give two examples  [2]
+  PASS    examples are (5,R,R) input, (1,R,R) mask, (3,R,R) colour
+  PASS    the real example's target holds more of the walker than its input shows
+  PASS  val: only the walker that is >= 10% hidden  [1]
+  PASS  collate stacks a frame's examples
+  PASS  evaluate runs and counts the hidden pixels  [{'examples': 3, 'hidden_px': 2344, 'iou_hidden': 0.0556, 'precision': 0.1075, 'recall': 0.1032, 'psnr_hidden': 7.542, 'psnr_hidden_flat': 10.589, 'psnr_hidden_grey': 11.789}]
+  PASS  collate of frames with nobody is None
+
+complete(force=..., free=...): a given whole-body mask in place of the prediction (oracle)
+  PASS  without force, a completer that predicts nothing completes nothing
+  PASS  force: the completed part is exactly the mask's hidden, allowed pixels  [130 vs 130 px]
+  PASS  ...in the network's own colours (same RGB head as a completer that completes everything)
+  PASS  force never adds outside `allowed` (the zero-move invariant)
+  PASS  force=[None] is the plain call
+  PASS  fewer than MIN_ADDED_PX (16) forced pixels: no completion
+  PASS  one force entry per person, or ValueError
+  PASS  free: a forced mask is completed outside `allowed` too -- every pixel of the window but the visible ones  [4035 vs 4035 px]
+  PASS  ...so it reaches the wall behind the person, which `allowed` never lets in
+  PASS  free with force=[None] keeps the rule (the plain call)
+  PASS  free without force is refused (ValueError)
+
+front-end: people lifted with the completer, on the real renderer
+  PASS  the completer extended the hidden person's billboard
+  PASS  zero move: image identical with and without the completer
+  PASS  zero move: holes identical with and without the completer
+  PASS  zero move: instance ids identical with and without the completer
+  PASS  zero move: labels identical with and without the completer
+  PASS  zero move: nothing flagged completed (all of it is behind the wall)  [0 px]
+  PASS  sideways move: the uncovered hidden part is drawn  [3338 px]
+  PASS    owned by the person (instance 7)
+  PASS    labelled person in the target view
+  PASS    not a hole
+  PASS    without a completer those pixels are not the person
+  PASS  a completer that adds nothing changes nothing, even after a move
+  PASS  cache key without a completer is the renderer version
+  PASS  cache key with a completer carries its hash  [7ac7694bc5345]
+  PASS  the coarse cache file is named by that key
+  PASS  a run without the completer does not read it
+  PASS  a checkpoint's completer is restored
+  PASS  loading a second checkpoint with ANOTHER front-end into it is refused
+  PASS  ... the same front-end again is fine
+  PASS  a checkpoint from before the front-end renders without one
+  PASS  a changed completer file is refused
+  PASS  a missing completer file is refused
+
+grounded token region (tgt_box) with the completer
+  PASS  zero move: the completed person's box reaches further down  [y1 0.566 -> 0.650]
+  PASS  zero move: and still holds the visible part
+  PASS  zero move: a completer that adds nothing leaves the box alone
+  PASS  sideways move: the completed person's box reaches further down  [y1 0.566 -> 0.650]
+  PASS  sideways move: and still holds the visible part
+  PASS  sideways move: a completer that adds nothing leaves the box alone
+  PASS  zero move: the box covers the whole person, legs included  [y1 333.0 px vs legs end 331]
+
+training flag: --amodal_completer (shared helpers + ControlNet)
+  PASS  enable: absolute path and hash recorded, cache key carries the hash  [7ac6defd7fbcf]
+  PASS  enable(None) leaves the front-end off
+  PASS  enable refuses a missing file
+  PASS  ControlNet's saved config (cfg.__dict__) restores it for evaluation
+  PASS  resume: the same completer is fine
+  PASS  resume: an old checkpoint, no completer then or now, is fine
+  PASS  resume: adding a completer is refused
+  PASS  resume: dropping it is refused
+  PASS  resume: swapping it is refused
+  PASS  ControlNet train --amodal_completer: in cfg before the trainer is built  [{'tag': '6defd7fbcf', 'key': '7ac6defd7fbcf', 'trained': True}]
+  PASS  ControlNet train without it: front-end off, plain cache key  [{'tag': '', 'key': '6', 'trained': True}]
+  PASS  ControlNet load_checkpoint: a different front-end is refused
+  PASS  ... the same one passes the guard (on to the weights)
+
+real people behind pasted occluders: whole_people, RealPeopleData, _Mixed
+  PASS  whole_people: a standing person with ground underfoot and nothing nearer around is whole; one with something nearer along the outline is not  [[11]]
+  PASS  RealPeopleData: the last fifth of the photos (a contiguous block) is held out
+  PASS  ...each a person behind a pasted occluder: the input sees less of them than the target holds  [8 examples]
+  PASS  ...and the held-out draw is fixed
+  PASS  _Mixed: real at 30% of the items; frac 1 = real only
+
+ALL PASS
+=============================
+== parity + grounded-token tests ==
+real diffusers: True
+
+ActorRegion masks
+  PASS  bg/camera keys are visible to every cell
+  PASS  a box owns the cells it overlaps (8x8)  [{0, 1, 8, 9}]
+  PASS  ...and at 4x4  [{0}]
+  PASS  a box smaller than a cell still owns that cell  [{36} {10}]
+  PASS  a padded actor is visible nowhere
+  PASS  an out-of-frame box is visible nowhere
+  PASS  masks are cached per resolution
+  PASS  expand repeats the batch
+  PASS  grid token 0 = top-left cell of the box, token 3 = bottom-right  [[np.int64(0), np.int64(1), np.int64(8), np.int64(9)] [np.int64(18), np.int64(19), np.int64(26), np.int64(27)]]
+  PASS  dilation grows the box by that fraction of its size per side
+  PASS  actor_region is None when tokens are not grounded
+  PASS  actor_region: slots past n_actors are padding
+  PASS  ...zero_actors makes every slot padding
+  PASS  grounded tokens refuse assets packed without tgt_box
+  PASS  region_kwargs is empty (old path) without a region
+
+tgt_box: extract_actor_assets + flip
+  PASS  zero move: tgt_box is the actor's own pixel extent  [[0.46875    0.44921875 0.5292969  0.6464844 ] vs [0.46875    0.44921875 0.52929688 0.64648438]]
+  PASS  padded slots carry an all-zero box
+  PASS  turning right moves the box left, and the centroid stays inside it  [[0.34166315 0.44806954 0.4040641  0.6494092 ] [0.37308234 0.54860145]]
+  PASS  moving forward makes the box bigger
+  PASS  ASSET_KEYS / pack_assets carry tgt_box to every caller
+  PASS  flip mirrors a real actor's box: [1-x1, y0, 1-x0, y1]  [tensor([[0.7000, 0.2000, 0.9000, 0.4000],
+        [0.1000, 0.1000, 0.4000, 0.5000]])]
+  PASS  ...leaves a padded box alone
+  PASS  flipping twice is the identity on tgt_box
+  PASS  the input boxes were not modified in place
+
+SceneComposer grounding + token grid
+  PASS  grounded: editing actor 1 changes actor 1's tokens
+  PASS  ...and nothing else (bg, camera, actors 0 and 2)  [[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0005789250135421753, 0.0005129575729370117, 0.0004031360149383545, 0.0, 0.0, 0.0]]
+  PASS  (sanity) ungrounded: the same edit leaks into the other actors' tokens
+  PASS  the block mask is a non-persistent buffer (no new checkpoint keys)
+  PASS  token grid: 4 tokens per actor
+  PASS  grid encoder -> (N, g*g, C)
+  PASS  a grid with the wrong n_tok_actor is refused
+  PASS  default encoder registers cnn, cls_embed, pose_mlp, head in the old order (EMA shadow is positional)  [['cnn', 'cls_embed', 'pose_mlp', 'head']]
+  (backup_pre_parity not present: old/new composer comparison skipped)
+
+lr_schedule 'cn' = ControlNet's schedule
+  PASS  per-epoch multiplier equals ControlNetTrainer._lr_scale (epochs 1..900)  [e100 0.6088 vs 0.6088]
+  PASS  a resume with --lr_origin_epoch 1 continues it
+  PASS  ...floored at cn_lr_min_frac
+
+_anchor_loss parity switches (vs pipeline2_controlnet._diffusion_loss)
+  PASS  w_recon > 0 returns (eps loss, recon loss)
+  PASS  dropped rows: the model sees the NULL sequence and a ZERO image
+  PASS  dropped rows: uniform weights (plain epsilon MSE)
+  PASS  dropped rows: no recon (they were shown no coarse render)
+  PASS  recon reads the coarse-render latents
+  PASS  hole weights renormalised to mean 1 (ControlNet's rule)  [2.062093 vs 2.062093]
+  PASS  recon = alpha_t-weighted x0-vs-coarse MSE on known cells  [2.080759 vs 2.080759]
+  PASS  recon and eps share one graph (both differentiable)
+  PASS  train=False: no conditioning dropout under cfg_null_image
+  PASS  legacy: returns one tensor, dropout left to _compose, image passed through
+
+train_epoch gradient probe
+  PASS  each term's OWN gradient norm is measured (not the running sum)  [{'anchor': 2.0, 'nll': 0.09999990575011103}]
+  PASS  gradient shares sum to 1
+  PASS  pre-clip total norm and clip fraction logged  [2.0999999046325684 1.0]
+  PASS  grad_probe_every 0: no per-term probe (pre-clip norm still logged)
+  PASS  a parameter listed twice is probed once  [2.0]
+  PASS  w_recon: eps + recon backward together; recon logged and in the table  [2.089999925713789 3.0]
+
+GroundedAttnProcessor + tiny real UNet / ControlNet
+  PASS  processor == AttnProcessor2_0 without a region
+  PASS  processor == AttnProcessor2_0 when every token may be seen everywhere
+  PASS  processor == explicit masked attention  [1.19e-07]
+  PASS  perturbing an actor's token changes ONLY the cells of its region
+  PASS  masking reaches every layer: a padded actor's tokens change NOTHING (UNet + ControlNet)  [0.00e+00]
+  PASS  ...while a real actor's tokens do change the output
+  PASS  (sanity) without grounding the same padded tokens DO change it
+  PASS  installed processors without a region == the stock attention  [0.00e+00]
+  PASS  backward under gradient checkpointing: finite, none into padded tokens
+
+denoise_eps / _run_sample / provenance _eps_predictor
+  PASS  denoise_eps: one frame repeated over N timesteps -> (N,4,h,w)
+  PASS  cfg_null_image: the null branch sees a ZERO image, the conditional one the render
+  PASS  grounded: the region reaches the networks
+  PASS  null branch differs from the conditional one
+  PASS  _run_sample end to end (guided, grounded, parity null image)
+  PASS  legacy checkpoints: the null branch keeps the coarse render, no region
+  PASS  ControlNet predictor == a hand-built ControlNet + UNet call  [0.00e+00]
+  PASS  ControlNet predictor's null branch differs (zero image + null_embed)
+
+trainer paths on tiny real networks (parity + grounded)
+  PASS  real _anchor_loss (grounded + all parity switches): finite eps and recon  [1.0969 4.8705]
+  PASS  ...and the gradient reaches the ControlNet and the composer  [1.431e+02 4.106e+01]
+  PASS  real sample(): guided, grounded, zero-image null branch -> finite image
+
+actor-focused training: actor_loss_weight, actor_blank_p (method only)
+  PASS  actor_cell_map: the cells each valid actor's box touches; padded slots nowhere  [[[[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]], [[1.0, 1.0, 0.0, 1.0], [1.0, 1.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]]]
+  PASS  actor_blank_p 0: the conditioning is handed back untouched
+  PASS  p = 1: every row loses one actor's box -- RGB 0, hole 1, labels = the actor's class
+  PASS  ...and nothing outside the box changes
+  PASS  a row with two actors loses either (uniform), the off-frame part of a box clipped  [{'vehicle', 'person'}]
+  PASS  a row without actors is left alone
+  PASS  actor_loss_weight 2: actor cells count 3x, total weight still mean 1
+  PASS  the recon term is unchanged by it
+  PASS  actor_blank_p 1: the model is shown the blanked image...
+  PASS  ...while the loss weights and the recon term keep the ORIGINAL hole map
+  PASS  validation never blanks
+  PASS  both are inert under the no-token ablation
+  PASS  a resume may not change either
+  PASS  CLI: --actor_loss_weight 2 --actor_blank_p 0.3 reach SLConfig
+
+amodal layers + who hides whom (SLConfig.amodal_layers / w_visibility, 2026-11-14)
+  PASS  cond_channels: 12 by default, 18 with the person layers
+  PASS  with_layers appends the 6 layer channels after the 12
+  PASS  visibility_targets: each slot's share of every latent cell its id fills
+  PASS  ...a slot whose actor the target hides completely is a valid all-zero target; pads and padded slots are not
+  PASS  box_cells (no dilation) is ActorRegion's cell rule: its union is actor_cell_map
+  PASS  VisibilityHead: (B, A, h, w) logits, one map per actor slot
+  PASS  a row that did not see its conditioning (weight 0) adds nothing
+  PASS  the loss is the BCE summed over the valid slots' cells / the batch's cells (frame normalised, as the main loss is)
+  PASS  ...and a head can learn it (toy fit: the loss falls by more than 80%)  [1.3847 -> 0.0000]
+  PASS  actor_queries: each slot's tokens averaged, in the composer's order
+  PASS  adapt_tensor: a conv with more input channels keeps the old ones, zeros the new
+  PASS  ...a token grid's cell_embed is resampled 2x2 -> 4x4 (corners keep their cell)
+  PASS  ...and an unrelated mismatch has no rule
+  PASS  a widened ControlNet whose new channels start at zero == the 12-channel one, whatever the layers hold (a fine-tune starts as its checkpoint)  [0.00e+00]
+  PASS  FeatureTap keeps the last decoder block's output (B, channels, latent h, w)
+
+trainer guards
+  PASS  the trainer has no real-photo stream or consistency terms left to refuse
+  PASS  a resume may not switch grounded/grid/cfg_null_image/max_actors
+
+ALL PASS
+===================================
+== actor dropout + actor guidance tests ==
+real diffusers: True
+pre-change copy: not present (bit-for-bit comparisons against it skipped)
+
+SLConfig fields, checkpoint round trip, CLI
+  PASS  defaults: actor_dropout_p 0, sample_actor_guidance None, sampled_eval_actor_guidance 0 (every existing run unchanged)
+  PASS  the new fields round-trip through a saved / loaded ck['slc']
+  PASS  an old slc without them loads with the defaults
+  PASS  CLI: --actor_dropout_p / --sample_actor_guidance / --sampled_eval_actor_guidance
+  PASS  ...all default None (SLConfig's defaults stand)
+  PASS  main copies all three onto slc (the setattr list)
+  PASS  _run_sample and trainer.sample take actor_guidance, default None
+
+actor_dropout_p guards (trainer __init__, resume)
+  PASS  p = 0 always passes
+  PASS  p > 0 without cfg_null_image is refused (and says so)
+  PASS  p > 0 without attention masking is refused (and says so)
+  PASS  p > 0 with cfg_null_image + mask_pad_tokens passes
+  PASS  p > 0 with cfg_null_image + grounded_tokens passes
+  PASS  p outside [0, 1] is refused
+  PASS  the trainer runs the guard before loading SD
+  PASS  resume: dropping --actor_dropout_p is refused  [/tmp/test_actor_guidance_1opuaqzz/resume_ck.pt was trained with actor_dropout_p=0.1, this ]
+  PASS  resume: adding a different --actor_dropout_p is refused  [/tmp/test_actor_guidance_1opuaqzz/resume_ck.pt was trained with actor_dropout_p=0.0, this ]
+  PASS  resume: an old checkpoint (no field = 0) + p > 0 is refused
+  PASS  resume: an old checkpoint + p = 0 passes the guard
+  PASS  resume: the same p passes the guard
+
+C1: actor-stream dropout in _anchor_loss (tiny real UNet + ControlNet)
+  PASS  pad_only: p = 0 hands the batch's assets through untouched (no copy)
+  PASS  pad_only: p = 0 == an slc without the field (what every old checkpoint restores to): loss and RNG state bit-identical
+  PASS  pad_only: p = 1 -> the composer's actor rows are exactly 0 (bg / camera rows are not)
+  PASS  pad_only: p = 1 -> ActorRegion.mask(...)[..., n_pre:] all False (q = 64 and 16)
+  PASS  pad_only: p = 1 -> the ControlNet image is kept (not the null rule)
+  PASS  pad_only: p = 1 -> drop fraction 1 recorded, no row counted as having seen its conditioning (NLL reuse)
+  PASS  pad_only: ...the caller's assets are not modified
+  PASS  pad_only: (sanity) p = 0: real actors' keys are visible
+  PASS  pad_only: abl_no_actor_tokens: p = 0.5 gives the p = 0 loss AND torch RNG state
+  PASS  pad_only: train=False: p = 1 gives the p = 0 loss and RNG state (no drop)
+  PASS  grounded: p = 0 hands the batch's assets through untouched (no copy)
+  PASS  grounded: p = 0 == an slc without the field (what every old checkpoint restores to): loss and RNG state bit-identical
+  PASS  grounded: p = 1 -> the composer's actor rows are exactly 0 (bg / camera rows are not)
+  PASS  grounded: p = 1 -> ActorRegion.mask(...)[..., n_pre:] all False (q = 64 and 16)
+  PASS  grounded: p = 1 -> the ControlNet image is kept (not the null rule)
+  PASS  grounded: p = 1 -> drop fraction 1 recorded, no row counted as having seen its conditioning (NLL reuse)
+  PASS  grounded: ...the caller's assets are not modified
+  PASS  grounded: (sanity) p = 0: real actors' keys are visible
+  PASS  grounded: abl_no_actor_tokens: p = 0.5 gives the p = 0 loss AND torch RNG state
+  PASS  grounded: train=False: p = 1 gives the p = 0 loss and RNG state (no drop)
+
+C1: actor dropout + per-sample CFG dropout; validate()
+  PASS  pad_only: CFG-dropped rows get the null sequence + zero image (whether or not their actors were dropped too)
+  PASS  pad_only: actor-only-dropped rows keep the image, actor rows 0, actor keys masked
+  PASS  pad_only: untouched rows keep image, actors and visible actor keys
+  PASS  pad_only: NLL reuse counts only rows that saw ALL their conditioning
+  PASS  pad_only: drop fraction logged = the rows drawn
+  PASS  pad_only: a finite loss
+  PASS  grounded: CFG-dropped rows get the null sequence + zero image (whether or not their actors were dropped too)
+  PASS  grounded: actor-only-dropped rows keep the image, actor rows 0, actor keys masked
+  PASS  grounded: untouched rows keep image, actors and visible actor keys
+  PASS  grounded: NLL reuse counts only rows that saw ALL their conditioning
+  PASS  grounded: drop fraction logged = the rows drawn
+  PASS  grounded: a finite loss
+  PASS  validate() with p = 1: every region / composer call sees the real n_actors  [[[2, 1, 2, 0], [2, 1, 2, 0]]]
+  PASS  validate() with p = 1 == p = 0 (val_anchor, psnr, RNG state)  [{'val_anchor': 1.0926427841186523, 'val_psnr_x0_lowt': 9.599782943725586} vs {'val_anchor': 1.0926427841186523, 'val_psnr_x0_lowt': 9.599782943725586}]
+
+C2: three_branch_inputs -- the batched region [cond | no-actor | uncond]
+  PASS  the rows carry distinct boxes (so row order is tested)
+  PASS  pad_only, q=64: middle third masks EVERY actor key; cond and uncond thirds = the cond region (as tile(2))
+  PASS  pad_only, q=16: middle third masks EVERY actor key; cond and uncond thirds = the cond region (as tile(2))
+  PASS  pad_only: n_actors [n | 0 | n]
+  PASS  pad_only: the caller's assets are not modified
+  PASS  pad_only: with_uncond=False (CFG off): 2B rows [cond | no-actor], q = 64 and 16
+  PASS  grounded, q=64: middle third masks EVERY actor key; cond and uncond thirds = the cond region (as tile(2))
+  PASS  grounded, q=16: middle third masks EVERY actor key; cond and uncond thirds = the cond region (as tile(2))
+  PASS  grounded: n_actors [n | 0 | n], tgt_box repeated
+  PASS  grounded: the caller's assets are not modified
+  PASS  grounded: with_uncond=False (CFG off): 2B rows [cond | no-actor], q = 64 and 16
+  PASS  no masking (old checkpoints): no region kwargs, as before
+  PASS  actor_guided_eps = e_u + g (e_a0 - e_u) + g_a (e_c - e_a0)
+  PASS  CFG off (e_u None): e_a0 + g_a (e_c - e_a0) = the full formula at g = 1
+  PASS  use_actor_guidance: g_a given, g_a != g, an actor stream; with CFG off (g <= 1) also g_a != 1 (the g = 1 limit)
+
+C2: three-branch actor guidance in _run_sample and trainer.sample (tiny real nets)
+  PASS  pad_only: _run_sample actor_guidance None / == g / omitted: bit-identical
+  PASS  pad_only: no CFG: actor_guidance None / == g (1): bit-identical to the old call
+  PASS  pad_only: no CFG + g_a: [cond, no-actor] only -- one call on 2B rows per step; cfg_batch=False = two calls of B  [[4, 4, 4] [2, 2, 2, 2, 2, 2]]
+  PASS  pad_only: ...batched == sequential (1e-4), and g_a = 7 changes the image  [2.62e-06 1.28e+00]
+  PASS  pad_only: continuous at g = 1: g = 1 + 1e-6 (three branches) ~ g = 1 (the limit, two branches), 1e-4  [2.83e-06]
+  PASS  pad_only: forced three-branch with g_a == g == two-branch (batched, 1e-4)  [1.73e-06]
+  PASS  pad_only: ...and with cfg_batch=False (three sequential passes)  [1.01e-06]
+  PASS  pad_only: batched three-branch = ONE call on 3B rows per step; cfg_batch=False = three calls of B  [[6, 6, 6] [2, 2, 2, 2, 2, 2, 2, 2, 2]]
+  PASS  pad_only: batched == sequential three-branch (1e-4)  [2.80e-06]
+  PASS  pad_only: g_a = 7 changes the image  [8.75e-01]
+  PASS  pad_only: all n_actors == 0: three-branch (g_a = 7) == two-branch (1e-4)
+  PASS  pad_only: mixed batch: the n = 0 row equals two-branch, the n > 0 row moves  [1.79e-06 / 4.93e-01]
+  PASS  pad_only: abl_no_actor_tokens: actor_guidance ignored, bit-identical (g = 3 and 1)
+  PASS  pad_only: trainer.sample actor_guidance None / == g: bit-identical
+  PASS  pad_only: trainer.sample three-branch == _run_sample three-branch (shared helpers)  [0.00e+00 0.00e+00]
+  PASS  pad_only: trainer.sample forced three-branch with g_a == g == two-branch (1e-4)  [1.73e-06]
+  PASS  pad_only: trainer.sample under abl_no_actor_tokens ignores actor_guidance
+  PASS  pad_only: trainer.sample without CFG: actor_guidance 1 bit-identical to off
+  PASS  pad_only: trainer.sample without CFG + g_a = 7 == _run_sample's g = 1 limit (batched and sequential, 1e-5), with the same calls ([4, 4, 4] / [2, 2, 2, 2, 2, 2])  [0.00e+00 0.00e+00]
+  PASS  grounded: _run_sample actor_guidance None / == g / omitted: bit-identical
+  PASS  grounded: no CFG: actor_guidance None / == g (1): bit-identical to the old call
+  PASS  grounded: no CFG + g_a: [cond, no-actor] only -- one call on 2B rows per step; cfg_batch=False = two calls of B  [[4, 4, 4] [2, 2, 2, 2, 2, 2]]
+  PASS  grounded: ...batched == sequential (1e-4), and g_a = 7 changes the image  [3.37e-06 7.18e-01]
+  PASS  grounded: continuous at g = 1: g = 1 + 1e-6 (three branches) ~ g = 1 (the limit, two branches), 1e-4  [2.89e-06]
+  PASS  grounded: forced three-branch with g_a == g == two-branch (batched, 1e-4)  [1.71e-06]
+  PASS  grounded: ...and with cfg_batch=False (three sequential passes)  [9.24e-07]
+  PASS  grounded: batched three-branch = ONE call on 3B rows per step; cfg_batch=False = three calls of B  [[6, 6, 6] [2, 2, 2, 2, 2, 2, 2, 2, 2]]
+  PASS  grounded: batched == sequential three-branch (1e-4)  [3.64e-06]
+  PASS  grounded: g_a = 7 changes the image  [4.68e-01]
+  PASS  grounded: all n_actors == 0: three-branch (g_a = 7) == two-branch (1e-4)
+  PASS  grounded: mixed batch: the n = 0 row equals two-branch, the n > 0 row moves  [1.40e-06 / 3.82e-01]
+  PASS  grounded: abl_no_actor_tokens: actor_guidance ignored, bit-identical (g = 3 and 1)
+  PASS  grounded: trainer.sample actor_guidance None / == g: bit-identical
+  PASS  grounded: trainer.sample three-branch == _run_sample three-branch (shared helpers)  [0.00e+00 0.00e+00]
+  PASS  grounded: trainer.sample forced three-branch with g_a == g == two-branch (1e-4)  [1.71e-06]
+  PASS  grounded: trainer.sample under abl_no_actor_tokens ignores actor_guidance
+  PASS  grounded: trainer.sample without CFG: actor_guidance 1 bit-identical to off
+  PASS  grounded: trainer.sample without CFG + g_a = 7 == _run_sample's g = 1 limit (batched and sequential, 1e-5), with the same calls ([4, 4, 4] / [2, 2, 2, 2, 2, 2])  [0.00e+00 0.00e+00]
+
+C2: _sampled_eval's second score (sampled_eval_actor_guidance)
+  PASS  off: one sampler call per batch, called exactly as before (no actor_guidance kwarg), no sampled_ag_* keys
+  PASS  on: the standard score is IDENTICAL (best.pt unaffected)  [{'sampled_psnr': (20.45339584350586, 20.45339584350586), 'sampled_vggp': (0.15106969326734543, 0.15106969326734543), 'sampled_sharp': (1.0753512978553772, 1.0753512978553772), 'sampled_psnr_std': (20.40772533416748, 20.40772533416748), 'sampled_vggp_std': (0.15205514430999756, 0.15205514430999756), 'sampled_sharp_std': (1.0967237949371338, 1.0967237949371338), 'sampled_psnr_large': (20.49906635284424, 20.49906635284424), 'sampled_vggp_large': (0.1500842422246933, 0.1500842422246933), 'sampled_sharp_large': (1.0539788007736206, 1.0539788007736206)}]
+  PASS  on: a second call per batch with actor_guidance=5 and the SAME seed
+  PASS  on: ...at the standard call's guidance_scale and steps (only actor_guidance differs)  [[(3.0, 2), (3.0, 2), (3.0, 2), (3.0, 2)]]
+  PASS  on: sampled_ag_psnr / vggp / sharp logged, with the std / large splits  [['sampled_ag_psnr', 'sampled_ag_psnr_large', 'sampled_ag_psnr_std', 'sampled_ag_sharp', 'sampled_ag_sharp_large', 'sampled_ag_sharp_std', 'sampled_ag_vggp', 'sampled_ag_vggp_large', 'sampled_ag_vggp_std']]
+  PASS  on: the second score is the actor-guided samples' (here closer to the target)  [32.12 vs 20.45]
+  PASS  best.pt still follows sampled_vggp / sampled_sharp only
+  PASS  inert (abl_no_actor_tokens): one sampler call per batch, no sampled_ag_*, the standard score as with the lever off, warned once over two evals  [[None, None, None, None] ['sampled_eval_actor_guidance=5 skipped (abl_no_actor_tokens: no actor stream to guide); no sampled_ag_* is logged.']]
+  PASS  inert (actor guidance == sample_guidance): one sampler call per batch, no sampled_ag_*, the standard score as with the lever off, warned once over two evals  [[None, None, None, None] ['sampled_eval_actor_guidance=3 skipped (it reduces to the standard sampler at cfg 3); no sampled_ag_* is logged.']]
+  PASS  inert (CFG off with actor guidance 1): one sampler call per batch, no sampled_ag_*, the standard score as with the lever off, warned once over two evals  [[None, None, None, None] ['sampled_eval_actor_guidance=1 skipped (it reduces to the standard sampler at cfg 1); no sampled_ag_* is logged.']]
+  PASS  CFG off + actor guidance 5: the second pass runs (the g = 1 limit) at guidance_scale 1, and sampled_ag_* is logged
+  PASS  sample grid with sample_actor_guidance=None: sample() gets no extra kwarg
+  PASS  ...and its log line says what was applied  [['  (sample grid rendered with classifier-free guidance scale=3.0)']]
+  PASS  sample grid with sample_actor_guidance=4.0: sample() gets ['actor_guidance']
+  PASS  ...and its log line says only what was applied  [['  (sample grid rendered with classifier-free guidance scale=3.0, actor guidance 4)']]
+  PASS  sample grid with sample_actor_guidance=4.0 (ablation): sample() gets ['actor_guidance']
+  PASS  ...and its log line says only what was applied  [['  (sample grid rendered with classifier-free guidance scale=3.0; sample_actor_guidance 4 inert here, not applied)']]
+
+train_epoch: realised actor-drop fraction (only when the lever is on)
+  PASS  on: train_actor_drop_frac = the mean of the steps' fractions  [0.25]
+  PASS  off: no new key in the epoch metrics (old training_history.json unchanged)
+
+ALL PASS
+==========================================
+== training-path fix tests ==
+real diffusers: True | CUDA: True
+
+1a. pad-only ActorRegion + actor_region
+  PASS  pad-only mask shape (B, 1, q, n_pre + A*n_tok)
+  PASS  bg / camera keys visible to every cell
+  PASS  a valid actor's tokens are visible EVERYWHERE (no box)
+  PASS  padded slots are visible NOWHERE
+  PASS  works at any number of query cells (no box geometry)
+  PASS  n_keys from the slot count
+  PASS  a box region without boxes is refused
+  PASS  tile(2) = the whole batch twice (b0, b1, b0, b1)
+  PASS  ...expand(4) interleaves (b0, b0, b1, b1) -- a different layout
+  PASS  tile carries the boxes too
+  PASS  actor_region: None with every switch off (old attention)
+  PASS  mask_pad_tokens: a pad-only region, no tgt_box needed
+  PASS  ...zero_actors / the no-token ablation make every slot padding
+  PASS  grounded_tokens takes precedence (box region)
+  PASS  needs_attn_processor: grounded or pad masking
+  PASS  tile_region_kwargs: {} stays {}, a region is tiled
+
+1b. pad masking on tiny REAL UNet + ControlNet
+  PASS  masked padded sequence == the same attention over ONLY the real tokens  [1.71e-06]
+  PASS  (the defect) unmasked zero padding CHANGES the output vs the real tokens alone  [1.08e-01]
+  PASS  masked: anything in a padded slot changes nothing
+  PASS  all slots padding (no-token ablation) == bg + camera tokens alone  [1.49e-06]
+
+1c. pad masking is installed wherever the trainer and the evaluation build the model
+  PASS  trainer installs the processor under mask_pad_tokens and skips torch.compile
+  PASS  _load_bundle installs it too (evaluation scores the trained attention)
+  PASS  a resume may not switch mask_pad_tokens
+  PASS  evaluation path (_bundle_conditioning): pad-only region from the checkpoint's slc
+
+2. clip_heads_separately
+  PASS  joint clip (old): the head's gradient SHRINKS the generator's update  [generator grad 0.00500 (own 0.5)]
+  PASS  separate: the generator keeps its own gradient untouched  [0.50000]
+  PASS  separate: the head is clipped to 1.0 on its own  [1.00000]
+  PASS  separate: the logged pre-clip norm is the generator's  [0.5 vs joint 100.00]
+
+3. nll_reuse_anchor
+  PASS  anchor stashes its one-step x0 (detached)
+  PASS  parity: kept rows = the rows NOT dropped  [[False, True, False, False] vs [False, True, False, False]]
+  PASS  legacy: a whole-batch null sequence keeps no row
+  PASS  validation (train=False) stashes nothing
+  PASS  reuse: no second UNet + ControlNet forward
+  PASS  reuse: decodes ONLY the kept rows (3 of 4)  [[3]]
+  PASS  reuse: a finite loss that trains the head
+  PASS  reuse: no row kept -> None (the step skips the term)
+  PASS  --no_nll_reuse_anchor: the old separate forward, all rows
+  PASS  train_epoch: NLL returning None is skipped, not counted
+  PASS  train_epoch: _anchor_aux is reset every step (no stale reuse)  [[None, None, None]]
+
+4. prefetch (_prefetched + train_epoch)
+  PASS  same results, same order, raw batch paired with its build (serial == prefetched)  [[(0, 0, None), (10, 1, None), (20, 2, None), (None, 3, 'ValueError'), (40, 4, None), (50, 5, None), (60, 6, None)]]
+  PASS  a build error is handed back (built None), the rest carry on
+  PASS  building overlaps the step: wall time well under the serial sum  [0.54s vs serial 0.96s]
+  PASS  ...and the loop rarely blocks on it  [blocked 0.06s vs 0.48s]
+  PASS  an abandoned loop waits for the build in flight (nothing left running)  [[0, 1]]
+  PASS  train_epoch: prefetched == serial (same steps, same gradients)  [[0.9999990463256836, 0.9999995231628418, 0.9999996423721313, 0.9999997615814209, 0.9999997615814209] [0.9999990463256836, 0.9999995231628418, 0.9999996423721313, 0.9999997615814209, 0.9999997615814209]]
+  PASS  timing reported: epoch / step / blocked-on-build minutes, peak GPU memory
+  PASS  trainer owns a one-worker pool by default; --no_prefetch turns it off
+
+5. conditioning moved to the GPU once (CUDA)
+  PASS  cond and tgt reach the loss terms on the GPU  [{'cond': 'cuda', 'tgt': 'cuda'}]
+  PASS  parity dropout works with cond on the GPU (zero image, no device clash)
+
+6. validate_every
+  PASS  validate every 5 epochs and on the last (5, 10), not every epoch  [[5, 10]]
+  PASS  the sampled eval keeps its own schedule (5, 10)
+  PASS  skipped epochs log without val_anchor (no KeyError) and history stays complete
+  PASS  ...the last epoch always validates (7 epochs -> 5, 7)  [[5, 7]]
+  PASS  validate_every 1 = the old rule (every epoch)
+  PASS  a pre-flight always validates  [[1]]
+  PASS  the default is 5 (the ControlNet baseline's --validate_every)
+
+7. batched guidance == two passes
+  PASS  _run_sample, plain: one doubled-batch call == two calls  [2.03e-06]
+  PASS  _run_sample, pad masking: one doubled-batch call == two calls  [1.73e-06]
+  PASS  _run_sample, grounded: one doubled-batch call == two calls  [1.55e-06]
+  PASS  trainer sample() (pad masking, zero-image null branch): batched == two calls  [1.82e-06]
+
+8. best.pt without optimizer state
+  PASS  numbered checkpoints keep the optimizer + LR state
+  PASS  best.pt: no optimizer / LR state, marked weights_only, EMA + weights kept
+  PASS  ...a fraction of the full file  [10425144 vs 20861520 bytes]
+  PASS  a resume from best.pt works (epoch 7 -> 8) and says the optimizer is fresh  [8]
+  PASS  maybe_save_best writes best.pt with optimizer=False
+
+9. fused EMA update
+  PASS  fused update == the per-tensor loop (fp32 and bf16 params, 5 steps)
+  PASS  shadow stays fp32
+
+10. real train_epoch, tiny networks, every switch on
+  PASS  two real steps on cuda: anchor, recon and NLL all ran, finite  [anchor 1.0706440806388855 nll 0.25574757158756256]
+  PASS  gradient table + generator pre-clip norm logged
+  PASS  timing logged
+  PASS  the weights moved (EMA shadow updated)
+
+sbatch
+  PASS  RECIPE=parity turns on --mask_pad_tokens and --clip_heads_separately
+  PASS  this test file is required and runs in the pre-flight
+
+ALL PASS
+=============================
+== geometry + backend smoke tests ==
+CameraMove
+  PASS  encode/decode round trip  [max angle err 2.40e-06 deg, max t err 2.38e-07 m]
+  PASS  DELTA_DIM matches encode()
+  PASS  5-value (legacy) delta is refused
+  PASS  legacy camera.json: CARLA +pitch(up) -> pitch_down negated
+  PASS  new camera.json 'move' record wins and round-trips
+  PASS  pitch_down>0: a point straight ahead moves UP in the image
+  PASS  yaw_right=+90: a point 10 m to the right is dead ahead
+  PASS  lifting the camera pushes a ground point DOWN the frame
+  PASS  orbit_about keeps the pivot's image position  [5.96e-08]
+  PASS  orbit_about(+theta) swings the camera LEFT and turns it RIGHT
+  PASS  check_delta_dim refuses a 5-value checkpoint
+CameraMove vs CARLA transform matrices
+  SKIP  carla package not importable
+CoarseRenderer: zero move reproduces the source
+  PASS  person extracted as one instance
+  PASS  coarse == source on >= 98% of non-sky pixels  [0.9978]
+  PASS  person pixels reproduced exactly  [1.0000]
+  PASS  holes = the sky strip, minus the splat's r-px fringe  [0 holes on geometry]
+  PASS  sky mask == holes at zero move
+  PASS  target seg == source labels on >= 98% (sky filled as 7)  [0.9941]
+  PASS  instance map owns every person pixel
+  PASS  billboard alone covers exactly the person mask  [IoU 1.0000]
+  PASS  billboard texture lands on the right pixels
+CoarseRenderer: real move vs analytic plane warp
+  PASS  co-visible pixels match the analytic warp (MAE < 6)  [MAE 0.19]
+  PASS  splat covers >= 97% of the co-visible region  [1.0000]
+  PASS  nothing drawn outside the source frustum  [1.0000]
+  PASS  a pitch-FLIPPED render does not match (test has power)  [MAE 50.48]
+fov_resample (legacy 90 deg maps -> 70 deg RGB grid)
+  PASS  90->70 resample matches a native 70 deg capture (>= 99%)  [0.9961]
+  PASS  dtype preserved
+  PASS  int32 instance ids survive exactly (no blending)
+  PASS  same fov is a no-op
+Label tables
+  PASS  CARLA >= 0.9.14 tags -> simple labels
+  PASS  walls (4) are NOT people, terrain (10) is NOT a vehicle
+  PASS  Cityscapes class names -> simple labels
+  PASS  panoptic -> labels (sky / person / road)
+  PASS  two adjacent people -> two instances, stuff -> none
+  PASS  estimate_depth uses predicted_depth (metres), resized to the image
+  PASS  town names
+CARLADataset: town splits, legacy fixes, render cache
+  PASS  train = train towns + legacy dirs (as Town10HD)  [['000000', '000001', 'Town01_000000']]
+  PASS  val = Town02 only, test = Town05 only
+  PASS  _coarse_cache is not a sample
+  PASS  legacy delta: pitch negated, yaw kept, lift -> ty  [CameraMove(pitch_down_deg=-11.999999380000416, yaw_right_deg=-6.999999910278043, tx=0.0, ty=-2.5, tz=0.0, move_type='inplace')]
+  PASS  legacy town/move_type
+  PASS  legacy 90 deg seg resampled onto the 70 deg grid + relabelled  [0.9961]
+  PASS  new-format seg loads without resampling  [1.0000]
+  PASS  new-format move decodes exactly
+  PASS  lean=True drops target-view maps
+  PASS  legacy-only dataset refuses split='test'
+  PASS  legacy-only dataset keeps the old val split
+  PASS  render_raw: cache hit returns identical arrays
+  PASS  render_raw returns the TARGET-view seg, not the source's  [1.000 of pixels differ from the source seg]
+RefinementUNet
+  PASS  delta embedding takes DELTA_DIM values
+CameraMove paths (splitting a 40-60 deg move into small steps)
+  PASS  inplace 55: s=0 is the source camera
+  PASS  inplace 55: s=1 is exactly the move
+  PASS  inplace 55: path ends exactly at the move
+  PASS  inplace 55: every step within 20 deg  [3 steps]
+  PASS  orbit -60: s=0 is the source camera
+  PASS  orbit -60: s=1 is exactly the move
+  PASS  orbit -60: path ends exactly at the move
+  PASS  orbit -60: every step within 20 deg  [4 steps]
+  PASS  orbit +45: s=0 is the source camera
+  PASS  orbit +45: s=1 is exactly the move
+  PASS  orbit +45: path ends exactly at the move
+  PASS  orbit +45: every step within 20 deg  [4 steps]
+  PASS  lateral: s=0 is the source camera
+  PASS  lateral: s=1 is exactly the move
+  PASS  lateral: path ends exactly at the move
+  PASS  lateral: every step within 20 deg  [1 steps]
+  PASS  translation: s=0 is the source camera
+  PASS  translation: s=1 is exactly the move
+  PASS  translation: path ends exactly at the move
+  PASS  translation: every step within 20 deg  [2 steps]
+  PASS  in-place turn stays on the spot horizontally at every step
+  PASS  orbit: pivot keeps its image column along the whole arc  [max drift 0.0000 px]
+  PASS  ...while a straight-line chord would drift it (test is sensitive)  [chord drift 3.0 px vs arc 0.0000 px]
+  PASS  steps_for: 60 deg / 20 = 3
+  PASS  steps_for: 61 deg / 20 = 4
+  PASS  steps_for: small move = 1, disabled = 1
+  PASS  steps_for: 10 m shift / 4 m = 3
+collector move profiles (the real _sample_move, with a fake carla)
+  PASS  standard profile leaves every range untouched
+  PASS  unknown profile is refused
+  PASS  large: in-place turns are 40-60 deg  [n=170 range 40.2-59.9]
+  PASS  large: orbits are 40-60 deg (+ heading jitter)  [n=430 range 35.5-63.9]
+  PASS  large: no lateral slides
+  PASS  large: too-far actor falls back to a large in-place turn
+  PASS  large orbits keep the targeted actor at its bearing (+- jitter)  [worst bearing 4.99 deg over 430]
+  PASS  standard: in-place turns stay within 25 deg
+  PASS  standard: orbits stay within 40 deg (+ jitter)
+  PASS  standard: lateral slides still drawn
+growing the scene: ground plane, hole depth, lift and re-render
+  PASS  ground plane found
+  PASS  ground plane is 3 m below the camera and level  [a=0.0000 b=0.0000 c=3.000]
+  PASS  no ground -> None, not a bad plane
+  PASS  a 40 deg turn opens a large non-sky hole  [57.6% of the frame]
+  PASS  known pixels keep their rendered depth
+  PASS  every hole pixel below the horizon gets a depth
+  PASS  ray/plane depth matches the analytic ground (lifted, turned camera)  [95744 px, max rel err 0.00000]
+  PASS  ...and is flagged as ground
+  PASS  where the wall is nearer than the ground, the wall depth stays
+  PASS  lifted one point per filled pixel with a depth
+  PASS  original background is not mutated
+  PASS  re-rendering at the same camera puts the generation back  [0.9994 of lifted pixels exact]
+  PASS  ...and those pixels are no longer holes
+  PASS  the next step (60 deg) sees fewer holes than a one-shot 60 deg  [84.2% -> 33.6%]
+scene parsing is deterministic (vehicle proxies, ground plane)
+  PASS  the synthetic car becomes a vehicle proxy  [1 built]
+  PASS  identical vehicle geometry across parses
+  PASS  identical rendered instance maps across parses
+CARLADataset(lean='cache'): cache-only loading
+  PASS  lean='cache' has lean=True's keys, placeholders included
+  PASS  ...marks its source maps as placeholders
+  PASS  ...but src_rgb, tgt_rgb and the move are real
+  PASS  an unknown lean value is refused
+  PASS  cold cache + lean='cache' raises instead of rendering zeros
+  PASS  warm cache: lean='cache' gets exactly the full-load render
+
+== blocked-camera rule + quarantine ==
+  PASS  open view is not blocked
+  PASS  a sliver of road within 2 m is not blocked
+  PASS  a sign 1 m away over 1/3 of the view is blocked (0.75 m rule alone missed it)
+  PASS  a camera inside something is blocked
+  PASS  a car bonnet across the bottom sixth is not blocked
+quarantine: moved 2, already there 0, not found 1 (/tmp/quarantine_test_5g5nsfgq/list.tsv -> /tmp/quarantine_test_5g5nsfgq/_quarantine)
+  not found (collected elsewhere or renamed?): ['Town05_404404']
+  logged in /tmp/quarantine_test_5g5nsfgq/_quarantine/QUARANTINE_LOG.tsv; to undo, move a folder back out of _quarantine/
+quarantine: moved 0, already there 2, not found 1 (/tmp/quarantine_test_5g5nsfgq/list.tsv -> /tmp/quarantine_test_5g5nsfgq/_quarantine)
+  not found (collected elsewhere or renamed?): ['Town05_404404']
+  PASS  quarantine moves the listed samples and skips unknown names
+  PASS  quarantine is idempotent
+  PASS  the loader no longer sees quarantined samples
+  PASS  every move is logged with its cause
+  PASS  after a quarantine the collector resumes at a free id, not the count  [finished 3, taken [0, 1, 2, 3, 4], next 5]
+
+== camera-height calibration (real photos) ==
+  PASS  a 1.4x-too-far depth map is rescaled to a 1.5 m camera (pitch 0 deg)  [median |ratio-1| 0.0000, scale 0.7143, height est 2.1]
+  PASS  a 1.4x-too-far depth map is rescaled to a 1.5 m camera (pitch 8 deg)  [median |ratio-1| 0.0000, scale 0.7143, height est 2.1]
+  PASS  no ground in view: depth left unscaled
+  PASS  off by default: parse() keeps the model's scale
+  PASS  real_camera_height_m=1.5: parse() returns depth at the photo's scale
+  PASS  ground-truth depth is never rescaled
+
+== depth calibration without a known camera height: ruler, global factor ==
+  PASS  ruler_heights measures the three standing people, not the hidden-legs, frame-cut, fragment or tiny ones  [3 people, median 2.389 vs 2.389]
+  PASS  real_depth_ruler_m: the median person is made that tall -> depth at the true scale  [0.00000 {'depth_scale': 0.7143, 'camera_height_est_m': None, 'depth_calibration': 'ruler', 'ruler_people': 3}]
+  PASS  ...nobody to measure and no global factor: depth left as it is
+  PASS  ...nobody to measure: falls through to real_depth_global_scale (depth / 1.4)  [{'depth_scale': 0.7143, 'camera_height_est_m': None, 'depth_calibration': 'global', 'ruler_people': 0}]
+  PASS  a camera height, when the ground fits, wins over the ruler and the global factor  [{'depth_scale': 0.7143, 'camera_height_est_m': 4.2, 'depth_calibration': 'height', 'ruler_people': 0}]
+  PASS  ...no ground and nobody to measure: on to the global factor  [{'depth_scale': 0.7143, 'camera_height_est_m': None, 'depth_calibration': 'global', 'ruler_people': 0}]
+  PASS  parse(): predicted depth goes through calibrate_depth (the ruler here)  [{'depth_scale': 0.7143, 'depth_calibration': 'ruler'}]
+  PASS  ...and ground-truth depth never does
+
+== depth edges: the smear a smooth depth map makes, and the filter ==
+  PASS  a street seen from 2.3 m has no depth edge, even at tau 0.005  [0.0000]
+  PASS  a street seen from 5 m has no depth edge, even at tau 0.005  [0.0000]
+  PASS  round a person 10 m in front of a wall 25 m away, the edges are the ramp at the rim and nothing else  [768 px, 0.75 of the rim]
+  PASS  a 2 m lateral move: the smooth edge smears over the hole the true edge opens; left out of the lift, it does not  [582 -> 14 px]
+  PASS  BackgroundModule.lift_mask leaves the edges out, and only them
+  PASS  actor_depth: the median off the edges when a quarter of the mask is left, else of the whole mask
+  PASS  parse(): depth_edges only with real_depth_edge_tau, only for predicted depth
+
+== cross-fitted depth: each frame from the fold that never saw its town ==
+  PASS  a training town's frames: the fold that held that town out
+  PASS  val, test and a fresh town: all/
+  PASS  an unfinished fold (no finetune.json yet) is refused for its town, not replaced by all/, which trained on it
+  PASS  the signature: the base model and each finished fold's weights, by name  [{'base': 'depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf', 'folds': {'all': '444444444444', 'holdout_Town01': '111111111111', 'holdout_Town03': '222222222222', 'holdout_Town04': '333333333333'}}]
+  PASS  a folder without a finished all/ is refused
+  PASS  parse(depth_model=...) predicts with that checkpoint; without it, with Config.depth_model_id's
+  PASS  ...and naming Config.depth_model_id itself is the default model
+
+== training on estimated geometry: the cache, the dataset, the render ==
+  PASS  the cache folder is the raw estimators' hash, as before the move, whatever the calibration  [134f121d0d]
+  PASS  --geometry estimated refuses a cache that was never filled, and calibration flags without it
+  PASS  the cache file round-trips, and is refused for another photo
+  PASS  the coarse cache is keyed by the geometry: unchanged on ground truth, its own under each estimated setting  [6 / 6g46562dc55c]
+  PASS  ...and the key follows the calibration and the edge filter
+  PASS  the dataset hands out the estimators' source maps: depth at the calibrated scale, the labels and instances as they are
+  PASS  ...the photo, the target view and the move stay the simulator's
+  PASS  ...and a ground-truth dataset is untouched
+  PASS  a sample the cache does not hold is an error that names the precompute, not a silent ground-truth fallback  [estimator cache MISS for Town01_000001: /tmp/scenelift_est_e]
+  PASS  ...and so is a cache file that holds another photo  [estimator cache /tmp/scenelift_est_efltapaq/_estgeo/134f121d]
+  PASS  lean='cache' still skips the source maps (the warm coarse cache serves them)
+  PASS  a training batch renders exactly what the evaluation's estimated scene renders  [0.0000 of the pixels differ]
+  PASS  ...with a person lifted from the estimators' mask
+  PASS  ...the depth edges are left out of the lift there too (without the filter the render differs, and has fewer holes)  [holes 110058 vs 91043]
+  PASS  ...and each setting has its own coarse cache files, apart from ground truth's  [['Town01_000000_v6g46562dc55c.npz', 'Town01_000000_v6gd248d62077.npz']]
+  PASS  the warm coarse cache serves a lean batch the same render
+  PASS  a resume may not change the geometry: estimated -> the same key only; ground truth stays ground truth (old checkpoints have no field)
+  PASS  a checkpoint records what it was trained on; loading it does not change how the evaluation lifts a photo
+  PASS  the trainers' flags give the same key as the settings above
+
+== the vehicle-proxy cut: a mesh point the photo saw past is not drawn ==
+  PASS  off by default, and then nothing is added to the scene
+  PASS  on: the mesh keeps a copy of where it was fitted, and the background the photo's depth, trusted pixels and instance ids
+  PASS  ...trusted = inside the photo and off the predicted depth's edge ramps
+  PASS  zero move, without the cut: the box is drawn far outside the car (the test has power)  [33505 px, 0.8574 exact]
+  PASS  zero move, with it: the vehicle owns nothing beyond its own pixels and their splat  [0 px]
+  PASS  ...and the photo is reproduced on >= 99% of the non-sky pixels  [0.9961]
+  PASS  a move: holes are the same with and without it wherever the box did not stand (only proxy pixels change)
+  PASS  the fixture's triangle covers every column of evidence
+  PASS  cut: the photo shows something else at or beyond the point, or the car's own surface well behind it. Kept: a point behind what the photo shows, just outside the bodywork, or without trusted depth  [{}]
+  PASS  an edit that moves the vehicle takes the cut with it (decided where the mesh was fitted)
+  PASS  with predicted depth only a clear gap cuts: far behind is cut (25 m, and the vehicle's own surface 1 m behind); at the point, nearer, or untrusted is kept  [{'other, far behind': False, 'other, at the point': True, 'other, clearly nearer': True, 'own, just behind the point': True, 'own, far behind': False, 'own, nearer': True, 'no trusted depth': True}]
+  PASS  ...and the scene knows which depth it has: the estimators' is marked predicted, the simulator's is not
+  PASS  the coarse cache key: unchanged without it, its own with it, before the geometry's  [['6', '6p1', '7acabcp1', '7acabcp1g134f121d0d']]
+  PASS  a checkpoint trained with the cut is evaluated with it; one from before, without
+  PASS  ...and two checkpoints that differ in it cannot share one process
+  PASS  a resume may not add or drop the cut
+  PASS  --proxy_carve on a trainer gives that key
+  PASS  a background grown from a generated view keeps the photo's evidence
+
+== person layers (SLConfig.amodal_layers): every person alone at the target camera ==
+  PASS  the fixture hides part of the walker behind the car (the checks below have power)
+  PASS  zero move: the layer is the walker's billboard, exactly its visible pixels, in the photo's colours
+  PASS  ...'hidden' only where the car's points splat over the walker's edge, and nothing is completed without a completer
+  PASS  completed: the layer spans the WHOLE walker, the completer's colour where the car hides it
+  PASS  ...and the coarse render still shows the car there: the layer marks those pixels hidden
+  PASS  a 1 m step: the layer is still the whole walker, drawn whole and shifted, red legs included  [901 -> 901 px]
+  PASS  layer_channels: 6 channels in [0, 1]: RGB, mask, hidden, completed
+  PASS  asking for layers changes nothing else the renderer returns
+  PASS  person_masks: each person's whole footprint, drawn alone
+  PASS  render_raw(with_layers=True): the same render plus the layers, cached beside it in their own file  [['Town05_000000_v6.npz', 'Town05_000000_v6_L1.npz']]
+  PASS  ...and a run without layers still gets exactly its 3-tuple
+
+all geometry tests passed
+pipeline2_controlnet
+  PASS  DeltaEncoder takes DELTA_DIM values
+  PASS  conditioning image has CONDITIONING_CHANNELS channels
+  PASS  _delta_degrees reads pitch/yaw off the 7-value encoding
+pipeline2_compositional
+  PASS  SceneComposer.delta_mlp takes DELTA_DIM values
+  PASS  SceneComposer forward
+  PASS  UncertaintyHead takes a DELTA_DIM delta
+  PASS  one actor, placed at its source box centre for a zero move  [[0.49902344 0.54785156]]
+  PASS  turning RIGHT moves the actor LEFT in the target view
+  PASS  tilting DOWN moves the actor UP in the target view
+  PASS  moving FORWARD brings the actor closer (1/z up)
+  PASS  synthetic moves encode to DELTA_DIM
+  PASS  flip negates sin(yaw) and tx only
+flip augmentation vs the VAE-latent cache (job 63750583)
+  PASS  _flip_aug returns names as its 6th value
+  PASS  every mirrored row is re-keyed
+  PASS  the caller's list is not mutated
+  PASS  [repro] old keys serve the UNmirrored latent (the bug, measured)
+  PASS  [guard] _check_latent_cache raises on the 63750583 state
+  PASS  [fix] re-keyed rows serve the MIRRORED latent
+  PASS  [fix] guard passes, correlation ~1  [1.0000]
+  PASS  [fix] second read comes from disk and still matches
+  PASS  [fix] the unmirrored entries are untouched
+blur-aware best.pt selection
+  PASS  identical image -> ratio 1.0
+  PASS  blurred image -> ratio well below 1  [0.003, 0.004]
+  PASS  noise cannot exceed the 2.0 clip
+  PASS  sharp model (ratio >= floor): score == vggp
+  PASS  blurred model is penalised
+  PASS  sharp-but-worse-vggp beats blurry-but-better-vggp
+  PASS  missing sharpness (old history) falls back to vggp
+sampled eval: fixed subset includes the largest turns
+  PASS  3 fixed (first-N) + 3 largest-turn samples  [{'std': 3, 'large': 3}]
+  PASS  the fixed part is still the first N (comparable with old runs)
+  PASS  the large part is the three biggest turns
+  PASS  per-group keys reported
+  PASS  small turns exact, large turns blurred -> the split shows it  [sharp std 1.000 large 0.001]
+ControlNet train(): the pre-flight actually runs
+  PASS  Sol's exact pre-flight (resume 901, --num_epochs 1, smoke) runs epoch 901  [ran-901]
+  PASS  the same range without smoke exits NON-ZERO
+  PASS  normal resume 901 -> 1400 runs
+  PASS  fresh run 1 -> 300 runs
+ControlNet baseline matched to the compositional run
+  PASS  both backends share the flip key and the selection code
+  PASS  the matched-rule constants equal the compositional defaults
+  PASS  a flipped row encodes the mirrored move exactly
+  PASS  unflipped rows untouched; flipped rows mirrored
+  PASS  only flipped rows are re-keyed; the inputs are not mutated
+  PASS  flipping twice is the identity
+  PASS  guard passes on consistent latents
+  PASS  [repro] mirrored rows under their old keys -> the guard stops training
+  PASS  [fix] re-keyed mirrored rows pass the guard
+  PASS  ControlNet scores the same val images as compositional, in the same groups  [['Town02_000000', 'Town02_000001', 'Town02_000002', 'Town02_000009', 'Town02_000005', 'Town02_000004'] vs ['Town02_000000', 'Town02_000001', 'Town02_000002', 'Town02_000009', 'Town02_000005', 'Town02_000004']]
+  PASS  same metric keys as the compositional history
+  PASS  large turns blurred -> their sharpness drops, the split shows it  [std 1.000 large 0.001]
+  PASS  selection score = the compositional formula
+  PASS  best.pt: epoch 5, then the SHARP epoch 15 -- never the blurry epoch 10  [[5, 15]]
+  PASS  patience counts on the selection score (stops 3 scored epochs after 15)  [30]
+matched ablations + best.pt rule
+  PASS  baseline: layout, depth order and crops all change the output
+  PASS  no_layout: moving the actors' target positions changes nothing
+  PASS  no_depth_rank: reordering the actors front-to-back changes nothing
+  PASS  no_actor_tokens: actors (crops, layout, order) change nothing; their rows are zero
+  PASS  source_labels: label channels come from the source view, the rest unchanged
+  PASS  with_source_labels() on a target-label tensor == building it with source labels
+  PASS  ablation_of names the one switch, 'none' when off
+  PASS  two ablations at once are refused (a matched ablation removes ONE piece)
+  PASS  a checkpoint's slc restores its ablation for evaluation
+  PASS  resuming an ablation checkpoint under another setting is refused
+  PASS  best.pt is written only by the sampled rule, never by val_anchor  [[5, 15]]
+  PASS  best.pt is saved WITHOUT the optimizer state (weights only)  [[False, False]]
+method recipe + fresh-run guard
+  PASS  the terms outside the recipe are gone from SLConfig (2026-11-14 cleanup)
+  PASS  stale_run_files lists another run's checkpoints  [['best.pt', 'checkpoint_epoch0090.pt', 'checkpoint_epoch0100.pt']]
+  PASS  ...and nothing for an empty or missing directory
+  PASS  a fresh run into an old run's directory is refused before any model load  [refused: REFUSING a fresh run in /tmp/freshrun_7a79zna_/old_run: it already holds best.pt, checkpoint_epoch0090.pt, chec]
+  PASS  a fresh run into an empty directory goes ahead
+  PASS  a pre-flight (smoke, writes no checkpoint) is not blocked
+backbone switches: unfrozen up_blocks, consistency off, probe regions
+  PASS  --unfreeze_up_blocks / --unet_lora_rank reach SLConfig  [True 128]
+  PASS  defaults unchanged: up_blocks frozen, LoRA rank 16
+  PASS  unfrozen up_blocks restored exactly; down_blocks untouched  [['up_blocks.0.weight', 'up_blocks.0.bias', 'up_blocks.1.weight', 'up_blocks.1.bias']]
+  PASS  a checkpoint that should hold up_blocks but does not is refused
+  PASS  trainable UNet tensors in natural order = the order _apply_ema_shadow rebuilds
+  PASS  resuming an unfrozen-up_blocks checkpoint without the option is refused  [/tmp/backbone_izsyh_7_/unfrozen_ck.pt was trained with unet_unfreeze_up_blocks=True, this run has Fa]
+  PASS  checkpoint holds the unfrozen up_blocks and nothing else of the UNet  [['best_sampled', 'best_val', 'cfg', 'composer', 'controlnet', 'ema', 'epoch', 'history', 'lr_sched', 'metrics', 'opt', 'pretrained_model', 'slc', 'unc_head', 'unet_lora', 'unet_unfrozen']]
+  PASS  an epoch logs the anchor and NLL terms only (the others are gone)  [['train_anchor', 'train_nll', 'train_recon', 'train_total']]
+  PASS  unfrozen up_blocks are gradient-clipped with the other trainable params
+  PASS  --lr_origin_epoch 1: a resume at epoch 51 continues the uninterrupted cosine  [0.5642 vs 0.5642]
+  PASS  ...while a plain resume restarts it (the old behaviour, still the default)  [0.0400 vs 0.5642]
+shared-cache temp file names
+  PASS  temp name carries the pid and keeps the extension  [.tmpsg003-120353.npz]
+  PASS  same pid on two nodes -> two different temp files  [.tmpsg042-120353.npz .tmpsg043-120353.npz]
+  PASS  a cache write leaves one entry and no temp file  [left [], saved ['Town01_000001.npz']]
+known-region blend (compositional sampler + second sampled score)
+  PASS  blend 0: the latents themselves, no random numbers drawn
+  PASS  last step, blend 1: known cells = the coarse latents exactly
+  PASS  ...hole cells left to the sampler
+  PASS  soft mask 0.5 -> halfway (feathered seam)
+  PASS  intermediate step: anchor re-noised to the NEXT timestep
+  PASS  _run_sample and trainer.sample take known_blend, default 0
+  PASS  sampled_eval_known_blend is off by default
+  PASS  off: one sampler call per batch, no _kb keys
+  PASS  on: the standard score is IDENTICAL (best.pt unaffected)  [{'sampled_psnr': (20.45339584350586, 20.45339584350586), 'sampled_vggp': (0.15106969326734543, 0.15106969326734543), 'sampled_sharp': (1.0753512978553772, 1.0753512978553772), 'sampled_psnr_std': (20.40772533416748, 20.40772533416748), 'sampled_vggp_std': (0.15205514430999756, 0.15205514430999756), 'sampled_sharp_std': (1.0967237949371338, 1.0967237949371338), 'sampled_psnr_large': (20.49906635284424, 20.49906635284424), 'sampled_vggp_large': (0.1500842422246933, 0.1500842422246933), 'sampled_sharp_large': (1.0539788007736206, 1.0539788007736206)}]
+  PASS  on: a second, blended call per batch
+  PASS  on: _kb scores and the coarse render's PSNR are logged
+  PASS  on: blended PSNR beats plain where the coarse render is right  [106.02 vs 20.45]
+sbatch required-file lists
+  PASS  pipeline2_amodal_eval.sbatch: all 6 required files exist  [missing []]
+  PASS  pipeline2_amodal_eval.sbatch: all 2 required files exist  [missing []]
+  PASS  pipeline2_amodal_lift.sbatch: all 8 required files exist  [missing []]
+  PASS  pipeline2_compositional.sbatch: all 17 required files exist  [missing []]
+  PASS  pipeline2_controlnet.sbatch: all 2 required files exist  [missing []]
+  PASS  pipeline2_cut_check.sbatch: all 8 required files exist  [missing []]
+  PASS  pipeline2_depth_finetune.sbatch: all 2 required files exist  [missing []]
+  PASS  pipeline2_epsdiag.sbatch: all 5 required files exist  [missing []]
+  PASS  pipeline2_estgeo_precompute.sbatch: all 7 required files exist  [missing []]
+  PASS  pipeline2_geometry_diag.sbatch: all 7 required files exist  [missing []]
+  PASS  pipeline2_provenance.sbatch: all 8 required files exist  [missing []]
+  PASS  pipeline2_real_photos.sbatch: all 5 required files exist  [missing []]
+  PASS  pipeline2_sweep.sbatch: all 5 required files exist  [missing []]
+  PASS  pipeline2_viewcrafter.sbatch: all 6 required files exist  [missing []]
+  PASS  found the required-file loops  [14]
+
+all backend smoke tests passed
+====================================
+quarantine: moved 0, already there 291, not found 0 (carla_data_v4_quarantine.tsv -> /scratch/vshonnav/deepcamera/carla_data_v4/_quarantine)
+== carla_data_v4 summary ==
+15045 finished samples | per town {'Town01': 3252, 'Town02': 792, 'Town03': 3246, 'Town04': 3253, 'Town05': 1280, 'Town10HD': 3222}
+turns >= 40 deg: 3685 ({'Town01': 777, 'Town02': 230, 'Town03': 806, 'Town04': 795, 'Town05': 298, 'Town10HD': 779})
+===========================
+== disk usage check ==
+Filesystem      Size  Used Avail Use% Mounted on
+beegfs_nodev    3.7P  3.2P  534T  86% /scratch
+23G	/scratch/vshonnav/deepcamera/checkpoints_comp_v4
+======================
+== pre-flight (3 steps, persistent data, no checkpointing) ==
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Actor crops: WHOLE (the actor alone over its whole box, completed where hidden; 4 channels)
+[INFO] Actor-focused training: loss weight x5 on actor cells | one actor's box blanked in the ControlNet image on 50% of rows
+[INFO] Grounded tokens: ON | token grid 4 (n_tok_actor 16) | max_actors 24
+[INFO] Matched ablation: none
+[INFO] Amodal front-end: ON | completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt (hash f452519c34, val {"examples": 372, "hidden_px": 75063, "iou_hidden": 0.6906, "precision": 0.7936, "recall": 0.8418, "psnr_hidden": 20.875, "psnr_hidden_flat": 18.851, "psnr_hidden_grey": 12.915, "epoch": 17}) | coarse cache key v7acf452519c34
+[INFO] Source geometry: ground truth (CARLA depth / labels / instances)
+[WARNING] [RANK 0] Detected kernel version 4.18.0, which is below the recommended minimum of 5.5.0; this can cause the process to hang. It is recommended to upgrade the kernel to the minimum version or higher.
+[INFO] Loading frozen SD from 'stable-diffusion-v1-5/stable-diffusion-v1-5' ...
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Grounded actor tokens: region-masked cross-attention on 46 attention layers | token grid 4 (subgrid True) | dilate 0.15 | max_actors 24
+[INFO] Gradient clipping: the generator and the uncertainty head clipped separately (SLConfig.clip_heads_separately)
+[INFO] ControlNet-parity switches: cfg_null_image=True w_recon=0.03 anchor_weight_norm=True | min_snr_gamma=0.0 ema_decay=0.9995 lr_schedule=cn
+[INFO] Dataset [train]: 12973 samples | by town {'Town01': 3252, 'Town03': 3246, 'Town04': 3253, 'Town10HD': 3222}
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] EMA enabled (decay=0.9995) over 1067 trainable tensors
+[INFO] CompositionalTrainer | device=cuda | mp=bf16 | train=12973 val=792
+[INFO] Trainable: 913.9M (ControlNet + composer + unc head + 25.5M UNet LoRA + 510.8M unfrozen UNet up_blocks @ lr=1e-05)
+[INFO] Coarse cache: ENABLED at /scratch/vshonnav/deepcamera/coarse_cache_v4data (v7acf452519c34, 13765 already cached)
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] --init_from /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift/best.pt (epoch 75): EMA shadow (1067 tensors); 2 grown tensor(s): composer.asset_encoder.cell_embed (4, 256)->(16, 256), composer.asset_encoder.cnn.0.0.weight (32, 3, 3, 3)->(32, 4, 3, 3)
+[INFO] Training to 1 epochs [SMOKE: 3 steps, 1 epoch, no checkpoint]
+[INFO] LR schedule: cn | base_lr=9.00e-05 | warmup=0 steps | 1081 steps over epochs 1-1 | floor=9.00e-06  (per-batch)
+[INFO] 
+============================================================
+Epoch 1/1
+[INFO] amodal completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt (hash f452519c34) on cuda | val hidden IoU 0.6906
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/1081] total=0.0413 anch=0.0401 recon=0.3204 nll=-0.1674
+[INFO]   [smoke] stopping train_epoch after 3 batches
+[INFO]   Timing: 0.52 min/epoch | 0.20 min training steps | 0.06 min blocked on batch building (prefetch on) | peak GPU mem 42.4 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0782 w=1.000  duty=3/3     share= 86.5%
+[INFO]     recon   raw=   0.3119 w=0.030  duty=3/3     share= 10.4%
+[INFO]     nll     raw=  -0.1674 w=0.050  duty=1/3     share=  3.1%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.0899  probes=1    share= 95.1%
+[INFO]     nll      |g|=   0.0140  probes=1    share=  4.9%
+[INFO]     pre-clip total norm mean 0.097 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   sampled eval: 8 fixed + 8 largest-turn val samples (|yaw| 60.5-63.0 deg)
+[INFO]   train loss=0.0847 (anchor=0.0782 recon=0.3119 nll=-0.0558)
+[INFO]   val anchor=0.0825 psnr_x0_lowt=27.95 | lr=9.000e-05
+  *** SAMPLED (the metric that matters): psnr=18.44 dB  vgg_percep=1.9368  sharp=1.090  (cfg=3.0, 20 steps, EMA weights)
+      by turn size: std vggp=1.6515 sharp=0.976 | LARGE vggp=2.2220 sharp=1.203 psnr=15.79
+[INFO]   (sample grid rendered with classifier-free guidance scale=3.0)
+[INFO]   sample grid: /tmp/preflight.1571667/samples/epoch_0001.png (src | coarse | gen | tgt | uncertainty)
+[INFO] [smoke] PREFLIGHT_OK steps=3 epoch=1: train + val batches + a sample grid ran clean. NOT checkpointed. Exiting.
+== pre-flight passed (PREFLIGHT_OK seen) ==
+Staging to /tmp/vshonnav.1571667 ...
+  staged 162012 files from /scratch/vshonnav/deepcamera/coarse_cache_v4data (12 streams, rc=0): Sun Nov 15 06:08:15 MST 2026
+  staged 153377 files from /scratch/vshonnav/deepcamera/carla_data_v4 (12 streams, rc=0): Sun Nov 15 06:22:22 MST 2026
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda2       335G   66G  270G  20% /tmp
+Staging done: Sun Nov 15 06:22:22 MST 2026
+==========================================
+Job ID     : 1571667
+Node       : sg003
+GPU        : 0
+Start time : Sun Nov 15 06:22:22 MST 2026
+Data dir   : /tmp/vshonnav.1571667/carla_data
+Checkpoint : /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw4_ab50_ft
+==========================================
+Training finished: Sun Nov 15 13:22:19 MST 2026
+Syncing cache back to persistent storage ...
+Cache sync done: Sun Nov 15 13:22:29 MST 2026

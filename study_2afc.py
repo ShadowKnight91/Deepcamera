@@ -23,7 +23,9 @@ Subcommands
   serve     Here. Serves the online page from this PC and saves each finished
             session in results/ (pilots in pilots/). With --tunnel it also
             opens a temporary Cloudflare link (cloudflared, no account) and
-            prints the link to send. It stops serving new sessions at the
+            prints the link to send once it answers from the internet; a
+            tunnel whose link never answers, or stops answering, is
+            replaced by a new one (a new link). It stops serving new sessions at the
             close (the end of 21 Dec 2026, this PC's time) or at 40 included
             sessions. It keeps taking answers from sessions under way for
             24 h after that.
@@ -1351,24 +1353,58 @@ def _find_cloudflared(given=None):
 
 
 class _Tunnel:
-    """cloudflared's quick tunnel (no account) to the local server, restarted
-    if it stops. Each start gives a new address: the link is printed and
-    written to link.txt every time."""
+    """cloudflared's quick tunnel (no account) to the local server. Each start
+    gives a new address, and Cloudflare can take minutes to publish one, or
+    never publish it (16 Dec: one address was never published, the next
+    answered after 3.5 minutes). So a new address becomes the link to send
+    only once it answers from the internet; one that does not answer within
+    WAIT_S is dropped for a new tunnel, and so is a working link that misses
+    FAILS checks in a row. The working link is printed and written to
+    link.txt each time; while there is none, link.txt says so."""
 
-    def __init__(self, exe, port, token, out_dir, log=print):
+    WAIT_S, POLL_S = 480.0, 5.0     # a new address must answer within 8 minutes
+    CHECK_S, FAILS = 120.0, 5       # then it is checked every 2 minutes
+    RESTART_S = 15.0
+
+    def __init__(self, exe, port, token, out_dir, log=print, probe=None, timing=None):
         import threading
         self.exe, self.port, self.token, self.out_dir, self.log = exe, port, token, out_dir, log
-        self.proc, self.stopping, self.link = None, False, None
+        self.probe = probe or self._ping
+        for k, v in (timing or {}).items():
+            setattr(self, k, v)
+        self.proc, self.stopping, self.link, self.announced = None, False, None, False
+        self.gen, self.replacing = 0, False
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
+
+    @staticmethod
+    def _ping(link):
+        import urllib.request
+        try:
+            with urllib.request.urlopen(link + "ping", timeout=10) as r:
+                return r.read() == b"ok"
+        except Exception:
+            return False
+
+    @staticmethod
+    def _span(s):
+        return "%d minutes" % round(s / 60) if s >= 60 else "%g s" % s
+
+    def _write_link(self, text):
+        (Path(self.out_dir) / "link.txt").write_text(text + "\n", encoding="ascii")
 
     def _run(self):
         import re
         import subprocess
+        import threading
         pat = re.compile(r"https://[a-z0-9]+(?:-[a-z0-9]+)+\.trycloudflare\.com")
+        cmd = list(self.exe) if isinstance(self.exe, (list, tuple)) else [self.exe]
         while not self.stopping:
+            self._write_link("(no working link yet: a tunnel is starting; see the server window)")
+            self.gen += 1
+            self.replacing = False
             self.proc = subprocess.Popen(
-                [self.exe, "tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:%d" % self.port],
+                cmd + ["tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:%d" % self.port],
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                 errors="replace")
             got, head = None, []
@@ -1378,41 +1414,64 @@ class _Tunnel:
                     m = pat.search(line)
                     if m:
                         got = m.group(0) + "/" + self.token + "/"
-                        self._announce(got)
+                        self.log("\nNew tunnel address: %s\n  waiting until it answers from the "
+                                 "internet before it is the link to send (Cloudflare can take a "
+                                 "few minutes) ..." % got)
+                        threading.Thread(target=self._watch, args=(self.gen, self.proc, got),
+                                         daemon=True).start()
             rc = self.proc.wait()
             if self.stopping:
                 break
-            self.log("\nThe tunnel stopped (cloudflared exit %s). A new one starts in 15 s, and "
-                     "THE LINK WILL CHANGE: send the new one to people who have not finished."
-                     % rc)
-            if got is None:
-                self.log("cloudflared said:\n  " + "\n  ".join(head[-12:]))
-            time.sleep(15)
+            had = self.link is not None
+            self.link = None
+            if not self.replacing:
+                self.log("\nThe tunnel stopped (cloudflared exit %s). A new one starts in %s%s"
+                         % (rc, self._span(self.RESTART_S),
+                            ", and THE LINK WILL CHANGE: send the new one to people who have "
+                            "not finished." if had else "."))
+                if got is None:
+                    self.log("cloudflared said:\n  " + "\n  ".join(head[-12:]))
+            time.sleep(self.RESTART_S)
+
+    def _watch(self, gen, proc, link):
+        live = lambda: gen == self.gen and not self.stopping and proc.poll() is None
+        t_end = time.monotonic() + self.WAIT_S
+        while live() and not self.probe(link):
+            if time.monotonic() >= t_end:
+                if live():
+                    self.log("  it did not answer within %s (Cloudflare did not publish it): "
+                             "starting a new tunnel." % self._span(self.WAIT_S))
+                    self.replacing = True
+                    proc.terminate()
+                return
+            time.sleep(self.POLL_S)
+        if not live():
+            return
+        self._announce(link)
+        fails = 0
+        while True:
+            time.sleep(self.CHECK_S)
+            if not live():
+                return
+            fails = 0 if self.probe(link) else fails + 1
+            if fails >= self.FAILS:
+                if live():
+                    self.log("\nThe link stopped answering (%d checks in a row): starting a new "
+                             "tunnel. THE LINK WILL CHANGE: send the new one to people who have "
+                             "not finished." % fails)
+                    self.replacing = True
+                    proc.terminate()
+                return
 
     def _announce(self, link):
-        import threading
-        self.link = link
-        (Path(self.out_dir) / "link.txt").write_text(link + "\n", encoding="ascii")
-        self.log("\n" + "=" * 78 + "\n  SEND THIS LINK:  %s\n  Try it yourself first with "
-                 "#pilot at the end (a pilot is never counted).\n  Also saved in %s\n" % (
-                     link, Path(self.out_dir) / "link.txt") + "=" * 78)
-        threading.Thread(target=self._probe, args=(link,), daemon=True).start()
-
-    def _probe(self, link):
-        import urllib.request
-        time.sleep(5)
-        for _ in range(24):
-            if self.link != link or self.stopping:
-                return
-            try:
-                with urllib.request.urlopen(link + "ping", timeout=10) as r:
-                    if r.read() == b"ok":
-                        self.log("  checked: the link works from the internet.")
-                        return
-            except Exception:
-                pass
-            time.sleep(5)
-        self.log("  the link did not answer within 2 minutes; open it yourself before sending it.")
+        again = self.announced
+        self.link, self.announced = link, True
+        self._write_link(link)
+        self.log("\n" + "=" * 78 + "\n  SEND THIS LINK:  %s\n  checked: it works from the "
+                 "internet.%s\n  Try it yourself first with #pilot at the end (a pilot is never "
+                 "counted).\n  Also saved in %s\n" % (
+                     link, "\n  It REPLACES the earlier link: send it to people who have not "
+                     "finished." if again else "", Path(self.out_dir) / "link.txt") + "=" * 78)
 
     def stop(self):
         self.stopping = True
@@ -1860,6 +1919,47 @@ def selftest(work):
           and len(list((imp / "results").glob("*.json"))) == 2,
           "codes inside messages, wrapped or not, import once")
     check(_counts(key, [imp / "results"])[0] == 2, "imported sessions read like the others")
+
+    print("9. the tunnel (a stand-in cloudflared, no internet)")
+    fake = work / "fake_cloudflared.py"
+    fake.write_text("import os, time\nprint('INF |  https://fake-%d-tunnel.trycloudflare.com  |' "
+                    "% os.getpid(), flush=True)\ntime.sleep(120)\n", encoding="utf-8")
+    tdir = work / "tunnel"
+    tdir.mkdir()
+    seen, dead, tlog = [], set(), []
+
+    def probe(link):                     # the first address never answers
+        if link not in seen:
+            seen.append(link)
+        return link != seen[0] and link not in dead
+
+    def until(cond, secs=60):
+        t_end = time.monotonic() + secs
+        while time.monotonic() < t_end:
+            if cond():
+                return True
+            time.sleep(0.05)
+        return False
+
+    lt = _Tunnel([sys.executable, str(fake)], 1, "TOKENtok1", tdir, log=tlog.append, probe=probe,
+                 timing={"WAIT_S": 1.5, "POLL_S": 0.05, "CHECK_S": 0.2, "FAILS": 2,
+                         "RESTART_S": 0.1})
+    link_txt = lambda: (tdir / "link.txt").read_text(encoding="ascii").strip()
+    banners = lambda: [ln for ln in tlog if "SEND THIS LINK" in ln]
+    ok1 = until(lambda: len(seen) >= 2 and lt.link == seen[1])
+    check(ok1 and link_txt() == seen[1] and seen[0] != seen[1]
+          and all(s.endswith("/TOKENtok1/") for s in seen)
+          and any("did not answer within" in ln for ln in tlog)
+          and len(banners()) == 1 and seen[1] in banners()[0] and "REPLACES" not in banners()[0],
+          "an address that never answers is dropped; the next is announced once it answers")
+    dead.add(seen[1])
+    ok2 = until(lambda: len(seen) >= 3 and lt.link == seen[2])
+    check(ok2 and link_txt() == seen[2] and any("stopped answering" in ln for ln in tlog)
+          and len(banners()) == 2 and seen[2] in banners()[1] and "REPLACES" in banners()[1],
+          "a link that stops answering is replaced, and the new one sent as a replacement")
+    last = lt.proc
+    lt.stop()
+    check(until(lambda: last.poll() is not None, 20), "stopping the server ends cloudflared")
     print("selftest: %d checks passed; placeholder pages %s and %s" % (
         n_ok[0], work / "build" / "street_study.html", work / "build" / "street_study_online.html"))
 

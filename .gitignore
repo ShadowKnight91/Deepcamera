@@ -20,7 +20,29 @@ depth_ft/
 # A real street photo with identifiable people: research use only, kept out of git
 # (also out of a future public code release). The v8 progress deck shows it on slide 8.
 real_photos/
+# Cityscapes (licence: no redistribution) and the stereo pairs made from it
+leftImg8bit_trainvaltest/
+rightImg8bit_trainvaltest/
+camera_trainvaltest/
+real_stereo/
+# nuScenes (CC BY-NC-SA 4.0, non-commercial; registration needed): not redistributed
+nuscenes/
+nuscenes*.zip
+# The human study (study_2afc.py): nuScenes crops, the page that holds them, and
+# the participants' answers. Research use only: never in git or on the web.
+study_2afc/
+study_2afc_src.tar
 SceneLift_Progress_Report_v8.pptx
+SceneLift_Progress_Report_v9.pptx
 
 # Office lock files
 ~$*
+
+# Local archive of retired code, backups and outputs (not for git)
+_archive/
+
+# Third-party datasets downloaded into the tree (research use; not for git)
+Crowd_Counting/
+
+# The Claude app's local lock file
+.claude/scheduled_tasks.lock

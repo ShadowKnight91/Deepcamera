@@ -1,0 +1,20 @@
+[INFO] Compute device: cuda (NVIDIA GeForce RTX 4080 SUPER, torch 2.11.0+cu128)
+[INFO] compare_amodal: 3781 actors present in all 2 runs; CIs resample whole camera positions
+[INFO]   eval_val_method.json - eval_val_cn.json | all     observed PSNR +0.101 [+0.052, +0.150]* (n=3745, 778 frames, 101 positions) | VGG gain +0.009 [+0.006, +0.012] (n=3608) | LF +0.237 [+0.151, +0.325]*
+[INFO]   eval_val_method.json - eval_val_cn.json | all     occluded PSNR +0.219 [+0.067, +0.379]* (n=777, 474 frames, 99 positions) | VGG gain +0.012 [-0.001, +0.026] (n=386) | LF +0.517 [+0.218, +0.811]*
+[INFO]   eval_val_method.json - eval_val_cn.json | all     unseen   PSNR -0.008 [-0.108, +0.086]  (n=1946, 745 frames, 101 positions) | VGG gain +0.007 [+0.000, +0.014] (n=1022) | LF +0.232 [+0.086, +0.377]*
+[INFO]   eval_val_method.json - eval_val_cn.json | all     occluded_strict PSNR +0.219 [+0.024, +0.412]* (n=622, 386 frames, 98 positions) | VGG gain +0.013 [-0.001, +0.028] (n=360) | LF +0.569 [+0.225, +0.929]*
+[INFO]   eval_val_method.json - eval_val_cn.json | person  observed PSNR +0.165 [+0.102, +0.230]* (n=2024, 690 frames, 101 positions) | VGG gain +0.012 [+0.008, +0.016] (n=1927) | LF +0.260 [+0.142, +0.380]*
+[INFO]   eval_val_method.json - eval_val_cn.json | person  occluded PSNR +0.292 [+0.064, +0.537]* (n=256, 207 frames, 84 positions) | VGG gain +0.029 [+0.008, +0.049] (n=86) | LF +0.347 [-0.121, +0.850] 
+[INFO]   eval_val_method.json - eval_val_cn.json | person  unseen   PSNR +0.046 [-0.068, +0.166]  (n=690, 428 frames, 99 positions) | VGG gain +0.017 [+0.003, +0.032] (n=144) | LF +0.286 [+0.116, +0.455]*
+[INFO]   eval_val_method.json - eval_val_cn.json | person  occluded_strict PSNR +0.291 [-0.017, +0.588]  (n=166, 144 frames, 72 positions) | VGG gain +0.032 [+0.011, +0.054] (n=77) | LF +0.299 [-0.355, +1.006] 
+[INFO]   eval_val_method.json - eval_val_cn.json | vehicle observed PSNR +0.024 [-0.051, +0.102]  (n=1721, 625 frames, 100 positions) | VGG gain +0.006 [+0.002, +0.010] (n=1681) | LF +0.210 [+0.079, +0.348]*
+[INFO]   eval_val_method.json - eval_val_cn.json | vehicle occluded PSNR +0.183 [-0.032, +0.388]  (n=521, 344 frames, 92 positions) | VGG gain +0.008 [-0.010, +0.024] (n=300) | LF +0.600 [+0.208, +0.983]*
+[INFO]   eval_val_method.json - eval_val_cn.json | vehicle unseen   PSNR -0.038 [-0.180, +0.095]  (n=1256, 602 frames, 100 positions) | VGG gain +0.006 [-0.002, +0.013] (n=878) | LF +0.201 [+0.003, +0.396]*
+[INFO]   eval_val_method.json - eval_val_cn.json | vehicle occluded_strict PSNR +0.192 [-0.075, +0.444]  (n=456, 298 frames, 91 positions) | VGG gain +0.008 [-0.010, +0.026] (n=283) | LF +0.667 [+0.242, +1.094]*
+[INFO]   eval_val_method.json - eval_val_cn.json | person_hid20 observed PSNR +0.129 [-0.121, +0.404]  (n=145, 123 frames, 61 positions) | VGG gain +0.012 [-0.006, +0.030] (n=127) | LF +0.112 [-0.406, +0.715] 
+[INFO]   eval_val_method.json - eval_val_cn.json | person_hid20 occluded PSNR +0.409 [+0.065, +0.768]* (n=121, 107 frames, 56 positions) | VGG gain +0.038 [+0.015, +0.064] (n=73) | LF +0.368 [-0.315, +1.122] 
+[INFO]   eval_val_method.json - eval_val_cn.json | person_hid20 unseen   PSNR +0.638 [+0.266, +1.010]* (n=44, 41 frames, 30 positions) | VGG gain +0.050 [-0.031, +0.130] (n=4) | LF +0.908 [-0.091, +1.787] 
+[INFO]   eval_val_method.json - eval_val_cn.json | person_hid20 occluded_strict PSNR +0.380 [+0.039, +0.734]* (n=119, 105 frames, 55 positions) | VGG gain +0.038 [+0.016, +0.064] (n=72) | LF +0.396 [-0.303, +1.162] 
+[INFO]   eval_val_method.json - eval_val_cn.json | REVEAL (revealed part of a person, occluders removed) PSNR +0.162 [-0.138, +0.438] | LF +0.026 [-0.345, +0.429] (n=126, 64 positions)
+[INFO] Wrote report/inputs/local_1115_sprint2/B/compare_val.json

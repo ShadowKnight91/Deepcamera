@@ -160,6 +160,14 @@ DATA_DIR=$PROJECT_DIR/carla_data_v4
 # (all, person and heavily_occluded passing Holm) and no val-rule row has A2
 # m8 ahead. Result (2026-12-13): holds; F1 m8 is ahead on every rule row, per
 # actor +0.14 [+0.11, +0.18].
+# ADDENDUM, PEOPLE KEPT (drafted 2026-12-17 before any of its fresh-town
+# numbers existed; it runs only once the user declares it: new_weekly_plan.txt
+# "FRESH-TOWN PEOPLE KEPT"). FRESH_DECLARED=<that date>, PED_DETECT=1,
+# RESULTS_SUFFIX=people: A1 and A2 at EVAL_SEED 0, 1, 2. No view is saved
+# (SAVE_VIEWS is refused on the fresh town). PRIMARY: A1 - A2 ped_kept, the
+# share of the people the detector finds in the real target that it still
+# finds in the view, on the merged seeds; it holds if the seed-aware 95%
+# interval is above 0, with heavily_occluded Holm-corrected with it.
 SPLIT="${SPLIT:-val}"
 CI_ARGS=()
 case "$SPLIT" in
@@ -169,7 +177,8 @@ case "$SPLIT" in
         DATA_DIR=$PROJECT_DIR/carla_data_fresh
         CI_ARGS=(--ci_unit position)          # declared 9 Nov: a missing camera position is an error
         FIGURES="${FIGURES:-0}"; SWEEP="${SWEEP:-0}"; GALLERY="${GALLERY:-0}"; INSPECT="${INSPECT:-0}"
-        for v in FIGURES SWEEP GALLERY INSPECT STEPPED KNOWN_BLEND TTF_STEPS; do
+        # SAVE_VIEWS too (17 Dec): the blind rule writes no fresh-town image.
+        for v in FIGURES SWEEP GALLERY INSPECT STEPPED KNOWN_BLEND TTF_STEPS SAVE_VIEWS; do
             [ "${!v:-0}" = "0" ] || { echo "SPLIT=fresh scores the declared rows only: $v must be 0, got '${!v}'" >&2; exit 1; }
         done
         ;;
@@ -459,6 +468,20 @@ if [ -n "$RESULTS_SUFFIX" ]; then
     esac
     RESULTS_ROOT=${RESULTS_ROOT}_${RESULTS_SUFFIX}
 fi
+# SAVE_VIEWS=1 (16 Dec 2026): eval_all also writes every scored image (view,
+# target, coarse, the band's rows as scored) and the actor boxes under
+# <results>/<backend>/views, for view_gallery and offline checks (~0.8 MB a
+# frame). PED_DETECT=1: the 1 Dec person detector (ped_check's) on the target,
+# the view and the coarse render; each scored person gets ped_tgt / ped_model /
+# ped_coarse and compare a ped_kept row. Its weights must already be in
+# TORCH_HOME (fetch them once on a login node). Neither changes a generated
+# pixel or an existing number; both default to 0, as every earlier run.
+SAVE_VIEWS="${SAVE_VIEWS:-0}"
+PED_DETECT="${PED_DETECT:-0}"
+case "$SAVE_VIEWS:$PED_DETECT" in
+    0:0|0:1|1:0|1:1) ;;
+    *) echo "SAVE_VIEWS and PED_DETECT must be 0 or 1, got '$SAVE_VIEWS' / '$PED_DETECT'" >&2; exit 1 ;;
+esac
 # FIGURES=0 skips export_views / orbit / edit_scene in every backend; SWEEP=0
 # skips the inference-knob sweep. Both on by default, as before.
 FIGURES="${FIGURES:-1}"
@@ -612,7 +635,7 @@ split_backend () {
 run_backend () {
     local BACKEND="$1"
     local OUT_DIR RESULTS SRC_CKPT CKPT BASE AG FUSE="" FUSE_MODE="" SCENE_DIR="" SCENE_SRC="" SCENE_CKPT=""
-    local -a AG_ARGS=() FUSE_ARGS=()
+    local -a AG_ARGS=() FUSE_ARGS=() VIEW_ARGS=()
     # The checkpoint dir comes from the BASE name; results go under the full
     # (alias) name. AG_ARGS reaches eval_all and every figure command.
     split_backend "$BACKEND"; BASE=$BK_BASE; AG=$BK_AG
@@ -650,6 +673,8 @@ run_backend () {
     esac
     RESULTS=$RESULTS_ROOT/$BACKEND
     mkdir -p "$RESULTS"
+    if [ "$SAVE_VIEWS" = "1" ]; then VIEW_ARGS+=(--save_views "$RESULTS/views"); fi
+    if [ "$PED_DETECT" = "1" ]; then VIEW_ARGS+=(--ped_detect); fi
 
     echo ""
     echo "############################################################"
@@ -812,6 +837,7 @@ PY
         ${MEAN_ARGS[@]+"${MEAN_ARGS[@]}"} \
         ${AG_ARGS[@]+"${AG_ARGS[@]}"} ${GEO_ARGS[@]+"${GEO_ARGS[@]}"} \
         ${PD_ARGS[@]+"${PD_ARGS[@]}"} ${FUSE_ARGS[@]+"${FUSE_ARGS[@]}"} \
+        ${VIEW_ARGS[@]+"${VIEW_ARGS[@]}"} \
         --out_provenance "$RESULTS/provenance_eval.json" \
         --out_identity "$RESULTS/identity_eval.json" || {
         echo "FATAL($BACKEND): eval_all failed" >&2

@@ -161,6 +161,1484 @@ TARGET VENUES  (dates move: check the official sites monthly)
         (ControlNet led the whole image there), chosen on val, and tested
         on Town15 under new declarations (its 3rd and 4th uses, 10 and 11
         Dec). "Nothing changed after the first score" holds for C1 only.
+      - 13 Dec late: the paper session wrote DRAFT 3 from this list
+        (main.tex, refs.bib, paper_outline.md). Checked here: Table I
+        matches the JSONs, the fusion text matches the code (grow 2
+        cells, 5x5 soft edge), all four Town15 tests in order, no IRB
+        claim. Not committed; not compiled (no TeX on this PC); about
+        6.3 pages by estimate, cut order and open TODOs in the outline.
+    - 15 Dec: study check (analyse without --final): 6 finished sessions,
+      every file valid, 1 excluded (more than 1 of 6 attention checks
+      failed), 5 included; 8 more needed for 13. The user says 6 friends
+      took part, so W7MBRFAV (13 Dec 11:59) counts as a participant.
+      serve --tunnel running since 14 Dec 23:50. Found a git repo inside
+      study_2afc/ made outside Claude (13 Dec 19:44; 548 files staged
+      incl. key.json, serve_token.txt and the crops; no commits; remote =
+      bare https://github.com, so nothing pushed); asked the user to
+      delete it.
+    - 16 Dec: the advisor deck v9 was remade for the whole project (same
+      15 slides; local only, git-ignored). Height question answered: no new
+      height capture before 1 Mar (the lead over ControlNet is flat across
+      lift and shrinks against Flash3D and GEN3C as the move grows; flat
+      billboards; body meshes failed 16 Nov). If a capture: a new untouched
+      test town at the current ranges, after the January draft (user
+      undecided).
+    - 16 Dec night: after a PC restart the study link failed. Cloudflare
+      never published the new quick-tunnel address (no record at its own
+      nameservers, edge error 1016; the tunnel itself was connected and got
+      0 requests). Fixed by restarting only cloudflared: the next address
+      answered after about 3.5 min. Every restart gives a new address, so
+      earlier links are dead: send the new one. study_2afc.py's tunnel now
+      shows a link only once it answers, drops an address silent for 8 min
+      and replaces a link that misses 5 checks (selftest 59/59). The server
+      started 22:39 runs the old code until its next start. The stray git
+      repo in study_2afc/ is still there (no commits, remote github.com).
+    - 16-17 Dec, after the strict review (user: do points 1, 2, 4 and 5
+      now). Point 3, compute: the user asked whether we can say the gain
+      outweighs the cost. Answer: no. A mean of two samples (the same 2x
+      denoiser cost) added +0.59 dB to the whole image locally (32 val
+      scenes, older checkpoint), against F1's +0.057. The paper claims C1
+      at equal compute (A1 vs CN, one pass each) and states F1's 2x cost.
+      Point 5 went to the paper session as a brief: missing references,
+      compute wording, Flash3D's 15 epochs and 384 px, Town15's occlusion
+      selection and its four uses in order, the Cityscapes failure, the
+      vertical range, C3 held until (c) below, the study not evidence for
+      C1, plainer words.
+      BUILT (no generated pixel or old number changes):
+        - eval_all --save_views DIR: view / target / coarse PNGs and the
+          actor boxes per sample (sbatch SAVE_VIEWS=1).
+        - eval_all --ped_detect: the 1 Dec detector on target, view and
+          coarse; each scored person gets ped_tgt / ped_model / ped_coarse
+          (sbatch PED_DETECT=1). compare gets a ped_kept row, and every
+          actor_cluster cell now carries mean_a / mean_b.
+        - view_gallery: crops from saved views by a declared random rule.
+        - real_stereo: with KEEP_SEEN every external gets "<name>+seen".
+        - Tests: selftest 36/37 and test_provenance_stats 57 FAIL, the same
+          sets as HEAD (Windows dry runs, the 'vae' stand-in); the new
+          checks pass. The other 9 test files exit 0; contracts 55 OK;
+          sbatch dry run 26/26; a 3-frame local smoke (view_gallery crops
+          land on the people).
+      DECLARED 17 Dec, before any result:
+        (a) CARLA people measure, EXPLORATORY: val (Town02, 792 views),
+            estimated geometry, seed 0, one sample, provdec_obj_v1 (the
+            10 Dec settings). Detector: the 1 Dec one (Faster R-CNN v2,
+            COCO person, score >= 0.5, boxes >= 16 px tall, IoU >= 0.5,
+            one to one). Reference: the scored people it finds in the
+            real target. Row ped_kept: the share it still finds in the
+            view, A - B per person, 95% interval over camera positions.
+            A1 - A2 and F1 - A2 (F1 - A1 reported): ahead if the interval
+            is above 0, tie if it spans 0, ControlNet ahead if below.
+            Reported beside: each level, the coarse render's, the target
+            find rate. Integrity: each backend equals the 10 Dec val runs
+            (the _oa root), every mean difference 0. A test claim would
+            need Town15 and the user's new declaration.
+        (b) Figure rule (view_gallery): people scored by all three runs,
+            target box >= 48 px (and >= 28 px, every scored size), numpy
+            default_rng(0), the first 40, every pick shown in drawn order;
+            columns target | coarse | ControlNet | SceneLift | SceneLift-F.
+        (c) Real photos, nuScenes tv3 (465 pairs, UniDepth v1 as is,
+            KEEP_SEEN, provdec_obj_v1, seed 0): WB2 and both Flash3Ds in
+            one run, each also +seen. Rows: whole, dis (holes), people,
+            LPIPS, paired over pairs, scenes resampled; ped_check recall
+            and precision against WB2+seen. C3's lead over Flash3D holds
+            at equal input only if WB2+seen beats both Flash3D+seen on
+            whole PSNR and on recall, intervals above 0; otherwise C3 says
+            the copy keeps the people, for any model. Expected before the
+            run: ties on whole, people and recall (about 98% of pixels are
+            shared), Flash3D ahead in the holes (18.69 / 19.17 vs 18.35).
+            Integrity: WB2's rows equal the 1 Dec run (whole 22.99).
+      SOL [you]: the block is in the 17 Dec message (3 val eval jobs + a
+      compare/gallery job; WB2 + Flash3Ds + a ped_check job). Bring back
+      paper_results_v4/val_people and the f3dseen JSONs.
+      RESULT, 17 Dec (val people runs + compare/gallery job; nuScenes
+      job 4398240 + ped_check 4398241):
+        Integrity: A1, A2 and F1 equal the 10 Dec val runs on every row
+        (every difference 0). WB2 equals the 1 Dec run (whole 22.99, holes
+        18.35; Flash3D 18.69 / 19.17; Telea + seen 19.72 / 23.12; recall
+        0.397).
+        (a) CARLA people, exploratory: the detector finds 1,241 of the
+            1,355 scored people in the real target (92%). Kept in the
+            view: ControlNet 46.7%, SceneLift 51.0%, SceneLift-F 49.9%.
+            SceneLift - ControlNet +4.4 points [+1.9, +6.6] (100 camera
+            positions): AHEAD. Heavily occluded +6.3 [+2.3, +9.8].
+            SceneLift-F - ControlNet +3.2 [+1.2, +5.2]: AHEAD.
+            SceneLift-F - SceneLift -1.1 [-2.9, +0.7]: tie. Both refiners
+            lose about half the people the target shows. The coarse
+            render keeps 35.1% of the same 1,241 (read on Sol 17 Dec from
+            ControlNet's identity_eval.json), so both refiners add people
+            back: ControlNet +11.60 points (144 of 1,241), SceneLift
+            +15.95 (198).
+        (b) Crops (h48 pool 690, h28 pool 1,351; 40 each, every pick
+            shown): mostly look-alikes, with a few clear wins each way
+            (a person ControlNet moves or drops; a body ControlNet draws
+            more whole). Mean on the picks: SceneLift - ControlNet +0.32
+            dB (h48), +0.36 (h28). Not a visible win at a glance: use
+            them as an honest typical sample, and let the numbers carry
+            the claim. The labels were doubled (OpenCV's thick outline
+            drifts about 1 px a character): fixed (white on a dark box),
+            selftest as before (36/37, the old 'vae'). Re-made on Sol
+            17 Dec: same 80 picks and means, labels legible (pages in
+            Downloads/val_people). Coarse rate: 35.1%, in (a).
+        (c) nuScenes, equal input (all +seen), whole: WB2 22.99,
+            Flash3D 23.00, Flash3D RE10K 22.97. WB2+seen - Flash3D+seen
+            -0.00 [-0.06, +0.05]; - RE10K+seen +0.02 [-0.03, +0.09]:
+            TIES. Recall 0.397 / 0.392 / 0.392, both -0.005 [-0.014,
+            +0.004]: ties. Holes: Flash3D ahead (-0.34 [-0.75, +0.06];
+            RE10K -0.82 [-1.21, -0.42]). People: ties. LPIPS: WB2+seen
+            better by 0.002 (tiny; intervals below 0). Telea + seen beats
+            all three on the whole image (+0.12 to +0.15) and in the
+            holes. The copy costs Flash3D RE10K 0.62 dB on the whole
+            image (its own render of the seen part beats our warp; RE10K
+            without it, 23.59, is still the best whole image) but gains
+            it +0.25 on people; it helps the CARLA Flash3D (+0.16).
+            Declared reading: C3's lead over Flash3D does NOT hold at
+            equal input, so C3 = the copy keeps the people, for any
+            model. This is what was expected before the run.
+        Sent to the paper session 17 Dec on the user's word, with the
+        exact counts (coarse 435, ControlNet 579, SceneLift-F 619,
+        SceneLift 633 of 1,241) and the source JSON paths.
+        17 Dec, the paper session's update CHECKED here: Fig. 1 =
+        the top of people_h48_p1.png to the pixel (6 picks); the people
+        paragraph, Table II (every row and column) and the real-photo
+        text match the JSONs. One error, sent back: the caption called
+        row 2 a ControlNet win (ControlNet's upper body is faded;
+        SceneLift draws the clearer person, though ControlNet scores
+        20.4 vs 18.5 dB). Draft about 7.5 pages against 6 (its cut plan:
+        about 1.2 pages). Not committed, not compiled.
+    - FRESH-TOWN PEOPLE KEPT, DRAFT 17 Dec (written before any people number
+      on the fresh town exists; it runs ONLY if the user declares it, with
+      FRESH_DECLARED=<that date>; the town's 5th use, and the last planned):
+      - Question: on the untouched town, at one pass each, does SceneLift
+        (A1) keep more of the people a detector finds in the real target
+        than ControlNet (A2)? It turns the 17 Dec validation result (+4.35
+        points [+1.88, +6.60], exploratory) into a declared test.
+      - Data: carla_data_fresh (Town15), 2,447 frames from 194 positions,
+        with the manifest check first. SPLIT=fresh.
+      - Runs: the 1 Dec recipe (estimated geometry, depth_ft, seg_ft, scale
+        0.965, edge 0.02, provdec_obj_v1, each folder's newest checkpoint),
+        one sample, EVAL_SEED 0, 1 and 2; each seed's job scores A1 and A2
+        with PED_DETECT=1. RESULTS_SUFFIX=people; seeds merged into
+        fresh_..._seeds3_people. No image is saved: the job script now
+        refuses SAVE_VIEWS on the fresh town (blind rule).
+      - Detector (fixed 1 Dec in ped_check; the same on validation 17 Dec):
+        torchvision Faster R-CNN ResNet-50 FPN v2, COCO weights; person score
+        >= 0.5, boxes >= 16 px tall, IoU >= 0.5, greedy one to one.
+      - Measure, ped_kept: among the scored people the detector finds in the
+        real target, the share it still finds in the view. On the merged
+        seeds a person's value is the share of the 3 seeds that keep it.
+      - PRIMARY (one test): A1 - A2 ped_kept, all people (cell 'all'), on
+        the merged seeds, seed-aware 95% interval over camera positions
+        (the 7 Dec method). SceneLift ahead if the interval is above 0, ControlNet
+        ahead if below, otherwise a tie.
+      - SECONDARY: heavily occluded people. Claimed only if it passes Holm
+        with the primary (2 tests; p from the seed-aware t, as for C1 on 7
+        Dec). It cannot change the primary's verdict.
+      - REPORTED (no claim rests on them): both levels, the coarse render's
+        level and the target find rate; each seed's own A1 - A2; mostly
+        visible, source-occluded, move-type and crowd strata.
+      - CHECK: A1 and A2 here minus their 3 Dec seeds3 results: every PSNR
+        and per-actor row expected exactly 0 (the 17 Dec validation reruns
+        matched to the bit; the detector only adds fields). Any difference
+        is explained before any result is used.
+      - Expected before the run: about +3 points. The per-actor PSNR lead
+        shrank by about a quarter from validation to this town (+0.43 ->
+        +0.32), and +4.35 shrunk alike is about +3.2: likely above 0, not
+        certain.
+      - Not in this draft: SceneLift-F (this is the equal-compute question),
+        the mean of 8, WB2, Flash3D. A failed job is rerun as is, not
+        changed. Nothing else runs on the fresh town.
+      - Local checks (no fresh-town data on this PC; the fakes read nothing):
+        - test_provenance_stats test_seed_aware_people 3/3: on a merged root
+          ped_kept is the mean of each seed's own difference, its levels the
+          seeds' mean, with a seed-aware interval from each seed's records.
+          The file's 57 known failures are unchanged (Windows job-script
+          dry runs, the 'vae' stand-in). check_contracts 55 OK; bash -n OK.
+        - scratchpad fresh_people_dry.sh 49/49: for seeds 0-2 the manifest
+          check runs first; roots ..._people, ..._seed1_people,
+          ..._seed2_people; A1 and A2 each get --split fresh, carla_data_fresh,
+          --ped_detect, no --save_views, --seed k (none for seed 0), the
+          plain path, the 1 Dec recipe. Refused: no FRESH_DECLARED,
+          SAVE_VIEWS=1, FIGURES=1. Validation still takes SAVE_VIEWS=1.
+        - scratchpad fresh_people_block_dry.sh: 4 submissions, J4 after
+          J1-J3, its wrap body passes bash -n, the date reaches J4, the
+          levels line runs.
+      - Compute: 3 GPU jobs of about 6 h each (10 Dec: A2 ~3 h, F1 ~5 h at
+        twice A1's cost; plus the detector), with the 1-day limit used on 10
+        Dec; then one CPU job.
+      - SOL [you], ONLY once you declare it:
+             1. Upload (WSL):
+                scp /mnt/c/DeepCamera/{pipeline2_provenance.py,pipeline2_provenance.sbatch,test_provenance_stats.py} vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/
+             2. Submit (one paste block; FD = the day you declare):
+                cd /scratch/vshonnav/deepcamera
+                module load mamba/latest && source activate deepcamera
+                grep -c "TTF_STEPS SAVE_VIEWS" pipeline2_provenance.sbatch      # expect 1: the 17 Dec job script is on Sol
+                export FD=2026-12-17                                             # the date you declare it
+                M=compositional_parity_grounded_alift_g4_whole_aw2_ab30; A1=${M}_est_sft; A2=controlnet_alift_est_sft
+                COMMON=SPLIT=fresh,FRESH_DECLARED=$FD,GEOMETRY=estimated,DEPTH_CROSSFIT=/scratch/vshonnav/deepcamera/depth_ft,SEG_CROSSFIT=/scratch/vshonnav/deepcamera/seg_ft,DEPTH_SCALE=0.965,DEPTH_EDGE=0.02,PROV_DECODER=prov_decoder/provdec_obj_v1.pt,FIGURES=0,SWEEP=0,GALLERY=0,INSPECT=0,SAVE_VIEWS=0,PED_DETECT=1,RESULTS_SUFFIX=people,METHOD=$A1
+                J1=$(sbatch --parsable -t 1-00:00:00 --export=ALL,$COMMON,EVAL_SEED=0,BACKENDS="$A1 $A2" pipeline2_provenance.sbatch)
+                J2=$(sbatch --parsable -t 1-00:00:00 --export=ALL,$COMMON,EVAL_SEED=1,BACKENDS="$A1 $A2" pipeline2_provenance.sbatch)
+                J3=$(sbatch --parsable -t 1-00:00:00 --export=ALL,$COMMON,EVAL_SEED=2,BACKENDS="$A1 $A2" pipeline2_provenance.sbatch)
+                J4=$(sbatch --parsable -p public -q public -c 8 --mem=64G -t 0-04:00:00 -o slurm.%j.out --export=ALL,FD=$FD --dependency=afterok:$J1:$J2:$J3 --wrap 'exec 2>&1; export PYTHONUNBUFFERED=1 SCENELIFT_FRESH_DECLARED=$FD LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}; python freeze_manifest.py check --data_dir carla_data_fresh --manifest manifest_fresh.json || exit 1; R=paper_results_v4; M=compositional_parity_grounded_alift_g4_whole_aw2_ab30; A1=${M}_est_sft; A2=controlnet_alift_est_sft; X=_estgeo_s0.965_e0.02_depth_ft_seg_ft; E=$R/fresh_pdprovdec_obj_v1$X; O=$R/fresh_people; mkdir -p $O; python pipeline2_provenance.py merge_seeds --roots ${E}_people ${E}_seed1_people ${E}_seed2_people --backends $A1 $A2 --out_root ${E}_seeds3_people || exit 1; C="python pipeline2_provenance.py compare --data_dir carla_data_fresh --ci_unit position"; $C --results_root ${E}_seeds3_people --backend_a $A1 --backend_b $A2 --output $O/A1_vs_A2.json; for s in people seed1_people seed2_people; do $C --results_root ${E}_$s --backend_a $A1 --backend_b $A2 --output $O/A1_${s}_vs_A2.json; done; $C --results_root ${E}_seeds3_people --backend_a $A1 --results_root_b ${E}_seeds3 --backend_b $A1 --output $O/A1_rescore_check.json; $C --results_root ${E}_seeds3_people --backend_a $A2 --results_root_b ${E}_seeds3 --backend_b $A2 --output $O/A2_rescore_check.json; python -c "import json,sys; r=json.load(open(sys.argv[1]))[\"records\"]; p=[x for x in r if x.get(\"category\")==\"person\" and x.get(\"ped_model\") is not None]; t=[x for x in p if (x.get(\"ped_tgt\") or 0)>=0.5]; print(len(p),\"scored people;\",len(t),\"found in the target; the coarse render keeps\",round(sum((x.get(\"ped_coarse\") or 0)>=0.5 for x in t)/max(1,len(t)),4))" ${E}_seeds3_people/$A2/identity_eval.json > $O/people_levels.txt; cat $O/people_levels.txt')
+                echo "J1=$J1 J2=$J2 J3=$J3 J4=$J4" | tee -a fresh_people_jobs.txt
+             3. Bring back (WSL), after J4:
+                scp -r vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/paper_results_v4/fresh_people /mnt/c/Users/vishn/Downloads/fresh_people
+             If a GPU job fails, J4 never starts: scancel J4, rerun that job
+             unchanged, then resubmit J4 with --dependency=afterok:<the new
+             id> (FD exported again).
+      - RESULT, 18 Dec (the user declared it and ran the block as drafted;
+        the JSONs are in Downloads\fresh_people; Town15's 5th use):
+        - CHECK: A1 and A2 equal their 3 Dec seeds3 results to the bit (167
+          cells each, 0 nonzero, 2,447 views); the PSNR rows are 7 Dec's
+          (per actor +0.3215 [+0.2671, +0.3758], df 45).
+        - DECLARED VERDICT: TIE. A1 - A2 ped_kept, all people, merged seeds:
+          +1.03 points, seed-aware [-0.58, +2.63] (df 8.6), 3,991 people at
+          188 positions. Per seed +1.53 / +0.05 / +1.50. (The position-only
+          interval [+0.07, +2.05] is above 0, but the declared test is the
+          seed-aware one.)
+        - SECONDARY: heavily occluded +1.29 [-1.11, +3.69], tie; Holm over
+          the two: p 0.18 and 0.28, adjusted 0.36 each; neither passes.
+        - Levels: 4,848 scored people, 3,991 found in the target (82.3%;
+          validation 91.6%). The coarse render keeps 25.5%, ControlNet
+          25.7%, SceneLift 26.7%: on this town neither refiner keeps
+          clearly more people than the coarse render (validation: 35.1%,
+          46.7%, 51.0%).
+        - Reported only: every stratum ties except camera turns in place
+          (move_inplace, 960 people) +2.50 [+0.40, +4.60], ahead in each
+          seed (+2.40 / +2.40 / +2.71); 12 strata, uncorrected, so no
+          claim. Orbit moves (2,030 people) +0.39, tie, both near 12%.
+        - Expected before the run +3.2; got +1.03, about a quarter of the
+          validation lead (the PSNR lead kept three quarters).
+        - For the paper: people kept is NOT a claim. Report the declared
+          tie beside the validation number (exploratory), and that on the
+          new town both refiners keep people at about the coarse render's
+          level. Nothing else runs on Town15. (scratchpad
+          fresh_people_read.py)
+    - REAL-SIDE (17 Dec; the user: "start planning and working on improving
+      the real photos part ... build something truly great and unique that
+      will help to improve this gap"). Plan, what is built, the rules.
+      WHY THE FRONT PAIRS CANNOT SHOW THE CLAIM (numbers only; scratchpad
+      gap_decompose.py on the 17 Dec f3dseen real_stereo.json, 465 pairs):
+        - A target view is 89.7% seen pixels, 7.8% sky and 2.5% holes. The
+          car drives straight ahead, so almost nothing a person hid comes
+          into view.
+        - Flash3D RE10K's whole-image lead (23.59 vs WB2+seen 22.99) is all
+          on the seen pixels: their share of the error 4.72 vs 5.50 (x1e-3).
+          Sky and holes add nothing to the gap. It is depth registration (a
+          closed line: the depth bake-off of 1 Dec, the depth refiner of
+          28-29 Nov), not people and not hole filling.
+        - So every model ties at equal input there (17 Dec (c)), and Telea
+          wins the 2.5% of holes on PSNR.
+      THE IDEA, the car's other cameras: CAM_FRONT_LEFT and CAM_FRONT_RIGHT
+        look 55 deg off the car's axis, at the sidewalk. For them the same
+        forward drive is a real sideways step (about 0.8 D across, 0.6 D
+        closer): the move that reveals what people and parked cars hide, and
+        the one where SceneLift leads on CARLA. True targets, LiDAR-checked
+        poses and 3D-box motion masks, at no capture cost. It gives a TEST
+        (the claim on real photos) and TRAINING rows (real disocclusions with
+        real truth, where the refiner has only ever had CARLA and warp-back).
+      LOCAL CHECK, 17 Dec (v1.0-mini: 10 scenes, all six cameras on this PC;
+        real_stereo references only, Depth Anything calibrated, so the levels
+        are not the paper's; scratchpad side_vs_front.py):
+                                     front, 15 pairs   side, 25 pairs (5 scenes)
+          sideways move |tx|              0.08 m       1.77 m (d1 1.05, d3 2.69)
+          holes (dis share)               2.2%         14.5% (d1 8.2%, d3 22.6%)
+          holes, median per pair          0.8%         12.4% (p90 27.3%)
+          seen + Telea, whole             20.77        17.25
+          seen + Telea, people            19.56        15.35
+          seen + Telea, static people     21.09        16.66
+        Six times the hidden content, and the copy no longer carries the
+        people: the regime the method is for. At d3 the copied still people
+        score below the unmoved source photo (13.93 vs 14.46): misplaced, so
+        depth (Depth Anything here; Sol runs UniDepth).
+      COUNTED, 17 Dec, on the full v1.0-trainval tables (no photo needed;
+        need_files=False, before prep's LiDAR checks; scratchpad
+        count_side_trainval.py). The front camera with tv3's rules gives
+        exactly tv3: 465 pairs on 145 scenes, |tx| median 0.04 m, tz 1.62 m.
+        The two side cameras:
+          - TEST, tv3's rules on tv3's scenes: 610 pairs on 127 of the 145;
+            |tx| median 1.35 m, tz 0.92 m; left 333, right 277; d1 338, d3 272.
+          - VAL, tv3's rules, fold 0 of 3 of the other scenes: 287 pairs on
+            74 scenes; |tx| median 1.36 m.
+          - TRAIN, train10's rules, the rest: 20,122 pairs on 560 scenes
+            (WB2's warp-back had 11,440 photos).
+        Files on Sol once all ten parts are in: samples/CAM_FRONT_LEFT and
+        samples/CAM_FRONT_RIGHT 34,149 each; sweeps 164,274 and 163,881.
+      BUILT 17 Dec (no generated pixel or earlier number changes):
+        - nuscenes_pairs.py:
+          - --cameras: default CAM_FRONT, so every earlier folder rebuilds
+            to the same stems; any other camera adds _fl/_fr/_bl/_br/_b.
+            Each pair records its camera.
+          - --scenes_from DIR: only another pairs folder's scenes.
+          - --scene_fold K I: one fold of K, by the SHA-1 of the scene's name.
+          - selftest ALL PASS (25). A synthetic CAM_FRONT_LEFT at 55 deg: its
+            move is the true pose, tx/|t| >= 0.80, the LiDAR check holds and
+            its inverse fails. Folds and --scenes_from keep exactly what they
+            should. A camera named twice is refused.
+        - warpback.py prepare --true_target: rows from each pair's real
+          second photo instead of a warp-back.
+          - The render at the pair's move; the target is the right photo,
+            placed as real_stereo places it; the loss mask is its view AND its
+            static bit (no annotated mover, at either time).
+          - Same file format, so --warpback_dir reads it unchanged. aw2 puts
+            the actor weight on each lifted actor's target box; a mover is
+            masked out at both places.
+          - check ALL PASS (11).
+          - Smoke on 6 mini side pairs. The rows' coarse-vs-target PSNR on
+            valid and covered pixels equals real_stereo's coarse "covered"
+            score of the same pairs: 21.03 / 21.01, 18.65 / 18.53, 21.38 /
+            21.09, 18.74 / 18.54, 18.41 / 18.43, 16.32 / 16.38.
+          - Holes are 22.7% of the valid pixels; RealNPZSet loads the rows.
+          - Residual registration with Depth Anything: best horizontal shift
+            0-12 px.
+        - The training job's pre-flight, run here in its order: all pass.
+          check_contracts (55), the self-call check, test_compositional,
+          test_amodal, test_amodal_completer (REQUIRE_FRONTEND=1),
+          test_parity_grounding, test_actor_guidance, test_training_fixes,
+          test_geometry, test_backends_smoke.
+        - Trainer smoke on CARLA with the 6 true-target rows at
+          --warpback_frac 0.5:
+          - 8 of 12 steps came from the true-target rows.
+          - Anchor loss 0.220 on them vs 0.127 on CARLA. The warp-back rows
+            gave 0.174 vs 0.114 on 29 Nov.
+          - PREFLIGHT_OK; peak 11.2 GB.
+      THE PLAN (at most 3 runs in flight; every rule below written before
+        any side-camera result exists):
+        R0 [you] DATA, checked on Sol first. The side pairs read samples/
+           and sweeps/ of CAM_FRONT_LEFT and CAM_FRONT_RIGHT, and
+           samples/LIDAR_TOP (each source keyframe's LiDAR check; nothing
+           else). The tables list 430,602 such files: 34,149 keyframes per
+           side camera, sweeps 164,274 and 163,881, and 34,149 LiDAR
+           keyframes.
+           - WHERE THE PARTS ARE (the user, 17 Dec): all ten were fetched
+             on Sol with wget, not sent from this PC (its upload was too
+             slow). The plan never recorded how they were unpacked there.
+             Its recipes (21 Nov; the 29 Nov WSL loop) kept only the front
+             camera and the LiDAR keyframes, then deleted each archive. If
+             Sol's unpacking did the same, the side cameras stayed in the
+             archives. SETTLED by step 0 (17 Dec): every part is unpacked
+             whole on Sol, so there is nothing to download.
+           - /scratch at the peak: about +10 GB of pair copies, +45 GB of
+             train depth (delete it once the rows are built) and +11 GB of
+             rows. The photos are there already.
+           - Parts 01-03 alone would give the test, but not the val/train
+             split counted above.
+        R1 SPLITS (two CPU jobs):
+           - TEST, real_stereo/nuscenes_side_test: the side cameras of tv3's
+             scenes, tv3's rules. Only COUNTED now (--counts_only): nothing
+             scores it until its declared use.
+           - VAL, real_stereo/nuscenes_side_val: fold 0 of 3 of the non-test
+             scenes, tv3's rules. Gate: 50 scenes and 200 pairs. WB2's
+             warp-back saw these scenes' FRONT photos (train10), never their
+             side ones.
+           - TRAIN, real_stereo/nuscenes_side_train: every other non-test
+             scene, train10's rules (--min_peds 0 --per_scene 10 --min_gap
+             1). Gate: 10,000 pairs.
+        R2 WHERE WE STAND, on val (exploratory, no claim, one seed):
+           - Setup: UniDepth as is, KEEP_SEEN, provdec_obj_v1.
+           - Models: WB2, A1 (est_sft) and A2 (ControlNet est_sft).
+           - Externals: Flash3D run1 and RE10K, plus ped_check on every view.
+           - Read: (i) C1 on real photos, A1 - A2 raw, on static people and on
+             recall. (ii) WB2+seen against both Flash3Ds (raw and +seen) and
+             seen + Telea: whole, holes, people, LPIPS and recall.
+           - d1 / d3 and left / right apart.
+           - Expected before the run: Flash3D still ahead on whole PSNR (the
+             registration gap). The people and hole rows are the open
+             question, now on 6x the hole area.
+        R3 THE METHOD, SceneLift-RS: WB2 fine-tuned on real sideways steps.
+           - RS1: INIT_FROM WB2, 10 epochs, --warpback_dir
+             warpback/nuscenes_side_train (true-target rows), --warpback_frac
+             0.25 (WB2's dose).
+           - CTL-RS: the same 10 epochs from WB2 on its own warp-back rows
+             (train10). It controls for the extra steps.
+           - RULE (RS1 - CTL-RS; side val +seen, scenes resampled; CARLA val):
+             ADOPT if holes >= +0.3 dB with CI > 0, LPIPS not worse by > 0.005,
+             whole and static people >= -0.05 (points), CARLA per actor >=
+             -0.10 (point, as for WB2). Else an ablation row, not adopted.
+           - Also read: the raw rows. RS1 - WB2 is paired by pair id across
+             the two val runs.
+        RESULT 18 Dec (the user ran the 17 Dec block; val 4442322, detector
+          4442323, RS val 4442330, CARLA rs_vs_ctlrs.json; numbers only,
+          scratchpad side_val_read.py):
+          - SPLITS as counted: test 610 pairs / 127 scenes (counted only),
+            val 287 / 74, train 20,122 / 560. A val view is 12.5% holes
+            (median 10.8%, p90 23.3%): 5x the front pairs' 2.5%.
+          - CHECKS: both val runs hold the same 287 pairs (tag 293dfcaad359)
+            with identical references, moves and shares, pair for pair. My
+            scene bootstrap reproduces every paired row in the files to the
+            bit. So RS1 pairs with the first run's models by pair id.
+          R3 RULE, RS1 - CTL-RS (+seen, scene CI):
+            (a) holes:          +0.414 [+0.177, +0.661]  PASS
+            (b) LPIPS:          -0.0005 [-0.0011, +0.0002], better  PASS
+            (c) whole:          +0.111 [+0.042, +0.186]  PASS
+            (d) static people:  +0.028 [-0.003, +0.063]  PASS
+            (e) CARLA val per actor: -0.078 [-0.124, -0.036] (cluster CI,
+                101 positions; person -0.065, vehicle -0.089)  PASS (floor
+                -0.10 on the point, as for WB2; the interval reaches past it)
+            VERDICT: all five pass. RS1 is ADOPTED by the declared rule. It
+              is the real-photo model from now on, in place of WB2.
+            - The holes gain holds in every split: d1 +0.48, d3 +0.33,
+              left +0.38, right +0.45.
+            - Raw rows: holes +0.41, whole +0.18, static people +0.30
+              [+0.10, +0.51], LPIPS -0.007.
+            - RS1 - WB2 (+seen): holes +0.65 [+0.42, +0.88], whole +0.20,
+              LPIPS -0.0014. CTL-RS - WB2: holes +0.23. So the extra steps
+              give about a third of the gain, the real rows the rest.
+            - CARLA val, other rows: whole -0.054, holes (D-LIFT) -0.085,
+              KEPT -0.054, perceptual rows tie.
+          R2, WHERE WE STAND on side val (one sample, seed 0; means):
+                                 whole   holes  people  st.people  LPIPS
+              RS1+seen           18.43   16.08   17.06    18.09     0.308
+              WB2+seen           18.24   15.44   17.06    18.07     0.309
+              Flash3D RE10K      18.81   15.86   17.12    17.83     0.331
+              Flash3D RE10K+seen 18.50   15.86   17.06    18.08     0.314
+              Flash3D run1       18.42   17.08   16.70    17.26     0.336
+              Flash3D run1+seen  18.75   17.08   17.11    18.14     0.315
+              seen + Telea       18.85   17.64   17.14    18.26     0.311
+              A1 (raw)           17.38   15.01   16.86    17.81     0.320
+              A2 (raw)           16.99   14.88   16.59    17.49     0.327
+            - (i) C1 on real photos, A1 - A2 raw: whole +0.39 [+0.19,
+              +0.60], people +0.27 [+0.11, +0.43], static people +0.32
+              [+0.02, +0.60], LPIPS -0.007, detector recall +0.031 [+0.005,
+              +0.055]. With +seen they tie: the copy carries the people.
+              By split: right camera people +0.56, left -0.02; d1 +0.21,
+              d3 +0.33.
+            - (ii) RS1+seen against:
+              - Flash3D RE10K raw: whole -0.38 [-0.55, -0.20], holes +0.22
+                (tie), people tie, LPIPS -0.023 (better).
+              - Flash3D RE10K+seen (equal input): whole -0.07 (tie), holes
+                +0.22 (tie), LPIPS -0.006 (better). d1 holes +0.87 [+0.33,
+                +1.45]; d3 whole -0.29, holes -0.54 (tie).
+              - Flash3D run1 raw: whole tie, holes -1.00 [-1.45, -0.57],
+                people +0.36 [+0.05, +0.69], static people +0.84 [+0.34,
+                +1.33], LPIPS -0.028.
+              - seen + Telea: whole -0.42 [-0.54, -0.31], holes -1.56
+                [-2.03, -1.13], static people -0.17, LPIPS -0.004 (better),
+                VGG tie.
+            - Detector (WB2's run; RS1 not checked yet): WB2+seen keeps 22.5%
+              of the target's 787 people; Flash3D RE10K raw 11.6%, run1 9.8%
+              (each -0.11 to -0.13, CI < 0). At equal input every view ties:
+              Flash3D+seen 22.7%, RE10K+seen 21.4%, Telea 22.0%, coarse
+              22.1%. The copy keeps them. At d3 every view keeps under 10%.
+            - As expected, Flash3D RE10K leads the whole image raw. New: at
+              equal input RS1 ties it on PSNR and wins LPIPS. Telea's smooth
+              fill wins PSNR in the holes; RS1 wins LPIPS.
+          NEXT LEVER NOT TRIGGERED: UniDepth does not misplace the copied
+            people (seen - left on static people +2.28 [+1.56, +2.98]; d3
+            +1.51 [+0.56, +2.42]), unlike Depth Anything on the mini.
+        R4 THE TEST: declared 19 Dec; RESULT 20 Dec: ALL FOUR HOLD (below); it is the test pairs'
+           first use. Rows: the real-photo model (RS1 if adopted, else WB2),
+           A1, A2, both Flash3Ds and seen + Telea on nuscenes_side_test. The
+           primary candidates: A1 - A2 raw on static people (C1 on real
+           photos), and the real-photo model's people kept against each
+           Flash3D.
+           - 18 Dec: RS1 is adopted, so the real-photo model is RS1. From
+             val, A1 - A2 raw on PEOPLE is the steadier primary (n 208,
+             [+0.11, +0.43]) than on static people (n 98, [+0.02, +0.60]).
+             The test's 610 pairs are 2.1x val. The user declares.
+           - THE DECLARATION: drafted 19 Dec after MIX and DECLARED by the user
+             as drafted on 19 Dec 2026, 18:08 IST ("Declare it"). Nothing on the
+             test pairs was built or scored before it; nothing below changes
+             after it. hole_fill.py holds SIDE_TEST_DECLARED = "2026-12-19";
+             its sha256 starts dc336f2e58fda43e, and the block runs no other
+             file.
+             DATA: real_stereo/nuscenes_side_test, the side cameras of tv3's
+               127 scenes at tv3's rules: 610 pairs (d1 338, d3 272; counted
+               17 Dec), built with --min_scenes 127 --min_pairs 610.
+             PIPELINE, every choice made on side val, frozen: UniDepth v1 as
+               is, provdec_obj_v1, KEEP_SEEN, seed 0, 30 steps; RS1, A1, A2;
+               Flash3D run1 and RE10K (the val checkpoints); RS1 at the mean of
+               8; LaMa (models/big-lama.pt, sha256 344c77bbcb158f17) in RS1's
+               holes; mix_lama = hole_fill mix, LaMa's layout + RS1+seen's
+               texture, sigma 1.5: THE REAL-PHOTO VIEW. One seed (no
+               seed-aware interval on real photos).
+             PRIMARY: H1-H4, Holm over the four, family alpha 0.05; p two-sided
+               from real_stereo's scene bootstrap (5000 draws, seed 0). A
+               hypothesis holds when its Holm p < 0.05 and every mean is on the
+               stated side (code: hole_fill.py SIDE_TEST, read by hole_fill.py
+               verdict).
+               H1 C1 on real photos: A1 - A2 raw, people PSNR > 0.
+               H2 The hole completion: mix_lama - RS1+seen in the holes, LPIPS
+                  < 0 AND PSNR > 0 (p = the larger), with rule (b)'s guard:
+                  hole detail error at most +0.10 above RS1's.
+               H3 Flash3D RE10K at equal input: mix_lama - Flash3D RE10K+seen,
+                  whole PSNR > 0.
+               H4 Flash3D RE10K's own output: mix_lama - Flash3D RE10K raw,
+                  whole calibrated LPIPS < 0.
+               The same rows on side val: H1 +0.27 [+0.11, +0.43] p 0.001; H2
+               LPIPS -0.024, PSNR +1.97 (p < 0.001 each); H3 +0.44 [+0.33,
+               +0.57]; H4 -0.027 [-0.031, -0.024].
+             REPORTED AS FOUND, no claim: whole PSNR against Flash3D RE10K raw
+               (a tie on val: +0.13 [-0.02, +0.30], p 0.10); Flash3D run1 raw
+               and +seen; seen + Telea; LaMa alone; RS1+seen and RS1 raw;
+               m8+seen (the M8 rule's distortion end), m8 raw and mix_m8 (8x
+               compute); people, static people, VGG; d1 / d3; the FILL rule
+               read unchanged on the test; the detector (A1 vs A2 raw;
+               RS1+seen and m8+seen against both Flash3Ds). Sheets for the
+               user's eyes only.
+             A hypothesis that does not hold is reported as found, and the
+               paper does not claim it. The paper's real-photo claims come
+               only from H1-H4.
+           - Local checks (19 Dec):
+             - hole_fill selftest 37/37. New verdict checks on synthetic
+               pairs: clear effects hold; a strong effect on the wrong side
+               does not; H2 needs both rows; the texture guard; fewer than 30
+               scenes gives no verdict; Holm step-down; the means must be the
+               score's own. Null false-positive rate 0.055 on 200 synthetic
+               sets.
+             - Raw views (A1, A2, Flash3D raw) reproduce real_stereo's own
+               rows (124 rows, 0.00).
+             - The job's fill + score + verdict + sheet chain on the 6 mini
+               pairs exits 0 (341 rows, 0.00).
+             - The block on a fake tree, plain and doubled-newline paste: 8
+               jobs with the right envs and dependencies; 10 failure cases
+               submit nothing (among them an undeclared or edited
+               hole_fill.py); a failed sbatch leaves nothing queued behind
+               the missing job.
+             - After the stamp: selftest 37/37 again; the mini chain exits 0
+               and reads "declared 2026-12-19", dry_run false.
+           - TO RUN (declared 19 Dec; the user runs it):
+             Upload [you, Windows PowerShell]:
+             scp C:\DeepCamera\hole_fill.py vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/
+             Block [you, Sol login node; paste as is; 8 jobs; limits 24 h for
+             the scoring and for the mean of 8; likely done within a day]:
+            cd /scratch/vshonnav/deepcamera
+            module load mamba/latest && source activate deepcamera
+            P=; D=; F=; V=; M=; K=; H=; B=; GO=0
+            P0=$(command -v python); ENVOK=0; case "$P0" in */envs/deepcamera/bin/python) LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-} python -c "import cv2, diffusers; print('env ok: cv2', cv2.__version__, 'diffusers', diffusers.__version__)" && ENVOK=1;; *) echo "python is $P0: not the deepcamera env";; esac
+            NEWOK=0; [ "$(sha256sum hole_fill.py 2>/dev/null | cut -c1-16)" = dc336f2e58fda43e ] && NEWOK=1 || echo "hole_fill.py on Sol is not the declared one (sha256 dc336f2e58fda43e): upload it first"
+            PPOK=1; for n in "^def _boot_mean_draws(" "^def _boot_p(" "^def _boot_ci95(" "^def _holm(" "^ACTOR_CLUSTER_MIN_FRAMES = "; do grep -q "$n" pipeline2_provenance.py || { echo "pipeline2_provenance.py on Sol lacks ${n#^}"; PPOK=0; }; done
+            NPOK=0; LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-} python nuscenes_pairs.py prep --help | grep -q -- "--scenes_from" && NPOK=1 || echo "nuscenes_pairs.py on Sol has no prep --scenes_from"
+            PT=real_stereo/nuscenes_side_test; RT=real_results/stereo_nuscenes_side_test; RT8=real_results/stereo_nuscenes_side_test_rs1_m8; FT=real_results/hole_fill_side_test; DT=flash3d_carla/depth_nuscenes_side_test_unidepth; XT=flash3d_carla/export_nuscenes_side_test
+            NEWRUN=1; for d in $PT/left $RT $RT8 $FT $DT ${XT}_run1 ${XT}_re10k; do [ -e $d ] && { echo "STOP: $d exists: the side test may have run before"; NEWRUN=0; }; done; grep -q "^SIDE TEST" realside_jobs.txt 2>/dev/null && { echo "STOP: realside_jobs.txt has a SIDE TEST line: it was submitted before"; NEWRUN=0; }
+            LAMAOK=0; [ "$(sha256sum models/big-lama.pt 2>/dev/null | cut -c1-16)" = 344c77bbcb158f17 ] && LAMAOK=1 || echo "models/big-lama.pt is not the one side val used"
+            source deactivate; source activate /scratch/vshonnav/envs/flash3d; P1=$(command -v python); F3OK=0; case "$P1" in */envs/flash3d/bin/python) F3OK=1;; *) echo "python is $P1: not the flash3d env";; esac; source deactivate; source activate deepcamera
+            [ "$ENVOK$NEWOK$PPOK$NPOK$NEWRUN$LAMAOK$F3OK" = 1111111 ] && GO=1 || echo "NOT submitted: env $ENVOK, declared hole_fill.py $NEWOK, provenance helpers $PPOK, nuscenes_pairs.py $NPOK, no earlier test $NEWRUN, LaMa $LAMAOK, flash3d env $F3OK (each must be 1; send me the lines above)"
+            J="-p public -q public -G a100:1 -c 8 -o slurm.%j.out -e slurm.%j.err"
+            C="-p public -q public -c 4 --mem=64G -o slurm.%j.out -e slurm.%j.err"
+            E='export PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}'
+            RS1=compositional_parity_wb25rs_grounded_alift_g4_whole_aw2_ab30_ft_est_sft; A1=compositional_parity_grounded_alift_g4_whole_aw2_ab30_est_sft; A2=controlnet_alift_est_sft
+            NP="python nuscenes_pairs.py prep --dataroot nuscenes --version v1.0-trainval --cameras CAM_FRONT_LEFT CAM_FRONT_RIGHT"
+            [ "$GO" = 1 ] && P=$(sbatch --parsable $C -t 0-03:00:00 --wrap "$E; $NP --out $PT --scenes_from real_stereo/nuscenes_tv3 --min_scenes 127 --min_pairs 610") && echo "test pairs $P"
+            [ -n "$P" ] && source deactivate && source activate /scratch/vshonnav/envs/flash3d
+            U='export PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1; python flash3d_carla.py export_depth --unidepth_repo /scratch/vshonnav/UniDepth --run flash3d_carla/run1'
+            [ -n "$P" ] && D=$(sbatch --parsable $J --mem=32G -t 0-04:00:00 --dependency=afterok:$P --wrap "$U --pairs_dir $PT --out $DT") && echo "test depth $D"
+            [ -n "$P" ] && F=$(sbatch --parsable $J --mem=32G -t 0-06:00:00 --dependency=afterok:$P --wrap 'export PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1; for w in run1:flash3d_carla/run1/checkpoints/model_0024315.pth re10k:/scratch/vshonnav/flash3d/exp/re10k_v2/checkpoints/model_re10k_v2.pth; do python flash3d_carla.py export_pairs --flash3d /scratch/vshonnav/flash3d --run flash3d_carla/run1 --checkpoint ${w#*:} --pairs_dir real_stereo/nuscenes_side_test --unidepth_repo /scratch/vshonnav/UniDepth --out flash3d_carla/export_nuscenes_side_test_${w%%:*} || exit 1; done') && echo "flash3d $F"
+            [ -n "$P" ] && source deactivate && source activate deepcamera
+            export EXTERNALS="flash3d:${XT}_run1 flash3d_re10k:${XT}_re10k"
+            S=PAIRS_DIR=/scratch/vshonnav/deepcamera/$PT,PROV_DECODER=prov_decoder/provdec_obj_v1.pt,DEPTH_DIR=$DT,DEPTH_AS_IS=1,KEEP_SEEN=1
+            [ -n "$D" ] && [ -n "$F" ] && V=$(sbatch --parsable -t 1-00:00:00 --dependency=afterok:$D:$F --export=ALL,$S,TAG=nuscenes_side_test,MODELS="$RS1 $A1 $A2" pipeline2_real_photos.sbatch) && echo "test scoring $V"
+            [ -n "$D" ] && M=$(sbatch --parsable -t 1-00:00:00 --dependency=afterok:$D --export=ALL,$S,EXTERNALS=,MEAN_OF=8,TAG=nuscenes_side_test_rs1_m8,MODELS="$RS1" pipeline2_real_photos.sbatch) && echo "test mean of 8 $M"
+            W="flash3d flash3d_re10k flash3d+seen flash3d_re10k+seen seen_inpaint coarse"
+            [ -n "$V" ] && [ -n "$M" ] && K=$(sbatch --parsable $J --mem=32G -t 0-06:00:00 --dependency=afterok:$V:$M --wrap "$E; python pipeline2_provenance.py ped_check --runs $RT --whos $RS1+seen $RS1 $W --output $RT/ped_check.json && python pipeline2_provenance.py ped_check --runs $RT --whos $A2 $A1 --output $RT/ped_check_a1_vs_a2.json && python pipeline2_provenance.py ped_check --runs $RT8 $RT --whos $RS1+seen $RS1 $W --output $RT8/ped_check.json") && echo "detector $K"
+            FL="python hole_fill.py fill --run $RT --pairs_dir $PT --out $FT"
+            SV="rs1=$RT:$RS1+seen mix_lama=$FT:mix_lama re10k=$RT:flash3d_re10k+seen re10k_raw=$RT:flash3d_re10k a1=$RT:$A1 a2=$RT:$A2 telea=$RT:seen_inpaint lama=$FT:lama m8=$RT8:$RS1+seen m8_raw=$RT8:$RS1 mix_m8=$FT:mix_m8 run1=$RT:flash3d+seen run1_raw=$RT:flash3d rs1_raw=$RT:$RS1"
+            [ -n "$V" ] && [ -n "$M" ] && H=$(sbatch --parsable $J --mem=64G -t 0-06:00:00 --dependency=afterok:$V:$M --wrap "$E; command -v python; python hole_fill.py selftest && $FL --fill lama && $FL --fill mix --low lama=$FT:lama --high rs1=$RT:$RS1+seen --sigma 1.5 && $FL --fill mix --low m8=$RT8:$RS1+seen --high rs1=$RT:$RS1+seen --sigma 1.5 && python hole_fill.py score --ref_run $RT --pairs_dir $PT --views $SV --bases rs1 re10k re10k_raw a2 telea lama --rule_base rs1 --out $FT/score_test.json && python hole_fill.py verdict --score $FT/score_test.json --out $FT/side_test_verdict.json && python hole_fill.py sheet --ref_run $RT --pairs_dir $PT --views rs1=$RT:$RS1+seen re10k_raw=$RT:flash3d_re10k re10k=$RT:flash3d_re10k+seen lama=$FT:lama m8=$RT8:$RS1+seen mix_lama=$FT:mix_lama --n 12 --out $FT/sheet_test") && echo "fill + score + verdict $H"
+            [ -n "$H" ] && [ -n "$K" ] && B=$(sbatch --parsable $C -t 0-00:20:00 --dependency=afterok:$H:$K --wrap "mkdir -p $FT/bring && cp $PT/counts.json $FT/bring/counts_test.json && cp $RT/real_stereo.json $FT/bring/real_stereo_test.json && cp $RT8/real_stereo.json $FT/bring/real_stereo_test_m8.json && cp $RT/ped_check.json $FT/bring/ped_check_test.json && cp $RT/ped_check_a1_vs_a2.json $FT/bring/ped_check_test_a1_vs_a2.json && cp $RT8/ped_check.json $FT/bring/ped_check_test_m8.json && cp $FT/*.json $FT/bring/") && echo "bring-back staging $B"
+            [ "$GO" = 1 ] && echo "SIDE TEST P=$P D=$D F=$F V=$V M=$M K=$K H=$H B=$B" | tee -a realside_jobs.txt
+             Bring back [you, PowerShell], when job B is done:
+             New-Item -ItemType Directory -Force C:\Users\vishn\Downloads\side_test
+             scp 'vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/real_results/hole_fill_side_test/bring/*.json' C:\Users\vishn\Downloads\side_test
+             Sheets, for your eyes only:
+             scp -r vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/real_results/hole_fill_side_test/sheet_test C:\Users\vishn\Downloads\side_test_sheets
+           - RESULT (20 Dec; the user ran the block on 19 Dec; read by
+             numbers only, scratchpad test_read/): ALL FOUR HOLD.
+             Integrity: declared 2026-12-19, not a dry run; 610 pairs in 127
+               scenes, as counted on 17 Dec (pairs_tag 681e4f12214c); the
+               score file's sha256 is the one the verdict names; my own
+               scene bootstrap from the per-pair scores gives the same means
+               (CIs equal within resampling); the score reproduces Sol's own
+               rows for all 11 raw views (77 rows, 0.00); both mixes change
+               only hole pixels (610/610); LaMa is val's file; no pair left
+               out.
+                                              test                      val
+             H1 A1 - A2 raw, people PSNR      +0.331 [+0.227, +0.437]   +0.27
+                519 pairs, 122 scenes; better in 61% of pairs, 69% of scenes
+             H2 mix - RS1+seen, hole LPIPS    -0.0198 [-0.0225, -0.0173] -0.024
+                and holes PSNR                +1.63 [+1.40, +1.86]      +1.97
+                guard: detail error +0.027 (bound +0.10)                +0.019
+             H3 mix - RE10K+seen, whole PSNR  +0.32 [+0.26, +0.38]      +0.44
+             H4 mix - RE10K raw, whole LPIPS  -0.032 [-0.034, -0.030]   -0.027
+                (calibrated; better in 95% of pairs)
+             Holm p < 0.001 for each: no bootstrap draw crossed zero. Every
+             row also holds in each split (d1 / d3): H1 +0.30 / +0.37, H2
+             holes +1.34 / +1.98, H3 +0.30 / +0.35, H4 -0.032 / -0.032. H2
+             and H3 are smaller than on val, where the mix was picked from 8
+             (holes 1.63 vs 1.97, whole 0.32 vs 0.44), as a pick's should
+             be; H1 and H4 grew.
+             AS FOUND, no claim and no correction:
+             - mix - Flash3D RE10K raw: whole PSNR +0.12 [+0.03, +0.21]
+               (p 0.008; a tie on val), holes +1.72, people +0.07 (tie),
+               static people +0.43 [+0.23, +0.65].
+             - mix - run1 raw whole +0.85, - run1+seen +0.24; - Telea whole
+               +0.09, holes +0.44; - LaMa alone holes +0.28, but LaMa keeps
+               the better hole LPIPS (+0.008 for the mix) and fails (b)
+               again (detail error +0.166).
+             - Without the mix, RS1+seen - RE10K raw whole -0.28 and RS1 raw
+               -0.77: the mix is what turns the whole-PSNR row.
+             - Mean of 8 (8x compute): m8 raw is the best whole row (PSNR
+               19.64, LPIPS 0.280; the mix 19.08 / 0.290); m8 raw - RE10K
+               raw +0.68, m8+seen +0.23; its holes are smooth (detail 0.22;
+               the mix 0.89, RS1 1.01, 1.0 = the truth's). mix_m8 - RS1
+               holes +1.99, hole LPIPS -0.009.
+             - A1 - A2 raw on every row: whole +0.28 [+0.15, +0.43], static
+               people +0.45, LPIPS -0.0085.
+             - The FILL rule read unchanged on the test: mix_lama and mix_m8
+               pass, LaMa fails (b), as on val.
+             - Detector (2,271 people in 544 pairs): A1 - A2 raw recall
+               +0.049 [+0.034, +0.064], F1 +0.041 (val recall +0.031). RS1's
+               own output keeps people as well as the copy does (recall
+               0.270 vs RS1+seen 0.283, a tie); Flash3D's raw output keeps
+               about half (RE10K 0.147, run1 0.125); with the camera's
+               pixels every view ties (RE10K+seen -0.005, Telea -0.001,
+               coarse +0.008). The mix is not in the detector check (it
+               changes only hole pixels).
+             READING: the real-photo claims now rest on a declared, untouched
+               test. C1 holds on real sideways moves; the hole completion is
+               a large gain that LPIPS confirms (holes +1.6 dB, texture
+               within the bound); the system leads Flash3D RE10K at equal
+               input and perceptually against its own output. By eye the
+               user saw the mix as slightly better (whole +0.40 over
+               RS1+seen on the test). One seed. The test pairs are now USED
+               (first use): a new lever is judged on val, and testing it
+               needs a new declaration and is the second use.
+             FOR THE PAPER:
+             - The real-photo section leads with this test: 610 pairs, 127
+               scenes, four declared hypotheses, Holm. C1 on real photos
+               (people +0.33 dB, every row); the hole completion (+1.63 dB,
+               LPIPS -0.020); Flash3D RE10K at equal input (+0.32 dB) and
+               against its own output (LPIPS -0.032).
+             - Whole PSNR against RE10K's raw output (+0.12) is a secondary
+               row outside the declared family: say so.
+             - Describe the mix plainly: Big-LaMa's layout plus RS1's texture
+               by a Gaussian frequency split (sigma 1.5), in the holes only,
+               picked on val among 8 candidates by a declared rule.
+             - The detector: our refiner keeps people as the copy does;
+               Flash3D's own output loses half; with the copy all tie, so no
+               detector claim at equal input.
+             - The mean of 8 (8x compute) is the distortion end: best whole
+               PSNR and LPIPS, smooth holes.
+        M8, MEAN OF 8 ON SIDE VAL (proposed 18 Dec, before the test is
+          declared; one GPU job, no new code; exploratory; runs only on the
+          user's go):
+          - Why: one sample pays for its spread in the uncertain pixels. On
+            the front pairs the model filled about 2% of a view, so a mean
+            could not move the image (7 Dec). Side views are 12.5% holes;
+            on CARLA the mean of 8 took holes from 16.63 to 18.73 (local,
+            7 Dec). Telea leads RS1 in the holes by 1.56 dB.
+          - Local check, 18 Dec: real_stereo --mean_of 2 on 2 mini side
+            pairs (4 steps) records mean_of 2, keeps the references and the
+            copied pixels identical, and ped_check takes the views from the
+            run listed first. The block passes a doubled-newline paste with
+            sbatch stubbed: 3 jobs, K2 after M.
+          - RULE (written before any m8 result): the side test gets RS1 m8
+            +seen as its distortion-end row if, on side val, it beats seen +
+            Telea on holes or Flash3D RE10K raw on whole (points). Else the
+            test keeps one sample, and those leads are reported as found.
+          - Block (Sol). The detector on RS1's one-sample views starts at
+            once; the mean of 8 takes about 4x the RS run's sampling time:
+            cd /scratch/vshonnav/deepcamera
+            module load mamba/latest && source activate deepcamera
+            sacct -j 4442322,4442330 -X --format=JobID,Elapsed,State     # one-sample scoring times (val: 3 models + Flash3Ds; RS: 2 models)
+            J="-p public -q public -G a100:1 -c 8 -o slurm.%j.out -e slurm.%j.err"
+            E='export PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}'
+            RS1=compositional_parity_wb25rs_grounded_alift_g4_whole_aw2_ab30_ft_est_sft
+            S=PAIRS_DIR=/scratch/vshonnav/deepcamera/real_stereo/nuscenes_side_val,PROV_DECODER=prov_decoder/provdec_obj_v1.pt,DEPTH_DIR=flash3d_carla/depth_nuscenes_side_val_unidepth,DEPTH_AS_IS=1,KEEP_SEEN=1
+            O=real_results/stereo_nuscenes_side_val; R=real_results/stereo_nuscenes_side_val_rs; R8=real_results/stereo_nuscenes_side_val_rs1_m8
+            W="flash3d flash3d_re10k flash3d+seen flash3d_re10k+seen seen_inpaint coarse"
+            K1=$(sbatch --parsable $J --mem=32G -t 0-02:00:00 --wrap "$E; python pipeline2_provenance.py ped_check --runs $R $O --whos $RS1+seen $RS1 $W --output $R/ped_check.json"); echo "RS1 detector $K1"
+            M=$(sbatch --parsable -t 1-00:00:00 --export=ALL,$S,EXTERNALS=,MEAN_OF=8,TAG=nuscenes_side_val_rs1_m8,MODELS="$RS1" pipeline2_real_photos.sbatch); echo "RS1 mean of 8 $M"
+            K2=$(sbatch --parsable $J --mem=32G -t 0-02:00:00 --dependency=afterok:$M --wrap "$E; python pipeline2_provenance.py ped_check --runs $R8 $O --whos $RS1+seen $RS1 $W --output $R8/ped_check.json"); echo "m8 detector $K2"
+            echo "K1=$K1 M=$M K2=$K2" | tee -a realside_jobs.txt
+          - Bring back (WSL), when K2 is done:
+            mkdir -p /mnt/c/Users/vishn/Downloads/side_m8
+            scp vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/real_results/stereo_nuscenes_side_val_rs1_m8/{real_stereo.json,ped_check.json} /mnt/c/Users/vishn/Downloads/side_m8/
+            scp vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/real_results/stereo_nuscenes_side_val_rs/ped_check.json /mnt/c/Users/vishn/Downloads/side_m8/ped_check_rs1.json
+          RESULT 18 Dec (the user ran it: m8 job 4523159 and both detectors;
+            numbers only, scratchpad side_m8_read.py). Same 287 pairs (tag
+            293dfcaad359), references and shares identical pair for pair; my
+            bootstrap reproduces the file's own paired rows to the bit.
+            - RULE: BOTH legs pass, so the side test gets RS1 m8+seen as its
+              distortion-end row:
+              - m8+seen - Telea, holes: +0.905 [+0.478, +1.316].
+              - m8+seen - Flash3D RE10K raw, whole: +0.213 [+0.073, +0.371].
+            - m8 RAW (no copy) leads every row against every view. Whole
+              19.53 (RE10K 18.81, Telea 18.85, RS1+seen 18.43).
+              - vs RE10K: whole +0.72 [+0.56, +0.88], covered +0.34, people
+                +0.58, static people +1.01, LPIPS -0.039.
+              - vs Telea: whole +0.68, LPIPS -0.019.
+              - Its LPIPS, 0.292, is the best of all views. It costs 8x the
+                compute: the distortion end.
+            - THE COPY LOSES TO BLUR ON THE PIXELS IT COPIES. Covered: m8 raw
+              19.79, RE10K 19.45, the copy 18.99. m8 raw - m8+seen: whole
+              +0.51, LPIPS -0.012.
+            - Splits:
+              - m8+seen - Telea, holes: d1 +0.60, d3 +1.26.
+              - m8+seen - RE10K, whole: d1 +0.09 (tie), d3 +0.35.
+            - DETECTOR: every +seen view ties (RS1+seen 22.9%, m8+seen 21.9%,
+              Telea 22.0%). m8 raw keeps 18.0% (-0.038 vs m8+seen, CI < 0),
+              RE10K raw 11.6%. At d3 every view keeps under 10%.
+          WHERE THE ERROR IS (same files; per pair, each region's share of the
+            whole view's squared error):
+            - Covered (copied) pixels hold 73-84% of it in every method's
+              view (Flash3D RE10K 73%, RS1+seen 75%, m8+seen 84%; the coarse
+              render 64%); holes 15-25%. Area shares: covered 0.83, holes
+              0.13, sky 0.05.
+            - Exact holes would add +0.7 to +1.3 dB to the whole view. Exact
+              covered pixels would add +6 to +9.
+            - The copy loses 2.5 dB from d1 to d3 (covered 20.15 -> 17.63): the
+              misplacement grows with the step.
+            - So the real-photo error is mostly the depth putting the camera's
+              own pixels in the wrong place, and no hole fill can fix that.
+        GEOMETRY: LIDAR-TAUGHT DEPTH (LTD). Opened 18 Dec, PUSH m.
+          - The user asked for a gain on real photos the eye can see, with
+            architecture changes allowed. Built and checked locally. It runs
+            only on the user's go.
+          - WHY: see WHERE THE ERROR IS. nuScenes holds what no photo set has:
+            each source keyframe's LIDAR_TOP sweep, taken at the photo's time.
+            Teaching the depth with it at training time keeps the method
+            camera-only (one photo, intrinsics, the move).
+          - BUILT in nuscenes_pairs.py:
+            - lidar: <out>/<stem>.npz holds u, v, z of the keyframe's LiDAR in
+              the left photo. Rules: points within 3 m of the ego are out; z
+              between 1 and 80 m; a return hidden behind a nearer one is
+              dropped. The occlusion test, per 4-px cell: the nearest return
+              over 5 cells across, on that row and the 2 rows above (a full
+              window dropped 9% of a bare road's far points). Resumable.
+            - depth_check: per pair, the LiDAR points are moved by each depth
+              onto the target's static region. The LiDAR's own depth gives
+              the ceiling. Per depth it reports:
+              - colour PSNR at the points (photos at 512 width);
+              - the shift in px at 512;
+              - AbsRel and delta1;
+              - the per-photo scale to the LiDAR, plus @scale rows (a
+                scale-only fix);
+              - an identity row.
+              Paired rows carry scene CIs, split by d1/d3/fl/fr.
+          - BUILT in depth_refiner.py (VSDR v3's residual and machinery):
+            - --lidar_dir and --w_lidar: L1 on log depth at the LiDAR pixels.
+            - --w_photo.
+            - --inputs ltd: adds the base's absolute log depth and each
+              pixel's ray.
+            - --zero_mean 0 (scale free) and --delta_max 0.5.
+            - --photo_mask both (see FOUND AND FIXED below).
+            - --max_pairs and --max_val.
+            - The checkpoint is chosen by the held-out LiDAR error.
+            - Export never reads the LiDAR. export.json carries the training
+              curve.
+          - LOCAL CHECKS, 18 Dec:
+            - nuscenes_pairs selftest: ALL PASS. Four new checks:
+              - the occlusion filter;
+              - the LiDAR export;
+              - a ray-cast true depth lands within 0.02 px and matches the
+                LiDAR's colours within 0.02 dB;
+              - a x1.2 depth gives AbsRel 0.20, scale 1/1.2 and 2.8 px off,
+                and @scale undoes it exactly;
+              - a LiDAR folder made for other pairs is refused.
+            - depth_refiner check: ALL PASS, with 2 new checks:
+              - the LiDAR alone, on 3% of the pixels, takes a x1.2 base with
+                a bump to x0.994;
+              - a mirrored pair mirrors its LiDAR and its rays.
+            - Mini side pairs (25, 5 scenes). The base is a stand-in,
+              Depth Anything V2 Small: UniDepth is on Sol only.
+              - The LiDAR beats the stand-in by +1.99 dB at the points
+                [+1.28, +2.74]; the stand-in is 14.7 px off.
+              - The LiDAR's own floor there is about 20 dB. A per-pair
+                colour gain and offset would add +0.77 (exposure changes
+                between the frames). A best 2D shift adds +0.68 (1.6 px at
+                512: the LiDAR's timing).
+            - FOUND AND FIXED: with v3's base-only photometric mask, a
+              LiDAR-right depth scored WORSE (0.070 -> 0.081) while its LiDAR
+              error fell 0.40 -> 0.11. Bringing the depth nearer carries
+              border pixels out of the frame into zero padding, and the base
+              mask charges for them. --photo_mask both counts only pixels
+              inside under both warps; then photo and LiDAR error fall
+              together (train photo 0.088 -> 0.078).
+            - Smoke train: 20 mini pairs, 300 steps, scored ON its own
+              training pairs (plumbing only, not a result). AbsRel 0.45 ->
+              0.06, shift 14.7 -> 3.0 px, +1.1 dB at the points.
+            - Export refuses training pairs without --allow_train_pairs.
+            - The block below passes a doubled-newline paste with sbatch
+              stubbed: 12 jobs, every dependency on the right job.
+          - G0 (diagnostic, no rule): UniDepth against the LiDAR on side val,
+            at the points. It shows the ceiling a better depth could reach,
+            and how much a per-photo scale alone would give (@scale).
+          - RUNS (2 method runs):
+            - LTD-L: --w_photo 0 (the LiDAR alone).
+            - LTD-LP: --w_photo 1.
+            - Both: side train, a fixed 8,000 of the 20,122 pairs, 20k steps,
+              da2s backbone, stride 4.
+            - Each is exported for side val and scored with RS1, one sample,
+              +seen (runs stereo_nuscenes_side_val_ltd_l and _ltd_lp). They
+              pair by pair id with the RS1 UniDepth run,
+              stereo_nuscenes_side_val_rs.
+          - RULE (written 18 Dec, before any LTD number; side val, scene CI).
+            Adopt LTD-x as the real-photo depth if, against UniDepth as is:
+            (a) seen + Telea whole >= +0.30 dB, CI > 0 (the geometry alone);
+            (b) RS1+seen whole >= +0.30 dB, CI > 0;
+            (c) RS1+seen LPIPS not worse by more than 0.005 (point);
+            (d) RS1+seen static people >= -0.10 (point).
+            If both pass, adopt the one with the higher (b). If neither does,
+            it is an ablation row and UniDepth as is stays.
+          - If adopted, next: RS1 m8 with LTD on side val (the distortion
+            end), then the side test declaration with LTD.
+          - Block (Sol). Paste as is. The first line counts the train depth
+            maps (the 17 Dec plan allowed deleting them once the rows were
+            built); DT makes only the missing ones:
+            cd /scratch/vshonnav/deepcamera
+            module load mamba/latest && source activate deepcamera
+            ls flash3d_carla/depth_nuscenes_side_train_unidepth | wc -l     # 20123 = every train map + export.json; fewer: DT below makes the missing ones (up to ~10 h)
+            J="-p public -q public -G a100:1 -c 8 -o slurm.%j.out -e slurm.%j.err"
+            C="-p public -q public -c 4 --mem=64G -o slurm.%j.out -e slurm.%j.err"
+            E='export PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}'
+            LV=$(sbatch --parsable $C -t 0-03:00:00 --wrap "$E; python nuscenes_pairs.py lidar --pairs_dir real_stereo/nuscenes_side_val --out lidar/nuscenes_side_val"); echo "val LiDAR $LV"
+            LT=$(sbatch --parsable $C -t 0-08:00:00 --wrap "$E; python nuscenes_pairs.py lidar --pairs_dir real_stereo/nuscenes_side_train --out lidar/nuscenes_side_train"); echo "train LiDAR $LT"
+            DC="$E; python nuscenes_pairs.py depth_check --pairs_dir real_stereo/nuscenes_side_val --lidar_dir lidar/nuscenes_side_val"
+            G0=$(sbatch --parsable $C -t 0-02:00:00 --dependency=afterok:$LV --wrap "$DC --depth_dirs unidepth=flash3d_carla/depth_nuscenes_side_val_unidepth --out real_results/depth_check_side_val/g0.json"); echo "G0 $G0"
+            source deactivate; source activate /scratch/vshonnav/envs/flash3d
+            DT=$(sbatch --parsable $J --mem=32G -t 0-10:00:00 --wrap "export PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1; python flash3d_carla.py export_depth --unidepth_repo /scratch/vshonnav/UniDepth --run flash3d_carla/run1 --pairs_dir real_stereo/nuscenes_side_train --out flash3d_carla/depth_nuscenes_side_train_unidepth"); echo "train depth, the missing maps only $DT"
+            source deactivate; source activate deepcamera
+            TR="$E; python depth_refiner.py train --pairs_dir real_stereo/nuscenes_side_train --depth_dir flash3d_carla/depth_nuscenes_side_train_unidepth --lidar_dir lidar/nuscenes_side_train --backbone da2s --inputs ltd --zero_mean 0 --delta_max 0.5 --w_lidar 1 --photo_mask both --max_pairs 8000 --max_val 800 --steps 20000 --batch 8"
+            T1=$(sbatch --parsable $J --mem=64G -t 0-06:00:00 --dependency=afterok:$LT:$DT --wrap "$TR --w_photo 0 --out depth_refiner/ltd_l.pt"); echo "LTD-L $T1"
+            T2=$(sbatch --parsable $J --mem=64G -t 0-06:00:00 --dependency=afterok:$LT:$DT --wrap "$TR --w_photo 1 --out depth_refiner/ltd_lp.pt"); echo "LTD-LP $T2"
+            EX="$E; python depth_refiner.py export --pairs_dir real_stereo/nuscenes_side_val --depth_dir flash3d_carla/depth_nuscenes_side_val_unidepth"
+            X1=$(sbatch --parsable $J --mem=32G -t 0-01:00:00 --dependency=afterok:$T1 --wrap "$EX --model depth_refiner/ltd_l.pt --out flash3d_carla/depth_nuscenes_side_val_ltd_l"); echo "export L $X1"
+            X2=$(sbatch --parsable $J --mem=32G -t 0-01:00:00 --dependency=afterok:$T2 --wrap "$EX --model depth_refiner/ltd_lp.pt --out flash3d_carla/depth_nuscenes_side_val_ltd_lp"); echo "export LP $X2"
+            G1=$(sbatch --parsable $C -t 0-02:00:00 --dependency=afterok:$LV:$X1:$X2 --wrap "$DC --depth_dirs unidepth=flash3d_carla/depth_nuscenes_side_val_unidepth ltd_l=flash3d_carla/depth_nuscenes_side_val_ltd_l ltd_lp=flash3d_carla/depth_nuscenes_side_val_ltd_lp --out real_results/depth_check_side_val/ltd.json"); echo "G1 $G1"
+            RS1=compositional_parity_wb25rs_grounded_alift_g4_whole_aw2_ab30_ft_est_sft
+            S=PAIRS_DIR=/scratch/vshonnav/deepcamera/real_stereo/nuscenes_side_val,PROV_DECODER=prov_decoder/provdec_obj_v1.pt,DEPTH_AS_IS=1,KEEP_SEEN=1,EXTERNALS=,MODELS=$RS1
+            V1=$(sbatch --parsable -t 0-10:00:00 --dependency=afterok:$X1 --export=ALL,$S,DEPTH_DIR=flash3d_carla/depth_nuscenes_side_val_ltd_l,TAG=nuscenes_side_val_ltd_l pipeline2_real_photos.sbatch); echo "val LTD-L $V1"
+            V2=$(sbatch --parsable -t 0-10:00:00 --dependency=afterok:$X2 --export=ALL,$S,DEPTH_DIR=flash3d_carla/depth_nuscenes_side_val_ltd_lp,TAG=nuscenes_side_val_ltd_lp pipeline2_real_photos.sbatch); echo "val LTD-LP $V2"
+            O=real_results/stereo_nuscenes_side_val
+            K=$(sbatch --parsable $J --mem=32G -t 0-03:00:00 --dependency=afterok:$V1:$V2 --wrap "$E; for v in ltd_l ltd_lp; do python pipeline2_provenance.py ped_check --runs real_results/stereo_nuscenes_side_val_\$v $O --whos $RS1+seen $RS1 seen_inpaint coarse --output real_results/stereo_nuscenes_side_val_\$v/ped_check.json || exit 1; done"); echo "detector $K"
+            echo "LV=$LV LT=$LT G0=$G0 DT=$DT T1=$T1 T2=$T2 X1=$X1 X2=$X2 G1=$G1 V1=$V1 V2=$V2 K=$K" | tee -a realside_jobs.txt
+          - Bring back (Windows PowerShell: WSL broken 18 Dec; no SSH key on this PC, so 2 logins: one ssh stages the files on Sol, one scp pulls them), when K is done:
+            New-Item -ItemType Directory -Force -Path C:\Users\vishn\Downloads\side_ltd
+            ssh vshonnav@sol.asu.edu 'cd /scratch/vshonnav/deepcamera || exit 1; B=real_results/side_ltd; mkdir -p $B; g() { if [ -f $1 ]; then cp $1 $B/$2; else echo not yet: $1; fi; }; g real_results/depth_check_side_val/g0.json g0.json; g real_results/depth_check_side_val/ltd.json ltd.json; for v in ltd_l ltd_lp; do g real_results/stereo_nuscenes_side_val_$v/real_stereo.json real_stereo_$v.json; g real_results/stereo_nuscenes_side_val_$v/ped_check.json ped_check_$v.json; g flash3d_carla/depth_nuscenes_side_val_$v/export.json export_$v.json; done; ls -l $B'
+            scp 'vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/real_results/side_ltd/*.json' C:\Users\vishn\Downloads\side_ltd
+            Safe to run early (a missing file prints "not yet: <file>"): G0 is ready within a few hours, so g0.json can come back first.
+          RESULT 18 Dec (the user ran the block; view runs: LTD-L job 4541875,
+            LTD-LP job 4541876; numbers only, scratchpad ltd_read/ltd_read.py).
+            Same 287 pairs (tag 293dfcaad359). My bootstrap reproduces the
+            files' own paired rows to the bit, and the UniDepth references in
+            A and UD are identical (861 of 861).
+            - RULE: NEITHER PASSES. LTD is an ablation row; UniDepth as is
+              stays.
+              - LTD-L:  (a) Telea whole +0.086 [+0.020, +0.150] FAIL;
+                (b) RS1+seen whole +0.054 [-0.024, +0.129] FAIL; (c) LPIPS
+                +0.0011 pass; (d) static people +0.19 pass.
+              - LTD-LP: (a) +0.282 [+0.220, +0.345] FAIL (bar +0.30);
+                (b) +0.249 [+0.167, +0.326] FAIL; (c) LPIPS -0.0017 pass;
+                (d) static people +0.44 [+0.14, +0.74] pass.
+            - LTD-LP is ahead on every like-for-like row (static +0.29, VGG
+              -0.007), but below the bar. With it, RS1+seen - Flash3D RE10K
+              whole would be -0.13 [-0.32, +0.07] (UniDepth: -0.38).
+            - People PSNR falls for the raw views (LP: RS1 -0.21 [-0.39, -0.04],
+              coarse -0.25): the lift's people moved. RS1+seen people tie.
+            - The holes grow, share 0.125 -> 0.138 (sharper depth edges).
+            - Detector: no change (LP RS1+seen recall +0.004 [-0.022, +0.032]).
+            - Depth checks (ltd.json; 287 pairs; static LiDAR points):
+              - G0: the LiDAR's own geometry scores 20.98 dB, UniDepth 20.29.
+                So the most ANY depth could add there is +0.69 [+0.56, +0.83].
+                UniDepth's scale is right (x0.987, log spread 0.04; a
+                per-photo scale adds +0.04 only). Median shift 2.6 px at 512,
+                AbsRel 0.062.
+              - G1: over UniDepth, LTD-L +0.105 [+0.05, +0.16] and LTD-LP
+                +0.144 [+0.09, +0.20]: 15-21% of that gap. AbsRel 0.062 ->
+                0.054, shift 2.63 -> 2.40 px, held-out LiDAR L1(log) 0.122 ->
+                0.113. Both chose the step-16,500 checkpoint.
+              - Per pair, the depth gain predicts the view gain (corr +0.4 to
+                +0.5): depth matters, but UniDepth leaves little to gain.
+            - READING: real-pair PSNR is capped near the LiDAR's ceiling by
+              what no geometry fixes (exposure, timing, things that move), and
+              blur wins it. A gain the eye can see has to come from the
+              generated pixels (the holes, 12.5% of the view, and their
+              seams), judged by perceptual measures and people.
+        FILL: A REAL-PHOTO PRIOR IN THE HOLES. Opened 18 Dec, PUSH m (after LTD).
+          - WHY: see READING above. The holes are 12.5% of a side view and the
+            only pixels a method invents. RS1 fills them with a refiner trained
+            mostly on CARLA (Queen St hole detail 0.40-0.44, GEN3C 0.75). Does a
+            prior trained on real photos fill the SAME holes better, with every
+            camera pixel unchanged?
+          - BUILT: hole_fill.py (new; checked locally, numbers only):
+            - fill: a real_stereo --keep_seen run's holes, rebuilt from its own
+              PNGs (seen_inpaint and every +seen view differ from seen only
+              there; the count must equal real_stereo.json's shares["dis"] in
+              every pair), refilled by:
+              - lama: big-lama (TorchScript, IOPaint's export of advimman/lama);
+              - sdxl: SDXL inpainting 0.1 (diffusers, fp16), the 288 x 512 band
+                worked at 768 x 1344, colours matched to the camera's on a 4 px
+                ring outside the mask;
+              - _obj: people and vehicles touching a hole join the mask, so the
+                prior continues the background behind them (as 3D photo
+                inpainting does); only hole pixels are written;
+              - telea: a check; it must give back seen_inpaint to the bit.
+            - score: real_stereo's rows on the same holes, plus hole_detail
+              (Laplacian energy over the photo's, holes eroded 2 px),
+              hole_detail_err (|ln| of it: blur and noise both score high),
+              hole_lpips (calibrated LPIPS over the holes) and hole_vgg. Pairs
+              resampled by scene; the rule below is read in code (RULE).
+            - sheet: side-by-side band crops (target with the holes outlined,
+              then each view) for the 12 pairs with the largest holes, one per
+              scene. For the user's own eyes; I never open them.
+            - Local checks: selftest 26/26. On 6 mini side pairs the holes
+              rebuild exactly, Telea is bit-exact, and 124 rows reproduce
+              real_stereo.json to 0.00e+00. A dry run of the whole Sol chain
+              with stand-ins (TorchScript for LaMa, a tiny random SDXL
+              inpainting pipeline) exits 0.
+          - VIEWS (one job; side val; the UniDepth holes of
+            stereo_nuscenes_side_val_rs, which the side_val and m8 runs share
+            in all 287 pairs): lama, lama_obj, sdxl, sdxl_obj, beside rs1
+            (RS1+seen), telea, m8 (RS1 mean of 8, +seen), re10k (Flash3D
+            RE10K +seen).
+          - RULE (written 18 Dec, before any fill exists; side val, 287 pairs,
+            scenes resampled; each fill against RS1+seen on the same holes):
+            (a) hole LPIPS lower, with the scene CI below 0;
+            (b) no win by blur: hole detail error at most +0.10 above RS1's;
+            (c) guards (means): holes PSNR >= -0.50, whole PSNR >= -0.10,
+                people PSNR >= -0.10, whole cal LPIPS <= +0.002;
+            (d) adopt the passing fill with the lowest hole LPIPS. It becomes
+                the real-photo view (the perception end; m8+seen stays the
+                distortion end, RS1+seen a row). None passes: FILL is closed,
+                and the fills stay ablation rows.
+          - If adopted, next: the user looks at the sheets; the Queen St grid
+            with the fill; the side test declaration; then FILL-2, the fill
+            fine-tuned on real side-train warp-back holes (the method's own
+            contribution).
+          - Downloads [you, on a Sol login node, after approving them]:
+            - big-lama.pt, ~200 MB, IOPaint's release (GitHub Sanster/models,
+              add_big_lama), md5 e3aa4aaa15225a33ec84f9f4bc47e500;
+            - SDXL inpainting 0.1, fp16 weights and configs, 6.94 GB, Hugging
+              Face diffusers/stable-diffusion-xl-1.0-inpainting-0.1 (license
+              openrail++, not gated).
+          - Upload (Windows PowerShell, one login):
+            scp C:\DeepCamera\hole_fill.py vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/
+          - Block (Sol). Paste as is. Downloads first (~7 GB, login node), then
+            one GPU job (~1.5 h):
+            cd /scratch/vshonnav/deepcamera
+            module load mamba/latest && source activate deepcamera
+            mkdir -p models
+            wget -q -O models/big-lama.pt https://github.com/Sanster/models/releases/download/add_big_lama/big-lama.pt && echo "e3aa4aaa15225a33ec84f9f4bc47e500  models/big-lama.pt" | md5sum -c -
+            HF_HUB_OFFLINE=0 HF_HOME=/scratch/vshonnav/.cache/huggingface python -c "from huggingface_hub import snapshot_download as s; print(s('diffusers/stable-diffusion-xl-1.0-inpainting-0.1', allow_patterns=['*.json', '*.txt', '*.fp16.safetensors'], local_dir='models/sdxl-inpaint-0.1'))"
+            du -sh models/sdxl-inpaint-0.1     # ~6.5G
+            J="-p public -q public -G a100:1 -c 8 -o slurm.%j.out -e slurm.%j.err"
+            E='export PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}'
+            RS1=compositional_parity_wb25rs_grounded_alift_g4_whole_aw2_ab30_ft_est_sft
+            P=real_stereo/nuscenes_side_val; R=real_results/stereo_nuscenes_side_val_rs; R8=real_results/stereo_nuscenes_side_val_rs1_m8; O=real_results/stereo_nuscenes_side_val; F=real_results/hole_fill_side_val
+            FL="python hole_fill.py fill --run $R --pairs_dir $P --out $F"
+            SV="rs1=$R:$RS1+seen telea=$R:seen_inpaint m8=$R8:$RS1+seen re10k=$O:flash3d_re10k+seen"
+            H=$(sbatch --parsable $J --mem=64G -t 0-04:00:00 --wrap "$E; python hole_fill.py selftest && python hole_fill.py score --ref_run $R --pairs_dir $P --views $SV --limit 5 --out $F/score_check.json && $FL --fill telea && $FL --fill lama && $FL --fill lama --obj_aware && $FL --fill sdxl && $FL --fill sdxl --obj_aware && python hole_fill.py score --ref_run $R --pairs_dir $P --views $SV lama=$F:lama lama_obj=$F:lama_obj sdxl=$F:sdxl sdxl_obj=$F:sdxl_obj --bases rs1 re10k telea --rule_base rs1 --out $F/score.json && python hole_fill.py sheet --ref_run $R --pairs_dir $P --views rs1=$R:$RS1+seen re10k=$O:flash3d_re10k+seen lama_obj=$F:lama_obj sdxl_obj=$F:sdxl_obj --n 12 --out $F/sheet"); echo "FILL $H"
+            echo "FILL H=$H" | tee -a realside_jobs.txt
+          - Bring back the numbers (Windows PowerShell, one login), when H is done:
+            New-Item -ItemType Directory -Force -Path C:\Users\vishn\Downloads\side_fill
+            scp 'vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/real_results/hole_fill_side_val/*.json' C:\Users\vishn\Downloads\side_fill
+          - The sheets, for your eyes only (they show nuScenes people: they stay
+            on this PC, never shared; I do not open them), one more login:
+            scp -r vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/real_results/hole_fill_side_val/sheet C:\Users\vishn\Downloads\side_fill_sheets
+          - RUN 1 (18 Dec night; the user ran the block; JSONs in
+            Downloads/side_fill, numbers only):
+            - Checks hold on Sol: Telea gives back seen_inpaint to the bit in
+              all 287 pairs (the holes are the run's own); score_check (5
+              pairs) reproduces 104 rows of the runs' real_stereo.json,
+              calibrated LPIPS included, to 0.00e+00.
+            - lama and lama_obj done on all 287 pairs (34 s and 55 s; the
+              objects add a median 4.5k px to the mask).
+            - MISSING: fill_sdxl, fill_sdxl_obj, score.json, the sheets. The
+              chain stopped at (or was still in) the SDXL step.
+            - Next block [you]: the job's state, the files per view, the SDXL
+              folder and the error tail; if the job has left the queue, a
+              LaMa-only score (score_lama.json, the rule read for lama and
+              lama_obj) and sheet_lama. The SDXL fix waits on that output. A
+              rerun of the FILL job skips the finished fills.
+          - RUN 1 diagnosis (the user's status output, 18 Dec night; job
+            4561973 FAILED after 5 min 33 s): the SDXL download never finished
+            (models/sdxl-inpaint-0.1 held 195 MB of 6.94 GB; unet/ had only
+            config.json), so the sdxl fill died loading the weights. Everything
+            before it was fine. LaMa-only score job 4563709 submitted
+            (score_lama.json, sheet_lama).
+          - RERUN block [you] (Sol login node; paste as is): the download is
+            retried up to 3 times without Xet, each weight file is checked at
+            its exact size, and the FILL job is resubmitted only if all 4 are
+            whole. It skips the finished fills: ~1 h of SDXL, then score.json
+            and the sheets.
+            cd /scratch/vshonnav/deepcamera
+            module load mamba/latest && source activate deepcamera
+            for i in 1 2 3; do HF_HUB_OFFLINE=0 HF_HUB_DISABLE_XET=1 HF_HOME=/scratch/vshonnav/.cache/huggingface python -c "from huggingface_hub import snapshot_download as s; s('diffusers/stable-diffusion-xl-1.0-inpainting-0.1', allow_patterns=['*.json', '*.txt', '*.fp16.safetensors'], local_dir='models/sdxl-inpaint-0.1', max_workers=2)" && break; echo "download try $i failed"; sleep 30; done
+            M=models/sdxl-inpaint-0.1; ok=0; for f in unet/diffusion_pytorch_model.fp16.safetensors:5135178560 text_encoder_2/model.fp16.safetensors:1389382884 text_encoder/model.fp16.safetensors:246144867 vae/diffusion_pytorch_model.fp16.safetensors:167335338; do n=$(stat -L -c %s $M/${f%%:*} 2>/dev/null || echo 0); if [ "$n" = "${f##*:}" ]; then ok=$((ok+1)); echo "ok ${f%%:*}"; else echo "MISSING ${f%%:*}: $n of ${f##*:} bytes"; fi; done; du -shL $M
+            J="-p public -q public -G a100:1 -c 8 -o slurm.%j.out -e slurm.%j.err"
+            E='export PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}'
+            RS1=compositional_parity_wb25rs_grounded_alift_g4_whole_aw2_ab30_ft_est_sft
+            P=real_stereo/nuscenes_side_val; R=real_results/stereo_nuscenes_side_val_rs; R8=real_results/stereo_nuscenes_side_val_rs1_m8; O=real_results/stereo_nuscenes_side_val; F=real_results/hole_fill_side_val
+            FL="python hole_fill.py fill --run $R --pairs_dir $P --out $F"
+            SV="rs1=$R:$RS1+seen telea=$R:seen_inpaint m8=$R8:$RS1+seen re10k=$O:flash3d_re10k+seen"
+            if [ "$ok" = 4 ]; then H=$(sbatch --parsable $J --mem=64G -t 0-04:00:00 --wrap "$E; python hole_fill.py selftest && python hole_fill.py score --ref_run $R --pairs_dir $P --views $SV --limit 5 --out $F/score_check.json && $FL --fill telea && $FL --fill lama && $FL --fill lama --obj_aware && $FL --fill sdxl && $FL --fill sdxl --obj_aware && python hole_fill.py score --ref_run $R --pairs_dir $P --views $SV lama=$F:lama lama_obj=$F:lama_obj sdxl=$F:sdxl sdxl_obj=$F:sdxl_obj --bases rs1 re10k telea --rule_base rs1 --out $F/score.json && python hole_fill.py sheet --ref_run $R --pairs_dir $P --views rs1=$R:$RS1+seen re10k=$O:flash3d_re10k+seen lama_obj=$F:lama_obj sdxl_obj=$F:sdxl_obj --n 12 --out $F/sheet"); echo "FILL rerun $H"; echo "FILL H=$H" | tee -a realside_jobs.txt; else echo "SDXL weights incomplete: no job submitted (send me the lines above)"; fi
+          - RERUN result (18 Dec night): the download worked (the user); job
+            4564095 died at its first line, `import cv2`: the python it ran was
+            not the deepcamera env (the shell that submitted it was not
+            activated, and a job copies that shell). Nothing written. RERUN 2
+            checks the env, the uploaded hole_fill.py and the 4 SDXL files
+            before it submits anything.
+          - LaMa RESULT (job 4563709, score_lama.json; side val, 287 pairs, 74
+            scenes; 6964 rows of the runs' own real_stereo.json reproduced to
+            0.00). lama - RS1+seen:
+            (a) hole LPIPS -0.0345 [-0.0417, -0.0277]          ok
+            (b) hole detail 0.64 vs RS1's 1.00 (the photo = 1): detail error
+                +0.246 [+0.165, +0.330], bound +0.10            FAIL
+            (c) holes PSNR +1.69 [+1.24, +2.19], whole +0.48 [+0.36, +0.60],
+                people +0.05 [-0.04, +0.16], whole cal LPIPS -0.0064
+                [-0.0077, -0.0052]                             ok
+            lama_obj: the same, a little worse (detail 0.57, error +0.364;
+            b FAIL). -> NEITHER ADOPTED (rule b); ablation rows.
+            Beside them: lama beats re10k (Flash3D RE10K +seen) on EVERY row
+            (whole +0.41, holes +1.91, cal LPIPS -0.0126, hole LPIPS -0.083,
+            detail 0.64 vs 0.33); lama - telea: whole +0.06, holes +0.14 (CI
+            touches 0), hole LPIPS -0.062; m8 keeps the best PSNR (whole +0.12
+            over lama, holes +0.77) but lama has the better LPIPS (whole
+            0.3013 vs 0.3044, holes 0.4018 vs 0.4170) and 3x m8's detail, from
+            one LaMa pass instead of 8 refiner samples.
+            Reading: LaMa's layout is closer to the photo than RS1's; its
+            texture is smoother (0.64 of the photo's detail).
+          - ADDED 18 Dec night, after LaMa's val score, before any SDXL result:
+            lama_sdxl40 / lama_sdxl60 (hole_fill --fill lama_sdxl --strength
+            0.4 / 0.6): LaMa's fill is SDXL inpainting's start, noised to the
+            strength, so the layout is LaMa's and the texture SDXL's (aimed at
+            rule b). Judged by the same RULE (a)-(d), unchanged. Candidates
+            now: lama, lama_obj, sdxl, sdxl_obj, lama_sdxl40, lama_sdxl60. With
+            six, an adoption on val is a pick: the paper may cite it only
+            after the side test split (on the user's declaration).
+          - Local checks (18 Dec night): selftest 27/27 (new: SDXL starts from
+            LaMa's fill in the mask, the camera's pixels outside it); the whole
+            chain on the 6 mini pairs (stand-in LaMa, tiny SDXL): the 5
+            finished fills kept, lama_sdxl40/60 written (holes only), score +
+            sheet exit 0; a missing or too small --strength stops. RERUN 2 on a
+            fake tree: submits only with the env, the new hole_fill.py and all
+            4 SDXL files; 4 failure cases submit nothing.
+          - Upload [you, Windows PowerShell], before RERUN 2:
+            scp C:\DeepCamera\hole_fill.py vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/
+          - RERUN 2 [you] (Sol login node; paste as is; ~1.5 h of GPU: sdxl
+            and sdxl_obj ~25 min each, lama_sdxl ~10-15 min each, then score
+            and sheet):
+            cd /scratch/vshonnav/deepcamera
+            module load mamba/latest && source activate deepcamera
+            P0=$(command -v python); ENVOK=0; case "$P0" in */envs/deepcamera/bin/python) LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-} python -c "import cv2, diffusers; print('env ok: cv2', cv2.__version__, 'diffusers', diffusers.__version__)" && ENVOK=1;; *) echo "python is $P0: not the deepcamera env";; esac
+            NEWOK=0; grep -q "lama_sdxl" hole_fill.py && NEWOK=1 || echo "hole_fill.py on Sol is the old one: upload the new one first"
+            M=models/sdxl-inpaint-0.1; ok=0; for f in unet/diffusion_pytorch_model.fp16.safetensors:5135178560 text_encoder_2/model.fp16.safetensors:1389382884 text_encoder/model.fp16.safetensors:246144867 vae/diffusion_pytorch_model.fp16.safetensors:167335338; do n=$(stat -L -c %s $M/${f%%:*} 2>/dev/null || echo 0); if [ "$n" = "${f##*:}" ]; then ok=$((ok+1)); echo "ok ${f%%:*}"; else echo "MISSING ${f%%:*}: $n of ${f##*:} bytes"; fi; done
+            J="-p public -q public -G a100:1 -c 8 -o slurm.%j.out -e slurm.%j.err"
+            E='export PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}'
+            RS1=compositional_parity_wb25rs_grounded_alift_g4_whole_aw2_ab30_ft_est_sft
+            P=real_stereo/nuscenes_side_val; R=real_results/stereo_nuscenes_side_val_rs; R8=real_results/stereo_nuscenes_side_val_rs1_m8; O=real_results/stereo_nuscenes_side_val; F=real_results/hole_fill_side_val
+            FL="python hole_fill.py fill --run $R --pairs_dir $P --out $F"
+            SV="rs1=$R:$RS1+seen telea=$R:seen_inpaint m8=$R8:$RS1+seen re10k=$O:flash3d_re10k+seen"
+            if [ "$ENVOK$NEWOK$ok" = 114 ]; then H=$(sbatch --parsable $J --mem=64G -t 0-04:00:00 --wrap "$E; command -v python; python hole_fill.py selftest && python hole_fill.py score --ref_run $R --pairs_dir $P --views $SV --limit 5 --out $F/score_check.json && $FL --fill telea && $FL --fill lama && $FL --fill lama --obj_aware && $FL --fill sdxl && $FL --fill sdxl --obj_aware && $FL --fill lama_sdxl --strength 0.4 && $FL --fill lama_sdxl --strength 0.6 && python hole_fill.py score --ref_run $R --pairs_dir $P --views $SV lama=$F:lama lama_obj=$F:lama_obj sdxl=$F:sdxl sdxl_obj=$F:sdxl_obj lama_sdxl40=$F:lama_sdxl40 lama_sdxl60=$F:lama_sdxl60 --bases rs1 re10k telea --rule_base rs1 --out $F/score.json && python hole_fill.py sheet --ref_run $R --pairs_dir $P --views rs1=$R:$RS1+seen re10k=$O:flash3d_re10k+seen lama=$F:lama sdxl=$F:sdxl lama_sdxl40=$F:lama_sdxl40 lama_sdxl60=$F:lama_sdxl60 --n 12 --out $F/sheet"); echo "FILL rerun $H"; echo "FILL H=$H" | tee -a realside_jobs.txt; else echo "NOT submitted: env $ENVOK of 1, new hole_fill.py $NEWOK of 1, SDXL files $ok of 4 (send me the lines above)"; fi
+          - Bring back [you, PowerShell]: the same *.json scp (score.json has
+            the rule for all six); sheets, for your eyes only:
+            scp -r vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/real_results/hole_fill_side_val/sheet C:\Users\vishn\Downloads\side_fill_sheets
+          - FILL RESULT (19 Dec; RERUN 2 = the FILL job, score.json; side val,
+            287 pairs, 74 scenes, none left out; 6964 rows of the runs' own
+            real_stereo.json reproduced to 0.00). Each fill - RS1+seen (RS1:
+            detail 1.00, hole LPIPS 0.436):
+                         hole LPIPS (a)   detail  det.err (b)  holes  whole  cal LPIPS
+            lama          -0.035 ok        0.64   +0.25 FAIL   +1.69  +0.48  -0.0064
+            lama_obj      -0.033 ok        0.57   +0.36 FAIL   +1.67  +0.48  -0.0060
+            sdxl          +0.019 FAIL      0.81   +0.44 FAIL   +0.16  +0.20  +0.0035 FAIL
+            sdxl_obj      +0.017 FAIL      0.77   +0.45 FAIL   +0.17  +0.19  +0.0034 FAIL
+            lama_sdxl40   -0.024 ok        0.28   +1.04 FAIL   +1.71  +0.49  -0.0038
+            lama_sdxl60   -0.013 ok        0.44   +0.63 FAIL   +1.37  +0.44  -0.0017
+            NONE PASSES -> by rule (d) FILL IS CLOSED; the six are ablation rows.
+            Readings: (1) SDXL inpainting, a large real-photo prior, is further
+            from the photo than RS1 in the holes (hole LPIPS +0.019 [+0.013,
+            +0.025], detail error +0.44): our refiner beats it, a row for the
+            paper. (2) LaMa lays the holes out closer to the photo (+1.7 dB)
+            but smoother. (3) SDXL started from LaMa's fill came out SMOOTHER
+            than LaMa (0.28 / 0.44), not sharper. Likely cause (not tested):
+            SDXL's latent grid at 768 x 1344 is 96 x 168, a third of the band's
+            288 x 512 per side, so the band's fine texture comes only from the
+            VAE decoder, and a partly-noised smooth latent decodes smooth.
+            SDXL ~17.6 min per fill (287 pairs); colour ring offsets median 5
+            levels (max 39), lama_sdxl 1 (max 5).
+          - MIX (19 Dec, after FILL closed): no model; two finished views of
+            the same holes mixed by frequency (hole_fill --fill mix):
+            G(low) + high - G(high), Gaussian sigma 1.5 px: the layout of low,
+            the texture of high.
+              mix_lama = LaMa's layout + RS1's texture (one RS1 sample + LaMa);
+              mix_m8   = RS1 m8's layout + RS1's texture (8 samples, ours only).
+            RULE (declared 19 Dec, before any mix is scored on Sol; sigma fixed
+            here; the local mini numbers were a plumbing check with a stand-in
+            LaMa and a local A1): FILL's (a)-(c) unchanged, each mix against
+            RS1+seen on the same holes; (d) adopt the passing mix with the
+            lower hole LPIPS (mix_m8 reported at 8 samples' compute); none
+            passes: MIX is closed, ablation rows. Eight candidates on val
+            across FILL and MIX: an adoption is a pick, and only the side test
+            split (on the user's declaration) decides what the paper may claim.
+          - Local checks (19 Dec): selftest 29/29 (new: a ramp's layout plus a
+            checkerboard's texture; a view mixed with itself comes back to the
+            bit); the chain on the 6 mini pairs exits 0 (both inputs equal the
+            camera's pixels outside the holes in 6/6; score + sheet). Block on
+            a fake tree: submits only with the env and the new hole_fill.py;
+            3 failure cases submit nothing.
+          - Upload [you, Windows PowerShell], before the MIX block:
+            scp C:\DeepCamera\hole_fill.py vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/
+          - MIX block [you] (Sol login node; paste as is; one GPU job, ~15 min):
+            cd /scratch/vshonnav/deepcamera
+            module load mamba/latest && source activate deepcamera
+            P0=$(command -v python); ENVOK=0; case "$P0" in */envs/deepcamera/bin/python) LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-} python -c "import cv2, diffusers; print('env ok: cv2', cv2.__version__, 'diffusers', diffusers.__version__)" && ENVOK=1;; *) echo "python is $P0: not the deepcamera env";; esac
+            NEWOK=0; grep -q "^def freq_mix(" hole_fill.py && NEWOK=1 || echo "hole_fill.py on Sol is the old one: upload the new one first"
+            J="-p public -q public -G a100:1 -c 8 -o slurm.%j.out -e slurm.%j.err"
+            E='export PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}'
+            RS1=compositional_parity_wb25rs_grounded_alift_g4_whole_aw2_ab30_ft_est_sft
+            P=real_stereo/nuscenes_side_val; R=real_results/stereo_nuscenes_side_val_rs; R8=real_results/stereo_nuscenes_side_val_rs1_m8; O=real_results/stereo_nuscenes_side_val; F=real_results/hole_fill_side_val
+            FL="python hole_fill.py fill --run $R --pairs_dir $P --out $F"
+            SV="rs1=$R:$RS1+seen telea=$R:seen_inpaint m8=$R8:$RS1+seen re10k=$O:flash3d_re10k+seen"
+            if [ "$ENVOK$NEWOK" = 11 ]; then X=$(sbatch --parsable $J --mem=64G -t 0-01:00:00 --wrap "$E; command -v python; python hole_fill.py selftest && $FL --fill mix --low lama=$F:lama --high rs1=$R:$RS1+seen --sigma 1.5 && $FL --fill mix --low m8=$R8:$RS1+seen --high rs1=$R:$RS1+seen --sigma 1.5 && python hole_fill.py score --ref_run $R --pairs_dir $P --views $SV lama=$F:lama mix_lama=$F:mix_lama mix_m8=$F:mix_m8 --bases rs1 re10k lama m8 --rule_base rs1 --out $F/score_mix.json && python hole_fill.py sheet --ref_run $R --pairs_dir $P --views rs1=$R:$RS1+seen re10k=$O:flash3d_re10k+seen lama=$F:lama m8=$R8:$RS1+seen mix_lama=$F:mix_lama mix_m8=$F:mix_m8 --n 12 --out $F/sheet_mix"); echo "MIX $X"; echo "MIX X=$X" | tee -a realside_jobs.txt; else echo "NOT submitted: env $ENVOK of 1, new hole_fill.py $NEWOK of 1 (send me the lines above)"; fi
+          - Bring back [you, PowerShell]: the same *.json scp (score_mix.json);
+            sheets, for your eyes only:
+            scp -r vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/real_results/hole_fill_side_val/sheet_mix C:\Users\vishn\Downloads\side_fill_sheets_mix
+          - MIX RESULT (19 Dec; the MIX job, score_mix.json; side val, 287
+            pairs, 74 scenes, none left out; 6964 rows of the runs' own
+            real_stereo.json reproduced to 0.00; both inputs equal the
+            camera's pixels outside the holes in 287/287). Each mix - RS1+seen:
+                      hole LPIPS (a)          detail  det.err (b)  holes  whole  people  cal LPIPS
+            mix_lama  -0.024 [-0.028, -0.021]  0.87   +0.02 ok     +1.97  +0.51  +0.08   -0.0042
+            mix_m8    -0.012 [-0.015, -0.008]  0.89   +0.02 ok     +2.21  +0.56  +0.09   -0.0023
+            BOTH PASS -> rule (d), the lower hole LPIPS: MIX_LAMA IS ADOPTED on
+            val as the real-photo view (the perception end; m8+seen stays the
+            distortion end; RS1+seen and mix_m8, at 8x compute, are rows). A
+            pick among 8 val candidates: only the side test (on the user's
+            declaration) decides what the paper may claim.
+            Readings (same file; paired, scene CI; scratchpad mix_extra.py):
+            - vs Flash3D RE10K+seen, better on every row: whole +0.44 [+0.33,
+              +0.57], holes +2.20, people +0.08 [+0.00, +0.17], cal LPIPS
+              -0.0105, VGG -0.013, hole LPIPS -0.073.
+            - vs seen + Telea (the old PSNR winner): whole +0.10 [+0.06,
+              +0.13], holes +0.42 [+0.25, +0.58], LPIPS -0.008, hole LPIPS
+              -0.052; people tie. (LaMa alone vs Telea: whole +0.06 [+0.02,
+              +0.10], holes +0.14 [-0.02, +0.29].)
+            - The gain grows with the step: vs RS1, whole d1 +0.24, d3 +0.83
+              [+0.64, +1.04]; holes d1 +1.29, d3 +2.77. Per pair it beats RS1
+              on hole LPIPS in 245/287, on holes PSNR in 233/287.
+            - The mix and LaMa share the low band and differ only above the
+              cut, and the mix wins holes PSNR (+0.28 [+0.22, +0.34], 236/287
+              pairs): RS1's fine detail is closer to the photo's than LaMa's.
+              LaMa alone keeps the better hole LPIPS (0.402 vs 0.412) but
+              failed (b) on smoothness.
+            - Cost: one RS1 sample + LaMa (34 s for 287 pairs on the A100) +
+              a blur. m8's layout (8 samples) adds +0.24 dB in the holes and
+              loses 0.013 hole LPIPS.
+            Next (advice, 19 Dec): (1) the user looks at sheet_mix (the naked
+            eye test); (2) the side test (R4) is drafted with mix_lama as the
+            real-photo view and declared by the user before it runs; (3)
+            FILL-2 (a learned fill) only after, and it would need a second
+            declared use of the test.
+            -> (2) DRAFTED 19 Dec (the user saw sheet_mix: slightly better, about
+            what +0.4-0.5 dB gives); DECLARED 19 Dec 18:08 IST; RESULT 20 Dec:
+            ALL FOUR HOLD (REAL-SIDE, R4).
+        NEXT LEVER, only if R2 shows the copied people misplaced with UniDepth
+           too (18 Dec: NOT triggered, see RESULT): GROUND-ANCHORED PEOPLE.
+           A billboard's depth would come from its feet on the road plane,
+           not the median over its mask. Checked first against nuScenes'
+           boxes and LiDAR, by numbers. Not built.
+        Optional later: WILDTRACK (7 synchronized cameras over a real crowd).
+      NOT CHANGED: Table II and C3 (front pairs) stand as they are.
+      STEPS [you]:
+        0. Check Sol (read-only; it counts, lists and searches, and changes
+           nothing; about a minute). Its lines sit at the left margin so the
+           paste works. Paste from "bash <<'EOF'" to "EOF" on Sol and send
+           back everything it prints:
+bash <<'EOF'
+# REAL-SIDE data check (17 Dec). Read-only: it counts, lists and searches,
+# and changes nothing. About a minute. Send back everything it prints.
+D=${D:-/scratch/vshonnav/deepcamera/nuscenes}
+V=${V:-v1.0-trainval}
+P=${P:-/scratch/vshonnav/deepcamera}
+ROOTS=${ROOTS:-"/scratch/vshonnav $HOME"}
+HIST=${HIST:-$HOME/.bash_history}
+NEED="samples/CAM_FRONT_LEFT sweeps/CAM_FRONT_LEFT samples/CAM_FRONT_RIGHT sweeps/CAM_FRONT_RIGHT samples/LIDAR_TOP"
+has() { grep -q -- "$2" "$1" 2>/dev/null && echo yes || echo no; }
+
+echo "== 1. Tables in $D/$V: $(ls "$D/$V"/*.json 2>/dev/null | wc -l) json files (13 expected)"
+[ -f "$D/$V/sample_data.json" ] || { echo "   No sample_data.json there: rerun with D=<the folder that holds $V/>"; exit 1; }
+
+echo "== 2. Every sensor folder in $D (files):"
+for d in "$D"/samples/* "$D"/sweeps/*; do
+    [ -d "$d" ] && printf '   %-28s %8s\n' "${d#"$D"/}" "$(find "$d" -maxdepth 1 -type f | wc -l)"
+done
+
+echo "== 3. What the side pairs read, file by file (the tables' list against the disk):"
+R=$( { cd "$D" || exit 1
+       for n in $NEED; do [ -d "$n" ] && find "$n" -maxdepth 1 -type f -printf 'P\t%p\t%s\n'; done
+       grep -oE '"filename": ?"(samples|sweeps)/(CAM_FRONT_LEFT|CAM_FRONT_RIGHT|LIDAR_TOP)/[^"]+"' "$V/sample_data.json" |
+           sed -E 's/^"filename": ?"/E\t/; s/"$//'; } |
+     awk -F'\t' -v need="$NEED" '
+       BEGIN { n = split(need, w, " "); for (i = 1; i <= n; i++) want[w[i]] = 1 }
+       $1 == "P" { sz[$2] = $3; next }
+       { split($2, a, "/"); k = a[1] "/" a[2]; if ((k in want) == 0) next
+         ex[k]++; lg = $2; sub(/.*\//, "", lg); sub(/__.*/, "", lg); logs[lg] = 1
+         if (($2 in sz) == 0) { miss[k]++; gap[lg] = 1 }
+         else if (sz[$2] + 0 == 0) { zero[k]++; gap[lg] = 1 }
+         else good[k]++ }
+       END { printf "   %-28s %8s %8s %8s %6s\n", "folder", "needed", "good", "missing", "empty"
+             for (i = 1; i <= n; i++) { k = w[i]; T += ex[k]; G += good[k]; M += miss[k]; Z += zero[k]
+                 printf "   %-28s %8d %8d %8d %6d\n", k, ex[k], good[k], miss[k], zero[k] }
+             nl = 0; for (l in logs) nl++; ng = 0; for (l in gap) ng++
+             printf "   all: %d needed, %d good, %d missing, %d empty; drive logs with a gap: %d of %d\n", T, G, M, Z, ng, nl
+             printf "GAP %d %d %d\n", M + Z, T, good["samples/CAM_FRONT_LEFT"] + 0 }' )
+printf '%s\n' "$R" | grep -v '^GAP '
+set -- $(printf '%s\n' "$R" | awk '$1 == "GAP" { print $2, $3, $4 }')
+GAPN=${1:-1}; TOTAL=${2:-0}; FLGOOD=${3:-0}
+
+echo "== 4. Blob archives and other nuScenes photo folders under: $ROOTS"
+NA=0; PARTS=""
+SKIP=( -name 'carla_data*' -o -name 'checkpoints*' -o -name 'coarse_cache*' -o -name geometry_cache
+       -o -name envs -o -name .cache -o -name 'paper_results*' -o -name real_results -o -name real_stereo
+       -o -name flash3d_carla -o -name warpback -o -name sweeps -o -name .git )
+while IFS=$'\t' read -r t a b; do
+    if [ "$t" = A ]; then
+        NA=$((NA + 1)); nm=${b##*/}; nm=${nm%%\?*}
+        PARTS="$PARTS $(printf '%s' "$nm" | grep -oE 'trainval[0-9]+' | grep -oE '[0-9]+$')"
+        printf '   archive %6.1f GB  %s\n' "$(awk -v x="$a" 'BEGIN { print x / 1e9 }')" "${b%%\?*}"
+    elif [ "$a" = "$D/samples" ]; then :
+    elif [ -d "$a/CAM_FRONT_LEFT" ]; then
+        printf '   another copy: %s/CAM_FRONT_LEFT, %s files\n' "$a" "$(find "$a/CAM_FRONT_LEFT" -maxdepth 1 -type f | wc -l)"
+    fi
+done < <(find $ROOTS -maxdepth 4 \( "${SKIP[@]}" \) -prune -o -type d -name samples -printf 'S\t%p\n' -prune -o -type f -name '*trainval*blobs*' -printf 'A\t%s\t%p\n' 2>/dev/null)
+[ "$NA" -gt 0 ] || echo "   No blobs archive found."
+
+echo "== 5. Code on Sol: nuscenes_pairs.py --cameras: $(has "$P/nuscenes_pairs.py" '"--cameras"'); warpback.py --true_target: $(has "$P/warpback.py" '"--true_target"') (no = copy the 17 Dec code first)"
+echo "   Test pairs (real_stereo/nuscenes_tv3/calib.json): $([ -f "$P/real_stereo/nuscenes_tv3/calib.json" ] && echo yes || echo NO)"
+
+echo "== 6. How the parts came in (your shell history, links hidden; empty if it rolled over):"
+grep -hE 'trainval[0-9]+_blobs|tar .*(CAM_FRONT|blobs)' "$HIST" 2>/dev/null | sed -E "s#[a-z]+://[^ \"']*#<link>#g" | tail -n 20
+
+echo "== VERDICT"
+if [ "$TOTAL" -eq 0 ]; then
+    echo "   The tables in $D/$V list no side-camera file: check D= and V=."
+elif [ "$GAPN" -eq 0 ]; then
+    echo "   Everything the side pairs read is on Sol ($TOTAL files). Download nothing."
+elif [ "$NA" -gt 0 ]; then
+    echo "   $GAPN of $TOTAL files are missing, and archives of part(s)$PARTS are on Sol."
+    echo "   Download nothing yet: unpack their two side cameras, then run this check again."
+else
+    w=$(awk -v g="$FLGOOD" 'BEGIN { printf "%.1f", g / 3415 }')
+    echo "   $GAPN of $TOTAL files are missing, and no archive is left on Sol."
+    echo "   The left camera holds about $w parts' worth of keyframes (3,415 a part; the mini alone is 0.1)."
+    echo "   Download only the parts that are not whole on Sol (all ten if that is about 0)."
+fi
+EOF
+           It prints:
+           - The files in each sensor folder.
+           - The tables' needed files against the disk, missing and empty
+             ones apart, and the drive logs with a gap.
+           - Any blobs archive, or other copy of the side cameras, under
+             /scratch/vshonnav and the home folder.
+           - Whether the 17 Dec code is on Sol.
+           - The shell history's wget / tar lines, with every link hidden.
+           - A verdict: download nothing, unpack the archives left on Sol,
+             or download only the parts that are not whole.
+           CHECKED here, 17 Dec (the trainval tables over this PC's mini
+           photos, and synthetic folders):
+           - 5,086 of 430,602 needed, with an archive of part 03 placed in
+             the search folders: the verdict says unpack it.
+           - The same with no archive: download (0.1 parts' worth).
+           - A complete synthetic folder: download nothing.
+           - One empty file and one missing: a gap of 2.
+           - It also runs as an interactive paste with history expansion on
+             (the script holds no "!"), and with every newline doubled, as
+             the user's terminal pasted it on 17 Dec (no line ends in a
+             backslash).
+           RESULT, 17 Dec (the user ran the first version on Sol): DOWNLOAD
+             NOTHING.
+           - All ten parts are unpacked whole on Sol: every sensor folder is
+             there (six cameras, the LiDAR, five radars; samples and
+             sweeps). Each camera and the LiDAR hold 34,149 keyframes, one
+             per sample; the radars 34,146-34,148 (not checked against the
+             tables; nothing here reads them). The history shows wget, then
+             tar xvzf of each whole part, 01 to 10.
+           - The side pairs' files: 430,602 needed, 430,602 good, none
+             missing, none empty; no drive log with a gap (68 logs).
+           - Section 4 (the archive search) broke in the paste. The terminal
+             doubled every newline, which cut the backslash-continued find
+             short ("find: invalid expression", "-o: command not found").
+             It is moot with nothing missing, so the archives were not
+             searched. If the ten .tgz files are still on Sol, they are now
+             redundant (about 294 GB, 29.4 GB a part). Deleting them is
+             the user's call. To list any (read-only, one line, links cut
+             from the names):
+            find /scratch/vshonnav "$HOME" -maxdepth 4 -type f -name '*trainval*blobs*' -printf '%s %p\n' 2>/dev/null | awk '{ sub(/\?.*/, "", $2); printf "%6.1f GB  %s\n", $1 / 1e9, $2 }'
+           - Fixed above: the skip list is a bash array, and no line ends
+             in a backslash. A doubled paste here reproduces the failure
+             with the first version (same message, line 115). That version
+             then also says "no archive is left" with an archive present.
+             The fixed one finds it.
+           - Code on Sol: neither 17 Dec option yet, so step b first. The
+             test pairs (nuscenes_tv3) are there.
+        a. Not needed: nothing is missing (step 0's result).
+        b. Copy the 17 Dec code to Sol (WSL):
+            scp /mnt/c/DeepCamera/{nuscenes_pairs.py,warpback.py} vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/
+        c. On Sol, one paste block (afterok chains):
+           - P1 (test counts + val pairs) -> val depth + Flash3D -> val
+             scoring -> detector.
+           - P2 (train pairs) -> train depth -> 4 row shards -> RS1.
+           - CTL-RS starts after P2.
+           - Both trainings -> side val scoring + CARLA val -> compare.
+           - Limits checked here, 17 Dec. On the mini, the train rules built
+             302 side pairs in 42 s (0.14 s a pair), and true-target rows
+             take 1.1 s a row (8 vs 25 rows, warm). On Sol that is about
+             1-3 h for the 20,122 train pairs (P2, limit 12 h) and 1.5-4 h a
+             row shard (limit 12 h).
+           - The LiDAR check holds on side pairs at the train rules: the
+             true move beats its inverse on 298 of the 302.
+           - Code: only nuscenes_pairs.py and warpback.py change.
+             - warpback's 19 helpers from pipeline2_provenance all exist in
+               the committed version, with the same signatures.
+             - The uncommitted provenance edits touch none of them.
+             - No later step reads the pairs' camera field.
+            cd /scratch/vshonnav/deepcamera
+            ls nuscenes/samples/CAM_FRONT_LEFT | wc -l; ls nuscenes/samples/CAM_FRONT_RIGHT | wc -l     # both 34149 (all ten parts), else stop here
+            module load mamba/latest && source activate deepcamera
+            J="-p public -q public -G a100:1 -c 8 -o slurm.%j.out -e slurm.%j.err"
+            C="-p public -q public -c 4 --mem=64G -o slurm.%j.out -e slurm.%j.err"
+            E='export PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}'
+            NP="python nuscenes_pairs.py prep --dataroot nuscenes --version v1.0-trainval --cameras CAM_FRONT_LEFT CAM_FRONT_RIGHT"
+            P1=$(sbatch --parsable $C -t 0-03:00:00 --wrap "$E; $NP --out real_stereo/nuscenes_side_test --scenes_from real_stereo/nuscenes_tv3 --counts_only && $NP --out real_stereo/nuscenes_side_val --exclude_scenes_from real_stereo/nuscenes_tv3 --scene_fold 3 0 --min_scenes 50 --min_pairs 200"); echo "test counts + val pairs $P1"
+            P2=$(sbatch --parsable $C -t 0-12:00:00 --dependency=afterok:$P1 --wrap "$E; $NP --out real_stereo/nuscenes_side_train --exclude_scenes_from real_stereo/nuscenes_tv3 real_stereo/nuscenes_side_val --min_peds 0 --per_scene 10 --min_gap 1 --min_pairs 10000"); echo "train pairs $P2"
+            source deactivate; source activate /scratch/vshonnav/envs/flash3d
+            U='export PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1; python flash3d_carla.py export_depth --unidepth_repo /scratch/vshonnav/UniDepth --run flash3d_carla/run1'
+            DV=$(sbatch --parsable $J --mem=32G -t 0-02:00:00 --dependency=afterok:$P1 --wrap "$U --pairs_dir real_stereo/nuscenes_side_val --out flash3d_carla/depth_nuscenes_side_val_unidepth"); echo "val depth $DV"
+            DT=$(sbatch --parsable $J --mem=32G -t 0-10:00:00 --dependency=afterok:$P2 --wrap "$U --pairs_dir real_stereo/nuscenes_side_train --out flash3d_carla/depth_nuscenes_side_train_unidepth"); echo "train depth $DT"
+            F=$(sbatch --parsable $J --mem=32G -t 0-03:00:00 --dependency=afterok:$P1 --wrap 'export PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1; for w in run1:flash3d_carla/run1/checkpoints/model_0024315.pth re10k:/scratch/vshonnav/flash3d/exp/re10k_v2/checkpoints/model_re10k_v2.pth; do python flash3d_carla.py export_pairs --flash3d /scratch/vshonnav/flash3d --run flash3d_carla/run1 --checkpoint ${w#*:} --pairs_dir real_stereo/nuscenes_side_val --unidepth_repo /scratch/vshonnav/UniDepth --out flash3d_carla/export_nuscenes_side_val_${w%%:*} || exit 1; done'); echo "flash3d $F"
+            source deactivate; source activate deepcamera
+            WB2=compositional_parity_wb25_grounded_alift_g4_whole_aw2_ab30_ft_est_sft; A1=compositional_parity_grounded_alift_g4_whole_aw2_ab30_est_sft; A2=controlnet_alift_est_sft
+            RS1=compositional_parity_wb25rs_grounded_alift_g4_whole_aw2_ab30_ft_est_sft; CTL=compositional_parity_wb25ctl_grounded_alift_g4_whole_aw2_ab30_ft_est_sft
+            export EXTERNALS="flash3d:flash3d_carla/export_nuscenes_side_val_run1 flash3d_re10k:flash3d_carla/export_nuscenes_side_val_re10k"
+            S=PAIRS_DIR=/scratch/vshonnav/deepcamera/real_stereo/nuscenes_side_val,PROV_DECODER=prov_decoder/provdec_obj_v1.pt,DEPTH_DIR=flash3d_carla/depth_nuscenes_side_val_unidepth,DEPTH_AS_IS=1,KEEP_SEEN=1
+            V=$(sbatch --parsable -t 0-12:00:00 --dependency=afterok:$DV:$F --export=ALL,$S,TAG=nuscenes_side_val,MODELS="$WB2 $A1 $A2" pipeline2_real_photos.sbatch); echo "val scoring $V"
+            O=real_results/stereo_nuscenes_side_val
+            K=$(sbatch --parsable $J --mem=32G -t 0-02:00:00 --dependency=afterok:$V --wrap "$E; python pipeline2_provenance.py ped_check --runs $O --whos $WB2+seen $WB2 flash3d flash3d_re10k flash3d+seen flash3d_re10k+seen seen_inpaint coarse --output $O/ped_check.json && python pipeline2_provenance.py ped_check --runs $O --whos $A2 $A1 --output $O/ped_check_a1_vs_a2.json"); echo "detector $K"
+            W="$E; python warpback.py prepare --true_target --pairs_dir real_stereo/nuscenes_side_train --out warpback/nuscenes_side_train --depth_dir flash3d_carla/depth_nuscenes_side_train_unidepth --amodal_completer amodal_completer/completer.pt --n_shards 4 --shard"
+            R0=$(sbatch --parsable $J --mem=48G -t 0-12:00:00 --dependency=afterok:$DT --wrap "$W 0"); R1=$(sbatch --parsable $J --mem=48G -t 0-12:00:00 --dependency=afterok:$DT --wrap "$W 1"); R2=$(sbatch --parsable $J --mem=48G -t 0-12:00:00 --dependency=afterok:$DT --wrap "$W 2"); R3=$(sbatch --parsable $J --mem=48G -t 0-12:00:00 --dependency=afterok:$DT --wrap "$W 3"); echo "rows $R0 $R1 $R2 $R3"
+            T=TOK_GRID=4,ACTOR_CROP=whole,ACTOR_WEIGHT=2,ACTOR_BLANK=30,GEOMETRY=estimated,DEPTH_CROSSFIT=/scratch/vshonnav/deepcamera/depth_ft,SEG_CROSSFIT=/scratch/vshonnav/deepcamera/seg_ft,DEPTH_SCALE=0.965,DEPTH_EDGE=0.02,INIT_FROM=/scratch/vshonnav/deepcamera/checkpoints_comp_v4_${WB2#compositional_},NUM_EPOCHS=10
+            T1=$(sbatch --parsable --dependency=afterok:$R0:$R1:$R2:$R3 --export=ALL,$T,RUN_TAG=parity_wb25rs,EXTRA_ARGS="--warpback_dir /scratch/vshonnav/deepcamera/warpback/nuscenes_side_train --warpback_frac 0.25" pipeline2_compositional.sbatch); echo "RS1 $T1"
+            T2=$(sbatch --parsable --dependency=afterok:$P2 --export=ALL,$T,RUN_TAG=parity_wb25ctl,EXTRA_ARGS="--warpback_dir /scratch/vshonnav/deepcamera/warpback/nuscenes_train10 --warpback_frac 0.25" pipeline2_compositional.sbatch); echo "CTL-RS $T2"
+            V2=$(sbatch --parsable -t 0-10:00:00 --dependency=afterok:$T1:$T2:$DV --export=ALL,$S,EXTERNALS=,TAG=nuscenes_side_val_rs,MODELS="$RS1 $CTL" pipeline2_real_photos.sbatch); echo "val scoring RS $V2"
+            G=SPLIT=val,GEOMETRY=estimated,DEPTH_CROSSFIT=/scratch/vshonnav/deepcamera/depth_ft,SEG_CROSSFIT=/scratch/vshonnav/deepcamera/seg_ft,DEPTH_SCALE=0.965,DEPTH_EDGE=0.02,FIGURES=0,SWEEP=0,GALLERY=0,INSPECT=0,METHOD=$RS1
+            V3=$(sbatch --parsable -t 0-10:00:00 --dependency=afterok:$T1:$T2 --export=ALL,$G,BACKENDS="$RS1 $CTL" pipeline2_provenance.sbatch); echo "CARLA val $V3"
+            X=paper_results_v4/val_estgeo_s0.965_e0.02_depth_ft_seg_ft
+            Q=$(sbatch --parsable $C -t 0-01:00:00 --dependency=afterok:$V3 --wrap "$E; python pipeline2_provenance.py compare --results_root $X --backend_a $RS1 --backend_b $CTL --output $X/rs_vs_ctlrs.json --data_dir carla_data_v4"); echo "CARLA compare $Q"
+            echo "P1=$P1 P2=$P2 DV=$DV DT=$DT F=$F V=$V K=$K R=$R0,$R1,$R2,$R3 T1=$T1 T2=$T2 V2=$V2 V3=$V3 Q=$Q" | tee -a realside_jobs.txt
+        d. Bring back (WSL), when everything is done:
+            mkdir -p /mnt/c/Users/vishn/Downloads/side_val /mnt/c/Users/vishn/Downloads/side_val_rs /mnt/c/Users/vishn/Downloads/side_counts
+            scp vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/real_results/stereo_nuscenes_side_val/{real_stereo.json,ped_check.json,ped_check_a1_vs_a2.json} "C:\Users\vishn\Downloads\side_val\"
+            scp vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/{real_results/stereo_nuscenes_side_val_rs/real_stereo.json,paper_results_v4/val_estgeo_s0.965_e0.02_depth_ft_seg_ft/rs_vs_ctlrs.json} "C:\Users\vishn\Downloads\side_val_rs\"
+            for s in test val train; do scp vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/real_stereo/nuscenes_side_$s/counts.json "C:\Users\vishn\Downloads\side_counts\$s.json"; done
+           R2 (val scoring + detector) is ready about half a day in, before
+           the trainings end: bring side_val back then.
+    - C1 ATTRIBUTION (declared 20 Dec; RESULT 21 Dec: BOTH CREDITS HOLD,
+      below; the 17 Dec review's open confound: only A1 has
+      the actor-weighted loss and the decoder's object branch). A2aw = A2's
+      recipe + A1's actor terms (ACTOR_WEIGHT=2, ACTOR_BLANK=30), same data,
+      schedule and seed policy. A1n = A1 decoded with provdec_obj_v1 minus its
+      object branch (provdec_obj_v1_noobj.pt = eval_all --no_obj_ref).
+      RULE (declared 20 Dec, before any A2aw or A1n number; CARLA val, estimated geometry, provdec_obj_v1, seed 0,
+      latest checkpoints; per actor = actor_cluster psnr_model all, 95% CI over camera positions): (1) C1 is credited
+      to the conditioning if A1 - A2aw >= +0.20 dB with its CI above 0, else the paper reports A1 - A2 beside A1 - A2aw.
+      (2) C1 is "the actor tokens" if A1n - A2aw >= +0.20 with its CI above 0, else "tokens + object branch", with the
+      shares A1 - A1n and A1n - A2aw reported. Void unless A2 scores the same to the bit under both decoders.
+      BUILT 20 Dec (pipeline2_controlnet.py, pipeline2_controlnet.sbatch, test_backends_smoke.py;
+      nothing else changed; not committed):
+        - train --actor_loss_weight W --actor_blank_p P (sbatch ACTOR_WEIGHT / ACTOR_BLANK, as in
+          pipeline2_compositional.sbatch; folder _aw<W>_ab<P> before _est) run A1's own functions:
+          extract_actor_assets (the 24 nearest actors, the completer), actor_cell_map,
+          blank_actor_regions; boxes mirrored with the flip as A1's _flip_aug. Boxes are cached per
+          sample after epoch 1; the train set loads its source maps (lean=True); val as before
+          (unweighted, nothing blanked). The checkpoint records the terms; a resume may not change
+          them. Both 0 = A2's code path, unchanged.
+        - A1n's decoder: provdec_obj_v1 minus its obj.* tensors, obj_ref False, made on Sol by the
+          block's one-liner (prov_decoder/provdec_obj_v1_noobj.pt), so PROV_DECODER gives A1n
+          through the unchanged provenance sbatch (outline open decision 6).
+      LOCAL CHECKS (20 Dec): the training sbatches' 9 test files, check_contracts (55) and the call
+        surface pass. test_amodal_completer first FAILED (its stand-in trainer has no actor terms;
+        the resume guard now reads them with getattr): fixed, 87 PASS. Backend smoke 133 PASS, 21
+        new (boxes = A1's _carla_assets bit for bit, mirror = A1's _flip_aug, the loss = A2's
+        formula with the terms off, blanking = blank_actor_regions, the resume guard). Sbatch dry run
+        15/15: A2aw's command = A2's + exactly --actor_loss_weight 2 --actor_blank_p 0.30, folder
+        checkpoints_cn_v4_alift_aw2_ab30_est_sft. Local smoke train (GT geometry, batch 4, 3 steps,
+        val, grid): PREFLIGHT_OK, 6/12 rows blanked. A1n's decoder = --no_obj_ref bit for bit
+        (synthetic decoder through the same one-liner). The block below paste-simulated 14/14 (good
+        run, a wrong file, a second paste, no 10 Dec results, a missing input).
+      RUN by the user, 20 Dec (as given here). Upload (Windows PowerShell):
+            scp C:\DeepCamera\pipeline2_controlnet.py C:\DeepCamera\pipeline2_controlnet.sbatch C:\DeepCamera\test_backends_smoke.py vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/
+        Block (Sol login node; paste as is; 4 jobs: the A2aw training about a day, the A1n eval now
+        about 3 h, the A2aw eval after the training about 4 h, then the compares):
+            cd /scratch/vshonnav/deepcamera
+            module load mamba/latest && source activate deepcamera
+            T=; N=; V=; Q=; GO=0
+            P0=$(command -v python); ENVOK=0; case "$P0" in */envs/deepcamera/bin/python) LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-} python -c "import cv2, diffusers; print('env ok: cv2', cv2.__version__, 'diffusers', diffusers.__version__)" && ENVOK=1;; *) echo "python is $P0: not the deepcamera env";; esac
+            CODEOK=1; for f in pipeline2_controlnet.py:f73ff92d121d4515 pipeline2_controlnet.sbatch:cd90965107fa84db test_backends_smoke.py:341f49e068342f81 pipeline2_compositional.py:dda6a97dee7d951f; do [ "$(sha256sum ${f%%:*} 2>/dev/null | cut -c1-16)" = ${f#*:} ] || { echo "${f%%:*} on Sol is not the 20 Dec one: upload it from C:\DeepCamera"; CODEOK=0; }; done
+            A1=compositional_parity_grounded_alift_g4_whole_aw2_ab30_est_sft; A2=controlnet_alift_est_sft; AW=controlnet_alift_aw2_ab30_est_sft
+            R=paper_results_v4/val_pdprovdec_obj_v1_estgeo_s0.965_e0.02_depth_ft_seg_ft; RA=${R}_attr; RO=${R}_oa; RN=paper_results_v4/val_pdprovdec_obj_v1_noobj_estgeo_s0.965_e0.02_depth_ft_seg_ft_attr; O=paper_results_v4/val_attr
+            NEWRUN=1; for d in checkpoints_cn_v4_${AW#controlnet_} $RA $RN $O; do [ -e $d ] && { echo "STOP: $d exists: this block may have run before"; NEWRUN=0; }; done
+            INOK=1; for f in prov_decoder/provdec_obj_v1.pt checkpoints_comp_v4_${A1#compositional_} checkpoints_cn_v4_${A2#controlnet_} depth_ft seg_ft geometry_cache amodal_completer/completer.pt carla_data_v4; do [ -e $f ] || { echo "MISSING on Sol: $f"; INOK=0; }; done
+            [ "$ENVOK$CODEOK$NEWRUN$INOK" = 1111 ] && LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-} python -c "import torch; f='prov_decoder/provdec_obj_v1.pt'; g='prov_decoder/provdec_obj_v1_noobj.pt'; ck=torch.load(f, map_location='cpu', weights_only=False); sd=ck['state_dict']; keep={k: v for k, v in sd.items() if not k.startswith('obj.')}; assert ck.get('obj_ref') and 0 < len(keep) < len(sd), 'provdec_obj_v1.pt has no object branch'; ck.update(state_dict=keep, obj_ref=False, tag=ck.get('tag', '') + '_noobj', stripped_from=f); torch.save(ck, g); b=torch.load(g, map_location='cpu', weights_only=False); assert not b['obj_ref'] and set(b['state_dict']) == set(keep) and all(torch.equal(b['state_dict'][k], sd[k]) for k in keep); print('noobj decoder ok:', len(keep), 'of', len(sd), 'tensors kept, tag', b['tag'])" && GO=1 || echo "NOT submitted: env $ENVOK, code $CODEOK, new run $NEWRUN, inputs $INOK (each must be 1; send me the lines above)"
+            [ "$GO" = 1 ] && mkdir -p $O
+            C="-p public -q public -c 4 --mem=32G -o slurm.%j.out -e slurm.%j.err"
+            E='export PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 LD_LIBRARY_PATH=$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}'
+            G=GEOMETRY=estimated,DEPTH_CROSSFIT=/scratch/vshonnav/deepcamera/depth_ft,SEG_CROSSFIT=/scratch/vshonnav/deepcamera/seg_ft,DEPTH_SCALE=0.965,DEPTH_EDGE=0.02
+            EV=SPLIT=val,$G,FIGURES=0,SWEEP=0,GALLERY=0,INSPECT=0,RESULTS_SUFFIX=attr,METHOD=$A1
+            [ "$GO" = 1 ] && T=$(sbatch --parsable --export=ALL,AMODAL_LIFT=1,ACTOR_WEIGHT=2,ACTOR_BLANK=30,$G pipeline2_controlnet.sbatch) && echo "A2aw training $T"
+            [ -n "$T" ] && N=$(sbatch --parsable -t 0-08:00:00 --export=ALL,$EV,PROV_DECODER=prov_decoder/provdec_obj_v1_noobj.pt,BACKENDS="$A1 $A2" pipeline2_provenance.sbatch) && echo "no-branch eval $N"
+            [ -n "$T" ] && V=$(sbatch --parsable -t 0-12:00:00 --dependency=afterok:$T --export=ALL,$EV,PROV_DECODER=prov_decoder/provdec_obj_v1.pt,BACKENDS="$AW $A1 $A2" pipeline2_provenance.sbatch) && echo "A2aw eval $V"
+            CMP="python pipeline2_provenance.py compare --data_dir carla_data_v4"
+            W="$E; $CMP --results_root $RA --backend_a $A1 --backend_b $AW --output $O/a1_vs_a2aw.json && $CMP --results_root $RN --backend_a $A1 --results_root_b $RA --backend_b $AW --output $O/a1n_vs_a2aw.json && $CMP --results_root $RA --backend_a $A1 --results_root_b $RN --backend_b $A1 --output $O/a1_vs_a1n.json && $CMP --results_root $RA --backend_a $AW --backend_b $A2 --output $O/a2aw_vs_a2.json && $CMP --results_root $RA --backend_a $A1 --backend_b $A2 --output $O/a1_vs_a2.json && $CMP --results_root $RN --backend_a $A1 --backend_b $A2 --output $O/a1n_vs_a2.json && $CMP --results_root $RN --backend_a $A2 --results_root_b $RA --backend_b $A2 --output $O/check_a2n_vs_a2.json"
+            [ -f $RO/$A1/provenance_eval.json ] && [ -f $RO/$A2/provenance_eval.json ] && W="$W && $CMP --results_root $RA --backend_a $A1 --results_root_b $RO --backend_b $A1 --output $O/check_a1_vs_oa.json && $CMP --results_root $RA --backend_a $A2 --results_root_b $RO --backend_b $A2 --output $O/check_a2_vs_oa.json" || echo "no 10 Dec _oa results for A1 and A2: that check is skipped"
+            W="$W; cp slurm.$T.out $O/train_a2aw.log; cp slurm.$N.out $O/eval_noobj.log; cp slurm.$V.out $O/eval_attr.log"
+            [ -n "$N" ] && [ -n "$V" ] && Q=$(sbatch --parsable $C -t 0-01:00:00 --dependency=afterok:$N:$V --wrap "$W") && echo "compares $Q"
+            [ "$GO" = 1 ] && echo "C1 ATTRIBUTION T=$T N=$N V=$V Q=$Q" | tee -a $O/jobs.txt
+        Bring back (PowerShell), when the compare job is done:
+            New-Item -ItemType Directory -Force C:\Users\vishn\Downloads\val_attr
+            scp 'vshonnav@sol.asu.edu:/scratch/vshonnav/deepcamera/paper_results_v4/val_attr/*' C:\Users\vishn\Downloads\val_attr
+        Read by numbers only: a1_vs_a2aw.json (rule 1), a1n_vs_a2aw.json (rule 2), a1_vs_a1n.json and
+        a2aw_vs_a2.json (the shares), check_*.json (every mean difference 0), train_a2aw.log (100
+        epochs, the "Actor terms" lines).
+      RESULT, 21 Dec (the user ran the block as given: training 4684286, evals 4684287 and 4684288,
+        compares 4684289; JSONs in Downloads\val_attr; read by numbers only): BOTH CREDITS HOLD.
+        Integrity: A2 scores the same to the bit under both decoders (173 differences, all 0), so
+          the reading is not void; A1 and A2 equal their 10 Dec runs (all 0). Epoch 100 for every
+          model, one sample, seed 0, 792 views, 2,976 actors, 101 positions; the shares add up.
+        dB on val (CI over positions)  per actor                people                   heavily occluded         whole
+        rule 1: A1 - A2aw              +0.448 [+0.381, +0.509]  +0.486 [+0.389, +0.580]  +0.502 [+0.428, +0.578]  +0.04 tie
+        rule 2: A1n - A2aw (tokens)    +0.287 [+0.222, +0.348]  +0.293 [+0.193, +0.387]  +0.342 [+0.271, +0.415]  +0.01 tie
+        A1 - A1n (object branch)       +0.161 [+0.145, +0.177]  +0.192 [+0.164, +0.224]  +0.160 [+0.142, +0.180]  +0.03
+        A2aw - A2 (the actor terms)    -0.016 [-0.074, +0.043]  -0.014 [-0.107, +0.070]  -0.046 [-0.122, +0.028]  -0.06 tie
+        A1 - A2 (as on 10 Dec)         +0.432 [+0.364, +0.498]  +0.471 [+0.370, +0.574]  +0.456 [+0.368, +0.547]  -0.02 tie
+        A1n - A2                       +0.271 [+0.204, +0.336]  +0.279 [+0.181, +0.373]  +0.296 [+0.211, +0.382]  -0.05 tie
+        VERDICT by the rule: (1) C1 is credited to the conditioning. (2) C1 is "the actor tokens". Of
+          the lead over A2aw the tokens give 64% and the object branch 36%. Both rule rows are above
+          0 in all 15 per-actor cells (type, occlusion, move, crowd), in VGG and in calibrated LPIPS.
+        AS FOUND, outside the rule (no claim):
+        - The actor terms give ControlNet's actors nothing and cost it the holes: PSNR -0.11 [-0.21,
+          -0.01], P-LIFT -0.0054 [-0.0093, -0.0014]. A1's own hole deficit against A2 (-0.11 and
+          -0.0070) is gone against A2aw (+0.00 and -0.0016, both ties). So on val the terms, not the
+          tokens, cost A1 the holes.
+        - The branch raises PSNR and VGG but costs a little calibrated LPIPS per actor (-0.0036
+          [-0.0045, -0.0028], people -0.0063): there A1n leads A2aw by more than A1 does (+0.0100
+          against +0.0064).
+        - A2 and A2aw are two independent trainings (neither trainer sets a training seed) and tie
+          per actor, so training noise looks small beside +0.29.
+        LIMITS:
+        - Val, seed 0, one training run a model. The declared leads include the branch, so they stay
+          whole-system numbers: Town15 +0.32 per actor, the side test's people +0.33.
+        - "The actor tokens" = all that SceneLift's cross-attention adds: the composer's background,
+          camera and box-grounded actor tokens, against ControlNet's four camera tokens.
+        - A2aw has both actor terms. The weight without the blanking was not trained.
+        - The epoch lines go to stderr (slurm.4684286.err on Sol), which the compare job did not
+          copy. The run is confirmed by its epoch-100 checkpoint, its printed arguments
+          (--actor_loss_weight 2 --actor_blank_p 0.30) and the pre-flight (10/36 rows blanked).
+        COST: A2aw 18.4 h on one A100 for 100 epochs; scoring about 1 h a model on val.
+        FOR THE PAPER (the paper session's files; draft text in the hand-over note):
+        - The \TODO under the ablations ("attribute the declared lead ...") gets this split. It
+          settles the outline's open decision 6: C1 = the whole system, with the split stated.
+        - "Models" says the pair differs in the conditioning and the object branch: add the two
+          actor-focused training terms.
+        - "The tokens carry SceneLift's lead": about two thirds of it; the object branch the rest.
     - Next: [you] restart serve --tunnel, keep the PC awake until 21 Dec
       23:59 IST and send the new link (13 people needed); open the paper
       session with the list above.

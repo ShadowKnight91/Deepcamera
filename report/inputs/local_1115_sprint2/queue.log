@@ -1,0 +1,25 @@
+== 09:11:00 0 prepare_real: Crowd_Counting every 10th frame, no ground test
+[INFO] prepare_real_people: {"photos": 200, "kept": 94, "whole_people": 146, "every": 10, "ground": false} -> Crowd_Counting\_prepared
+== 09:11:39 A eval_all method (checkpoints/checkpoints_comp_v4_parity_grounded_alift/best.pt, actor_pass 0), 200 val frames
+   exit 0
+== 09:25:23 A eval_all method_pass (checkpoints/checkpoints_comp_v4_parity_grounded_alift/best.pt, actor_pass 2), 200 val frames
+   exit 0
+== 09:51:44 A eval_all cn (checkpoints/checkpoints_cn_v4_alift/best.pt, actor_pass 0), 200 val frames
+   exit 0
+== 10:05:20 A eval_all cn_pass (checkpoints/checkpoints_cn_v4_alift/best.pt, actor_pass 2), 200 val frames
+   exit 0
+== 10:30:53 A compare method_pass - method
+   exit 0
+== 10:31:04 A compare cn_pass - cn
+   exit 0
+== 10:31:15 A compare method - cn
+   exit 0
+== 10:31:28 A compare method_pass - cn_pass
+   exit 0
+== 10:31:40 B eval_amodal --reveal cn, all of val
+   exit 0
+== 11:25:17 B eval_amodal --reveal method, all of val
+   exit 0
+== 12:20:49 B compare_amodal method - cn
+   exit 0
+== 12:20:57 done

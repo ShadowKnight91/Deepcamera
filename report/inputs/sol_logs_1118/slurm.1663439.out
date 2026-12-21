@@ -1,0 +1,563 @@
+== environment check ==
+torch 2.13.0+cu130 | torchvision 0.28.0+cu130 | numpy 2.2.6 | cv2 5.0.0 | scipy 1.15.3 | sklearn 1.7.2 | trimesh 5.0.0 | diffusers 0.40.0 | accelerate 1.14.0 | peft 0.20.0
+cuda: True NVIDIA A100-SXM4-80GB
+Mon Nov 16 08:58:01 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 615.71.09              KMD Version: 615.71.09     CUDA UMD Version: 13.4     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A100-SXM4-80GB          On  |   00000000:01:00.0 Off |                    0 |
+| N/A   35C    P0             98W /  500W |       0MiB /  81920MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+========================
+Amodal lift: 1 | geometry: estimated | args: --amodal_completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt --geometry estimated --geometry_cache /scratch/vshonnav/deepcamera/geometry_cache --depth_crossfit /scratch/vshonnav/deepcamera/depth_ft --seg_crossfit /scratch/vshonnav/deepcamera/seg_ft --depth_global_scale 0.965 --depth_edge_tau 0.02  | checkpoints: /scratch/vshonnav/deepcamera/checkpoints_cn_v4_alift_est_sft
+quarantine: moved 0, already there 291, not found 0 (carla_data_v4_quarantine.tsv -> /scratch/vshonnav/deepcamera/carla_data_v4/_quarantine)
+== project config + call-surface sanity check ==
+Config sanity OK: {'lambda_recon': 0.03, 'hole_pixel_weight': 0.3, 'camera_actor_bias_k': 3, 'unet_lora_rank': 128, 'unet_unfrozen_lr': 1e-05, 'cond_dropout_prob': 0.1, 'cfg_guidance_scale': 3.0, 'ema_decay': 0.9995, 'validate_every': 1, 'eval_n_samples': 8, 'cn_lr_decay': 0.995, 'cn_lr_min_frac': 0.1, 'known_blend': 0.0, 'coarse_cache_version': 6, 'source_geometry': 'gt', 'proxy_carve': False}
+Call-surface sanity OK
+peft 0.20.0
+==================================
+== geometry + backend smoke tests ==
+CameraMove
+  PASS  encode/decode round trip  [max angle err 2.40e-06 deg, max t err 2.38e-07 m]
+  PASS  DELTA_DIM matches encode()
+  PASS  5-value (legacy) delta is refused
+  PASS  legacy camera.json: CARLA +pitch(up) -> pitch_down negated
+  PASS  new camera.json 'move' record wins and round-trips
+  PASS  pitch_down>0: a point straight ahead moves UP in the image
+  PASS  yaw_right=+90: a point 10 m to the right is dead ahead
+  PASS  lifting the camera pushes a ground point DOWN the frame
+  PASS  orbit_about keeps the pivot's image position  [5.96e-08]
+  PASS  orbit_about(+theta) swings the camera LEFT and turns it RIGHT
+  PASS  check_delta_dim refuses a 5-value checkpoint
+CameraMove vs CARLA transform matrices
+  SKIP  carla package not importable
+CoarseRenderer: zero move reproduces the source
+  PASS  person extracted as one instance
+  PASS  coarse == source on >= 98% of non-sky pixels  [0.9978]
+  PASS  person pixels reproduced exactly  [1.0000]
+  PASS  holes = the sky strip, minus the splat's r-px fringe  [0 holes on geometry]
+  PASS  sky mask == holes at zero move
+  PASS  target seg == source labels on >= 98% (sky filled as 7)  [0.9941]
+  PASS  instance map owns every person pixel
+  PASS  billboard alone covers exactly the person mask  [IoU 1.0000]
+  PASS  billboard texture lands on the right pixels
+CoarseRenderer: real move vs analytic plane warp
+  PASS  co-visible pixels match the analytic warp (MAE < 6)  [MAE 0.19]
+  PASS  splat covers >= 97% of the co-visible region  [1.0000]
+  PASS  nothing drawn outside the source frustum  [1.0000]
+  PASS  a pitch-FLIPPED render does not match (test has power)  [MAE 50.48]
+fov_resample (legacy 90 deg maps -> 70 deg RGB grid)
+  PASS  90->70 resample matches a native 70 deg capture (>= 99%)  [0.9961]
+  PASS  dtype preserved
+  PASS  int32 instance ids survive exactly (no blending)
+  PASS  same fov is a no-op
+Label tables
+  PASS  CARLA >= 0.9.14 tags -> simple labels
+  PASS  walls (4) are NOT people, terrain (10) is NOT a vehicle
+  PASS  Cityscapes class names -> simple labels
+  PASS  panoptic -> labels (sky / person / road)
+  PASS  two adjacent people -> two instances, stuff -> none
+  PASS  estimate_depth uses predicted_depth (metres), resized to the image
+  PASS  town names
+CARLADataset: town splits, legacy fixes, render cache
+  PASS  train = train towns + legacy dirs (as Town10HD)  [['000000', '000001', 'Town01_000000']]
+  PASS  val = Town02 only, test = Town05 only
+  PASS  _coarse_cache is not a sample
+  PASS  legacy delta: pitch negated, yaw kept, lift -> ty  [CameraMove(pitch_down_deg=-11.999999380000416, yaw_right_deg=-6.999999910278043, tx=0.0, ty=-2.5, tz=0.0, move_type='inplace')]
+  PASS  legacy town/move_type
+  PASS  legacy 90 deg seg resampled onto the 70 deg grid + relabelled  [0.9961]
+  PASS  new-format seg loads without resampling  [1.0000]
+  PASS  new-format move decodes exactly
+  PASS  lean=True drops target-view maps
+  PASS  legacy-only dataset refuses split='test'
+  PASS  legacy-only dataset keeps the old val split
+  PASS  render_raw: cache hit returns identical arrays
+  PASS  render_raw returns the TARGET-view seg, not the source's  [1.000 of pixels differ from the source seg]
+RefinementUNet
+  PASS  delta embedding takes DELTA_DIM values
+CameraMove paths (splitting a 40-60 deg move into small steps)
+  PASS  inplace 55: s=0 is the source camera
+  PASS  inplace 55: s=1 is exactly the move
+  PASS  inplace 55: path ends exactly at the move
+  PASS  inplace 55: every step within 20 deg  [3 steps]
+  PASS  orbit -60: s=0 is the source camera
+  PASS  orbit -60: s=1 is exactly the move
+  PASS  orbit -60: path ends exactly at the move
+  PASS  orbit -60: every step within 20 deg  [4 steps]
+  PASS  orbit +45: s=0 is the source camera
+  PASS  orbit +45: s=1 is exactly the move
+  PASS  orbit +45: path ends exactly at the move
+  PASS  orbit +45: every step within 20 deg  [4 steps]
+  PASS  lateral: s=0 is the source camera
+  PASS  lateral: s=1 is exactly the move
+  PASS  lateral: path ends exactly at the move
+  PASS  lateral: every step within 20 deg  [1 steps]
+  PASS  translation: s=0 is the source camera
+  PASS  translation: s=1 is exactly the move
+  PASS  translation: path ends exactly at the move
+  PASS  translation: every step within 20 deg  [2 steps]
+  PASS  in-place turn stays on the spot horizontally at every step
+  PASS  orbit: pivot keeps its image column along the whole arc  [max drift 0.0000 px]
+  PASS  ...while a straight-line chord would drift it (test is sensitive)  [chord drift 3.0 px vs arc 0.0000 px]
+  PASS  steps_for: 60 deg / 20 = 3
+  PASS  steps_for: 61 deg / 20 = 4
+  PASS  steps_for: small move = 1, disabled = 1
+  PASS  steps_for: 10 m shift / 4 m = 3
+collector move profiles (the real _sample_move, with a fake carla)
+  PASS  standard profile leaves every range untouched
+  PASS  unknown profile is refused
+  PASS  large: in-place turns are 40-60 deg  [n=170 range 40.2-59.9]
+  PASS  large: orbits are 40-60 deg (+ heading jitter)  [n=430 range 35.5-63.9]
+  PASS  large: no lateral slides
+  PASS  large: too-far actor falls back to a large in-place turn
+  PASS  large orbits keep the targeted actor at its bearing (+- jitter)  [worst bearing 4.99 deg over 430]
+  PASS  standard: in-place turns stay within 25 deg
+  PASS  standard: orbits stay within 40 deg (+ jitter)
+  PASS  standard: lateral slides still drawn
+growing the scene: ground plane, hole depth, lift and re-render
+  PASS  ground plane found
+  PASS  ground plane is 3 m below the camera and level  [a=0.0000 b=0.0000 c=3.000]
+  PASS  no ground -> None, not a bad plane
+  PASS  a 40 deg turn opens a large non-sky hole  [57.6% of the frame]
+  PASS  known pixels keep their rendered depth
+  PASS  every hole pixel below the horizon gets a depth
+  PASS  ray/plane depth matches the analytic ground (lifted, turned camera)  [95744 px, max rel err 0.00000]
+  PASS  ...and is flagged as ground
+  PASS  where the wall is nearer than the ground, the wall depth stays
+  PASS  lifted one point per filled pixel with a depth
+  PASS  original background is not mutated
+  PASS  re-rendering at the same camera puts the generation back  [0.9994 of lifted pixels exact]
+  PASS  ...and those pixels are no longer holes
+  PASS  the next step (60 deg) sees fewer holes than a one-shot 60 deg  [84.2% -> 33.6%]
+scene parsing is deterministic (vehicle proxies, ground plane)
+  PASS  the synthetic car becomes a vehicle proxy  [1 built]
+  PASS  identical vehicle geometry across parses
+  PASS  identical rendered instance maps across parses
+CARLADataset(lean='cache'): cache-only loading
+  PASS  lean='cache' has lean=True's keys, placeholders included
+  PASS  ...marks its source maps as placeholders
+  PASS  ...but src_rgb, tgt_rgb and the move are real
+  PASS  an unknown lean value is refused
+  PASS  cold cache + lean='cache' raises instead of rendering zeros
+  PASS  warm cache: lean='cache' gets exactly the full-load render
+
+== blocked-camera rule + quarantine ==
+  PASS  open view is not blocked
+  PASS  a sliver of road within 2 m is not blocked
+  PASS  a sign 1 m away over 1/3 of the view is blocked (0.75 m rule alone missed it)
+  PASS  a camera inside something is blocked
+  PASS  a car bonnet across the bottom sixth is not blocked
+quarantine: moved 2, already there 0, not found 1 (/tmp/quarantine_test_sjrj2dj2/list.tsv -> /tmp/quarantine_test_sjrj2dj2/_quarantine)
+  not found (collected elsewhere or renamed?): ['Town05_404404']
+  logged in /tmp/quarantine_test_sjrj2dj2/_quarantine/QUARANTINE_LOG.tsv; to undo, move a folder back out of _quarantine/
+quarantine: moved 0, already there 2, not found 1 (/tmp/quarantine_test_sjrj2dj2/list.tsv -> /tmp/quarantine_test_sjrj2dj2/_quarantine)
+  not found (collected elsewhere or renamed?): ['Town05_404404']
+  PASS  quarantine moves the listed samples and skips unknown names
+  PASS  quarantine is idempotent
+  PASS  the loader no longer sees quarantined samples
+  PASS  every move is logged with its cause
+  PASS  after a quarantine the collector resumes at a free id, not the count  [finished 3, taken [0, 1, 2, 3, 4], next 5]
+
+== camera-height calibration (real photos) ==
+  PASS  a 1.4x-too-far depth map is rescaled to a 1.5 m camera (pitch 0 deg)  [median |ratio-1| 0.0000, scale 0.7143, height est 2.1]
+  PASS  a 1.4x-too-far depth map is rescaled to a 1.5 m camera (pitch 8 deg)  [median |ratio-1| 0.0000, scale 0.7143, height est 2.1]
+  PASS  no ground in view: depth left unscaled
+  PASS  off by default: parse() keeps the model's scale
+  PASS  real_camera_height_m=1.5: parse() returns depth at the photo's scale
+  PASS  ground-truth depth is never rescaled
+
+== depth calibration without a known camera height: ruler, global factor ==
+  PASS  ruler_heights measures the three standing people, not the hidden-legs, frame-cut, fragment or tiny ones  [3 people, median 2.389 vs 2.389]
+  PASS  real_depth_ruler_m: the median person is made that tall -> depth at the true scale  [0.00000 {'depth_scale': 0.7143, 'camera_height_est_m': None, 'depth_calibration': 'ruler', 'ruler_people': 3}]
+  PASS  ...nobody to measure and no global factor: depth left as it is
+  PASS  ...nobody to measure: falls through to real_depth_global_scale (depth / 1.4)  [{'depth_scale': 0.7143, 'camera_height_est_m': None, 'depth_calibration': 'global', 'ruler_people': 0}]
+  PASS  a camera height, when the ground fits, wins over the ruler and the global factor  [{'depth_scale': 0.7143, 'camera_height_est_m': 4.2, 'depth_calibration': 'height', 'ruler_people': 0}]
+  PASS  ...no ground and nobody to measure: on to the global factor  [{'depth_scale': 0.7143, 'camera_height_est_m': None, 'depth_calibration': 'global', 'ruler_people': 0}]
+  PASS  parse(): predicted depth goes through calibrate_depth (the ruler here)  [{'depth_scale': 0.7143, 'depth_calibration': 'ruler'}]
+  PASS  ...and ground-truth depth never does
+
+== depth edges: the smear a smooth depth map makes, and the filter ==
+  PASS  a street seen from 2.3 m has no depth edge, even at tau 0.005  [0.0000]
+  PASS  a street seen from 5 m has no depth edge, even at tau 0.005  [0.0000]
+  PASS  round a person 10 m in front of a wall 25 m away, the edges are the ramp at the rim and nothing else  [768 px, 0.75 of the rim]
+  PASS  a 2 m lateral move: the smooth edge smears over the hole the true edge opens; left out of the lift, it does not  [582 -> 14 px]
+  PASS  BackgroundModule.lift_mask leaves the edges out, and only them
+  PASS  actor_depth: the median off the edges when a quarter of the mask is left, else of the whole mask
+  PASS  parse(): depth_edges only with real_depth_edge_tau, only for predicted depth
+
+== cross-fitted depth: each frame from the fold that never saw its town ==
+  PASS  a training town's frames: the fold that held that town out
+  PASS  val, test and a fresh town: all/
+  PASS  an unfinished fold (no finetune.json yet) is refused for its town, not replaced by all/, which trained on it
+  PASS  the signature: the base model and each finished fold's weights, by name  [{'base': 'depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf', 'folds': {'all': '444444444444', 'holdout_Town01': '111111111111', 'holdout_Town03': '222222222222', 'holdout_Town04': '333333333333'}}]
+  PASS  a folder without a finished all/ is refused
+  PASS  parse(depth_model=...) predicts with that checkpoint; without it, with Config.depth_model_id's
+  PASS  ...and naming Config.depth_model_id itself is the default model
+  PASS  seg_model_for: a training town's frame gets its holdout fold, a val frame all/
+  PASS  geometry_tag names the segmenter folds (a new estimator cache); without them the tag is as before
+  PASS  --seg_crossfit with ground-truth geometry is refused
+  PASS  parse(seg_model=...) segments with that checkpoint; without it, with Config.seg_model_id's  [[None, 'ft/holdout_Town01']]
+
+== training on estimated geometry: the cache, the dataset, the render ==
+  PASS  the cache folder is the raw estimators' hash, as before the move, whatever the calibration  [134f121d0d]
+  PASS  --geometry estimated refuses a cache that was never filled, and calibration flags without it
+  PASS  the cache file round-trips, and is refused for another photo
+  PASS  the coarse cache is keyed by the geometry: unchanged on ground truth, its own under each estimated setting  [6 / 6g46562dc55c]
+  PASS  ...and the key follows the calibration and the edge filter
+  PASS  the dataset hands out the estimators' source maps: depth at the calibrated scale, the labels and instances as they are
+  PASS  ...the photo, the target view and the move stay the simulator's
+  PASS  ...and a ground-truth dataset is untouched
+  PASS  a sample the cache does not hold is an error that names the precompute, not a silent ground-truth fallback  [estimator cache MISS for Town01_000001: /tmp/scenelift_est_q]
+  PASS  ...and so is a cache file that holds another photo  [estimator cache /tmp/scenelift_est_q5pzr0zj/_estgeo/134f121d]
+  PASS  lean='cache' still skips the source maps (the warm coarse cache serves them)
+  PASS  a training batch renders exactly what the evaluation's estimated scene renders  [0.0000 of the pixels differ]
+  PASS  ...with a person lifted from the estimators' mask
+  PASS  ...the depth edges are left out of the lift there too (without the filter the render differs, and has fewer holes)  [holes 110058 vs 91043]
+  PASS  ...and each setting has its own coarse cache files, apart from ground truth's  [['Town01_000000_v6g46562dc55c.npz', 'Town01_000000_v6gd248d62077.npz']]
+  PASS  the warm coarse cache serves a lean batch the same render
+  PASS  a resume may not change the geometry: estimated -> the same key only; ground truth stays ground truth (old checkpoints have no field)
+  PASS  a checkpoint records what it was trained on; loading it does not change how the evaluation lifts a photo
+  PASS  the trainers' flags give the same key as the settings above
+
+== the vehicle-proxy cut: a mesh point the photo saw past is not drawn ==
+  PASS  off by default, and then nothing is added to the scene
+  PASS  on: the mesh keeps a copy of where it was fitted, and the background the photo's depth, trusted pixels and instance ids
+  PASS  ...trusted = inside the photo and off the predicted depth's edge ramps
+  PASS  zero move, without the cut: the box is drawn far outside the car (the test has power)  [33505 px, 0.8574 exact]
+  PASS  zero move, with it: the vehicle owns nothing beyond its own pixels and their splat  [0 px]
+  PASS  ...and the photo is reproduced on >= 99% of the non-sky pixels  [0.9961]
+  PASS  a move: holes are the same with and without it wherever the box did not stand (only proxy pixels change)
+  PASS  the fixture's triangle covers every column of evidence
+  PASS  cut: the photo shows something else at or beyond the point, or the car's own surface well behind it. Kept: a point behind what the photo shows, just outside the bodywork, or without trusted depth  [{}]
+  PASS  an edit that moves the vehicle takes the cut with it (decided where the mesh was fitted)
+  PASS  with predicted depth only a clear gap cuts: far behind is cut (25 m, and the vehicle's own surface 1 m behind); at the point, nearer, or untrusted is kept  [{'other, far behind': False, 'other, at the point': True, 'other, clearly nearer': True, 'own, just behind the point': True, 'own, far behind': False, 'own, nearer': True, 'no trusted depth': True}]
+  PASS  ...and the scene knows which depth it has: the estimators' is marked predicted, the simulator's is not
+  PASS  the coarse cache key: unchanged without it, its own with it, before the geometry's  [['6', '6p1', '7acabcp1', '7acabcp1g134f121d0d']]
+  PASS  a checkpoint trained with the cut is evaluated with it; one from before, without
+  PASS  ...and two checkpoints that differ in it cannot share one process
+  PASS  a resume may not add or drop the cut
+  PASS  --proxy_carve on a trainer gives that key
+  PASS  a background grown from a generated view keeps the photo's evidence
+
+all geometry tests passed
+pipeline2_controlnet
+  PASS  DeltaEncoder takes DELTA_DIM values
+  PASS  conditioning image has CONDITIONING_CHANNELS channels
+  PASS  _delta_degrees reads pitch/yaw off the 7-value encoding
+pipeline2_compositional
+  PASS  SceneComposer.delta_mlp takes DELTA_DIM values
+  PASS  SceneComposer forward
+  PASS  UncertaintyHead takes a DELTA_DIM delta
+  PASS  one actor, placed at its source box centre for a zero move  [[0.49902344 0.54785156]]
+  PASS  turning RIGHT moves the actor LEFT in the target view
+  PASS  tilting DOWN moves the actor UP in the target view
+  PASS  moving FORWARD brings the actor closer (1/z up)
+  PASS  synthetic moves encode to DELTA_DIM
+  PASS  flip negates sin(yaw) and tx only
+flip augmentation vs the VAE-latent cache (job 63750583)
+  PASS  _flip_aug returns names as its 6th value
+  PASS  every mirrored row is re-keyed
+  PASS  the caller's list is not mutated
+  PASS  [repro] old keys serve the UNmirrored latent (the bug, measured)
+  PASS  [guard] _check_latent_cache raises on the 63750583 state
+  PASS  [fix] re-keyed rows serve the MIRRORED latent
+  PASS  [fix] guard passes, correlation ~1  [1.0000]
+  PASS  [fix] second read comes from disk and still matches
+  PASS  [fix] the unmirrored entries are untouched
+blur-aware best.pt selection
+  PASS  identical image -> ratio 1.0
+  PASS  blurred image -> ratio well below 1  [0.003, 0.004]
+  PASS  noise cannot exceed the 2.0 clip
+  PASS  sharp model (ratio >= floor): score == vggp
+  PASS  blurred model is penalised
+  PASS  sharp-but-worse-vggp beats blurry-but-better-vggp
+  PASS  missing sharpness (old history) falls back to vggp
+sampled eval: fixed subset includes the largest turns
+  PASS  3 fixed (first-N) + 3 largest-turn samples  [{'std': 3, 'large': 3}]
+  PASS  the fixed part is still the first N (comparable with old runs)
+  PASS  the large part is the three biggest turns
+  PASS  per-group keys reported
+  PASS  small turns exact, large turns blurred -> the split shows it  [sharp std 1.000 large 0.001]
+ControlNet train(): the pre-flight actually runs
+  PASS  Sol's exact pre-flight (resume 901, --num_epochs 1, smoke) runs epoch 901  [ran-901]
+  PASS  the same range without smoke exits NON-ZERO
+  PASS  normal resume 901 -> 1400 runs
+  PASS  fresh run 1 -> 300 runs
+ControlNet baseline matched to the compositional run
+  PASS  both backends share the flip key and the selection code
+  PASS  the matched-rule constants equal the compositional defaults
+  PASS  a flipped row encodes the mirrored move exactly
+  PASS  unflipped rows untouched; flipped rows mirrored
+  PASS  only flipped rows are re-keyed; the inputs are not mutated
+  PASS  flipping twice is the identity
+  PASS  guard passes on consistent latents
+  PASS  [repro] mirrored rows under their old keys -> the guard stops training
+  PASS  [fix] re-keyed mirrored rows pass the guard
+  PASS  ControlNet scores the same val images as compositional, in the same groups  [['Town02_000000', 'Town02_000001', 'Town02_000002', 'Town02_000009', 'Town02_000005', 'Town02_000004'] vs ['Town02_000000', 'Town02_000001', 'Town02_000002', 'Town02_000009', 'Town02_000005', 'Town02_000004']]
+  PASS  same metric keys as the compositional history
+  PASS  large turns blurred -> their sharpness drops, the split shows it  [std 1.000 large 0.001]
+  PASS  selection score = the compositional formula
+  PASS  best.pt: epoch 5, then the SHARP epoch 15 -- never the blurry epoch 10  [[5, 15]]
+  PASS  patience counts on the selection score (stops 3 scored epochs after 15)  [30]
+matched ablations + best.pt rule
+  PASS  baseline: layout, depth order and crops all change the output
+  PASS  no_layout: moving the actors' target positions changes nothing
+  PASS  no_depth_rank: reordering the actors front-to-back changes nothing
+  PASS  no_actor_tokens: actors (crops, layout, order) change nothing; their rows are zero
+  PASS  source_labels: label channels come from the source view, the rest unchanged
+  PASS  with_source_labels() on a target-label tensor == building it with source labels
+  PASS  ablation_of names the one switch, 'none' when off
+  PASS  two ablations at once are refused (a matched ablation removes ONE piece)
+  PASS  a checkpoint's slc restores its ablation for evaluation
+  PASS  resuming an ablation checkpoint under another setting is refused
+  PASS  best.pt is written only by the sampled rule, never by val_anchor  [[5, 15]]
+  PASS  best.pt is saved WITHOUT the optimizer state (weights only)  [[False, False]]
+method recipe + fresh-run guard
+  PASS  the terms outside the recipe are gone from SLConfig (2026-11-14 cleanup)
+  PASS  stale_run_files lists another run's checkpoints  [['best.pt', 'checkpoint_epoch0090.pt', 'checkpoint_epoch0100.pt']]
+  PASS  ...and nothing for an empty or missing directory
+  PASS  a fresh run into an old run's directory is refused before any model load  [refused: REFUSING a fresh run in /tmp/freshrun_aajf1uzk/old_run: it already holds best.pt, checkpoint_epoch0090.pt, chec]
+  PASS  a fresh run into an empty directory goes ahead
+  PASS  a pre-flight (smoke, writes no checkpoint) is not blocked
+backbone switches: unfrozen up_blocks, consistency off, probe regions
+  PASS  --unfreeze_up_blocks / --unet_lora_rank reach SLConfig  [True 128]
+  PASS  defaults unchanged: up_blocks frozen, LoRA rank 16
+  PASS  unfrozen up_blocks restored exactly; down_blocks untouched  [['up_blocks.0.weight', 'up_blocks.0.bias', 'up_blocks.1.weight', 'up_blocks.1.bias']]
+  PASS  a checkpoint that should hold up_blocks but does not is refused
+  PASS  trainable UNet tensors in natural order = the order _apply_ema_shadow rebuilds
+  PASS  resuming an unfrozen-up_blocks checkpoint without the option is refused  [/tmp/backbone_z_shsiw6/unfrozen_ck.pt was trained with unet_unfreeze_up_blocks=True, this run has Fa]
+  PASS  checkpoint holds the unfrozen up_blocks and nothing else of the UNet  [['best_sampled', 'best_val', 'cfg', 'composer', 'controlnet', 'ema', 'epoch', 'history', 'lr_sched', 'metrics', 'opt', 'pretrained_model', 'slc', 'unc_head', 'unet_lora', 'unet_unfrozen']]
+  PASS  an epoch logs the anchor and NLL terms only (the others are gone)  [['train_anchor', 'train_nll', 'train_recon', 'train_total']]
+  PASS  unfrozen up_blocks are gradient-clipped with the other trainable params
+  PASS  --lr_origin_epoch 1: a resume at epoch 51 continues the uninterrupted cosine  [0.5642 vs 0.5642]
+  PASS  ...while a plain resume restarts it (the old behaviour, still the default)  [0.0400 vs 0.5642]
+shared-cache temp file names
+  PASS  temp name carries the pid and keeps the extension  [.tmpsg024-2296132.npz]
+  PASS  same pid on two nodes -> two different temp files  [.tmpsg042-2296132.npz .tmpsg043-2296132.npz]
+  PASS  a cache write leaves one entry and no temp file  [left [], saved ['Town01_000001.npz']]
+known-region blend (compositional sampler + second sampled score)
+  PASS  blend 0: the latents themselves, no random numbers drawn
+  PASS  last step, blend 1: known cells = the coarse latents exactly
+  PASS  ...hole cells left to the sampler
+  PASS  soft mask 0.5 -> halfway (feathered seam)
+  PASS  intermediate step: anchor re-noised to the NEXT timestep
+  PASS  _run_sample and trainer.sample take known_blend, default 0
+  PASS  sampled_eval_known_blend is off by default
+  PASS  off: one sampler call per batch, no _kb keys
+  PASS  on: the standard score is IDENTICAL (best.pt unaffected)  [{'sampled_psnr': (20.45339584350586, 20.45339584350586), 'sampled_vggp': (0.15106969326734543, 0.15106969326734543), 'sampled_sharp': (1.0753512978553772, 1.0753512978553772), 'sampled_psnr_std': (20.40772533416748, 20.40772533416748), 'sampled_vggp_std': (0.15205514430999756, 0.15205514430999756), 'sampled_sharp_std': (1.0967237949371338, 1.0967237949371338), 'sampled_psnr_large': (20.49906635284424, 20.49906635284424), 'sampled_vggp_large': (0.1500842422246933, 0.1500842422246933), 'sampled_sharp_large': (1.0539788007736206, 1.0539788007736206)}]
+  PASS  on: a second, blended call per batch
+  PASS  on: _kb scores and the coarse render's PSNR are logged
+  PASS  on: blended PSNR beats plain where the coarse render is right  [106.02 vs 20.45]
+sbatch required-file lists
+  PASS  pipeline2_amodal_eval.sbatch: all 6 required files exist  [missing []]
+  PASS  pipeline2_amodal_eval.sbatch: all 2 required files exist  [missing []]
+  PASS  pipeline2_amodal_lift.sbatch: all 8 required files exist  [missing []]
+  PASS  pipeline2_compositional.sbatch: all 17 required files exist  [missing []]
+  PASS  pipeline2_controlnet.sbatch: all 2 required files exist  [missing []]
+  PASS  pipeline2_cut_check.sbatch: all 8 required files exist  [missing []]
+  PASS  pipeline2_depth_finetune.sbatch: all 3 required files exist  [missing []]
+  PASS  pipeline2_epsdiag.sbatch: all 5 required files exist  [missing []]
+  PASS  pipeline2_estgeo_precompute.sbatch: all 7 required files exist  [missing []]
+  PASS  pipeline2_geometry_diag.sbatch: all 7 required files exist  [missing []]
+  PASS  pipeline2_provenance.sbatch: all 8 required files exist  [missing []]
+  PASS  pipeline2_real_photos.sbatch: all 5 required files exist  [missing []]
+  PASS  pipeline2_sweep.sbatch: all 5 required files exist  [missing []]
+  PASS  pipeline2_viewcrafter.sbatch: all 6 required files exist  [missing []]
+  PASS  found the required-file loops  [14]
+
+all backend smoke tests passed
+amodal_completer.selftest
+  PASS  window is square
+  PASS  window holds the WHOLE person from its visible top part alone
+  PASS  every hidden pixel is allowed (the box is nearer)
+  PASS  the wall behind is not allowed
+  PASS  nothing visible is allowed
+  PASS  input is (5, R, R) in [-1, 1]
+  PASS  crop_window fills beyond the frame
+  PASS  network output shapes
+  PASS  an always-on network still completes only INSIDE allowed
+  PASS    completed pixels are nearer-than or beyond the frame
+  PASS    the whole mask keeps every visible pixel
+  PASS    visible pixels keep the photo's colour
+  PASS  a person nothing is in front of gets None (plain billboard)
+  PASS  real example: target mask covers the hidden legs
+  PASS  synthetic occlusions are produced
+  PASS    synthetic target is the whole person, input sees less of them
+  PASS  overfits one person (loss 2.893 -> 0.063, hidden IoU 0.9725)
+  PASS    and beats the grey fill on the hidden colour
+  PASS  save / load round trip
+  PASS  get_completer refuses a changed file
+
+ALL PASS
+
+completer training data from an amodal record
+  PASS  train: the hidden walker + the whole one give two examples  [2]
+  PASS    examples are (5,R,R) input, (1,R,R) mask, (3,R,R) colour
+  PASS    the real example's target holds more of the walker than its input shows
+  PASS  val: only the walker that is >= 10% hidden  [1]
+  PASS  collate stacks a frame's examples
+  PASS  evaluate runs and counts the hidden pixels  [{'examples': 3, 'hidden_px': 2344, 'iou_hidden': 0.0556, 'precision': 0.1075, 'recall': 0.1032, 'psnr_hidden': 7.542, 'psnr_hidden_flat': 10.589, 'psnr_hidden_grey': 11.789}]
+  PASS  collate of frames with nobody is None
+
+complete(force=..., free=...): a given whole-body mask in place of the prediction (oracle)
+  PASS  without force, a completer that predicts nothing completes nothing
+  PASS  force: the completed part is exactly the mask's hidden, allowed pixels  [130 vs 130 px]
+  PASS  ...in the network's own colours (same RGB head as a completer that completes everything)
+  PASS  force never adds outside `allowed` (the zero-move invariant)
+  PASS  force=[None] is the plain call
+  PASS  fewer than MIN_ADDED_PX (16) forced pixels: no completion
+  PASS  one force entry per person, or ValueError
+  PASS  free: a forced mask is completed outside `allowed` too -- every pixel of the window but the visible ones  [4035 vs 4035 px]
+  PASS  ...so it reaches the wall behind the person, which `allowed` never lets in
+  PASS  free with force=[None] keeps the rule (the plain call)
+  PASS  free without force is refused (ValueError)
+
+front-end: people lifted with the completer, on the real renderer
+  PASS  the completer extended the hidden person's billboard
+  PASS  zero move: image identical with and without the completer
+  PASS  zero move: holes identical with and without the completer
+  PASS  zero move: instance ids identical with and without the completer
+  PASS  zero move: labels identical with and without the completer
+  PASS  zero move: nothing flagged completed (all of it is behind the wall)  [0 px]
+  PASS  sideways move: the uncovered hidden part is drawn  [3338 px]
+  PASS    owned by the person (instance 7)
+  PASS    labelled person in the target view
+  PASS    not a hole
+  PASS    without a completer those pixels are not the person
+  PASS  a completer that adds nothing changes nothing, even after a move
+  PASS  cache key without a completer is the renderer version
+  PASS  cache key with a completer carries its hash  [7ac7694bc5345]
+  PASS  the coarse cache file is named by that key
+  PASS  a run without the completer does not read it
+  PASS  a checkpoint's completer is restored
+  PASS  loading a second checkpoint with ANOTHER front-end into it is refused
+  PASS  ... the same front-end again is fine
+  PASS  a checkpoint from before the front-end renders without one
+  PASS  a changed completer file is refused
+  PASS  a missing completer file is refused
+
+grounded token region (tgt_box) with the completer
+  PASS  zero move: the completed person's box reaches further down  [y1 0.566 -> 0.650]
+  PASS  zero move: and still holds the visible part
+  PASS  zero move: a completer that adds nothing leaves the box alone
+  PASS  sideways move: the completed person's box reaches further down  [y1 0.566 -> 0.650]
+  PASS  sideways move: and still holds the visible part
+  PASS  sideways move: a completer that adds nothing leaves the box alone
+  PASS  zero move: the box covers the whole person, legs included  [y1 333.0 px vs legs end 331]
+
+training flag: --amodal_completer (shared helpers + ControlNet)
+  PASS  enable: absolute path and hash recorded, cache key carries the hash  [7ac6defd7fbcf]
+  PASS  enable(None) leaves the front-end off
+  PASS  enable refuses a missing file
+  PASS  ControlNet's saved config (cfg.__dict__) restores it for evaluation
+  PASS  resume: the same completer is fine
+  PASS  resume: an old checkpoint, no completer then or now, is fine
+  PASS  resume: adding a completer is refused
+  PASS  resume: dropping it is refused
+  PASS  resume: swapping it is refused
+  PASS  ControlNet train --amodal_completer: in cfg before the trainer is built  [{'tag': '6defd7fbcf', 'key': '7ac6defd7fbcf', 'trained': True}]
+  PASS  ControlNet train without it: front-end off, plain cache key  [{'tag': '', 'key': '6', 'trained': True}]
+  PASS  ControlNet load_checkpoint: a different front-end is refused
+  PASS  ... the same one passes the guard (on to the weights)
+
+real people behind pasted occluders: whole_people, RealPeopleData, _Mixed
+  PASS  whole_people: a standing person with ground underfoot and nothing nearer around is whole; one with something nearer along the outline is not  [[11]]
+  PASS  RealPeopleData: the last fifth of the photos (a contiguous block) is held out
+  PASS  ...each a person behind a pasted occluder: the input sees less of them than the target holds  [8 examples]
+  PASS  ...and the held-out draw is fixed
+  PASS  _Mixed: real at 30% of the items; frac 1 = real only
+
+ALL PASS
+====================================
+== disk usage check ==
+Filesystem      Size  Used Avail Use% Mounted on
+beegfs_nodev    3.7P  3.2P  509T  87% /scratch
+0	/scratch/vshonnav/deepcamera/checkpoints_cn_v4_alift_est_sft
+======================
+== resume checkpoint discovery ==
+No checkpoints in /scratch/vshonnav/deepcamera/checkpoints_cn_v4_alift_est_sft -- FRESH START.
+==================================
+== coarse cache coverage ==
+Cache not warm -> full data loading + data staging this job.
+===========================
+== pre-flight (3 steps, persistent data, no checkpointing) ==
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Amodal front-end: ON | completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt (hash f452519c34, val {"examples": 372, "hidden_px": 75063, "iou_hidden": 0.6906, "precision": 0.7936, "recall": 0.8418, "psnr_hidden": 20.875, "psnr_hidden_flat": 18.851, "psnr_hidden_grey": 12.915, "epoch": 17}) | coarse cache key v7acf452519c34
+[INFO] Source geometry: ESTIMATED | {"camera_height_m": null, "depth_crossfit": {"base": "depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf", "folds": {"all": "3a3bf6ed63d4", "holdout_Town01": "25b0135ec66d", "holdout_Town03": "03c00952cbee", "holdout_Town04": "ae367a348f45", "holdout_Town10HD": "31ca9cf19bb4"}}, "depth_edge_tau": 0.02, "depth_global_scale": 0.965, "depth_model": "depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf", "fov_deg": 70.0, "mode": "estimated", "seg_crossfit": {"base": "facebook/mask2former-swin-small-cityscapes-panoptic", "folds": {"all": "800eaca238a6", "holdout_Town01": "462a1ce34058", "holdout_Town03": "0fec43b2f3ca", "holdout_Town04": "e31c8b6b47cf", "holdout_Town10HD": "c9615500081c"}}, "seg_model": "facebook/mask2former-swin-small-cityscapes-panoptic", "version": 1}
+[INFO]   estimator cache /scratch/vshonnav/deepcamera/geometry_cache/9208bf7e46 | coarse cache key v7acf452519c34ge0cba9ac32 (geometry ge0cba9ac32)
+[WARNING] [RANK 0] Detected kernel version 4.18.0, which is below the recommended minimum of 5.5.0; this can cause the process to hang. It is recommended to upgrade the kernel to the minimum version or higher.
+[INFO] Loading pretrained Stable Diffusion components from 'stable-diffusion-v1-5/stable-diffusion-v1-5' ...
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Dataset [train]: 12973 samples | by town {'Town01': 3252, 'Town03': 3246, 'Town04': 3253, 'Town10HD': 3222}
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] ControlNetTrainer initialised | device=cuda | mixed_precision=bf16 | train=12973 | val=792
+[INFO] Trainable: 898.4M params (ControlNet + delta encoder + 25.5M UNet LoRA rank=128 + 510.8M unfrozen UNet up_blocks @ lr=1e-05) | Frozen: 432.4M params (VAE + UNet down/mid base weights)
+[INFO] Coarse-render cache: ENABLED at /scratch/vshonnav/deepcamera/coarse_cache_v4data (v7acf452519c34ge0cba9ac32, 0 already cached)
+[INFO] VAE-latent cache: ENABLED at /scratch/vshonnav/deepcamera/coarse_cache_v4data (tgt: 26738 already cached, coarse: 0 already cached)
+[INFO] EMA: enabled (decay=0.9995)
+[INFO] Batch prefetch: enabled | validate every 1 epoch(s) | sample+score 8 val images every 5 epoch(s)
+[INFO] Disocclusion curriculum: off (constant 0.30 -- DOWN-weights the disoccluded regions this project's claim rests on) | best.pt selected on: vggp_sharp (sampled VGG distance x max(1, 0.8 / sharpness) on 16 fixed val images, 20 steps -- the compositional backend's rule)
+[INFO] Flip augmentation: p=0.5 | latent-cache check: first batch of every epoch
+[INFO] Lean data loading: off | plateau abort: off | SMOKE TEST: 3 step(s), no checkpoints
+[INFO] Starting training for 1 epochs [SMOKE: 3 steps, 1 epoch, no checkpoint]
+[INFO] Output: /tmp/preflight.1663439
+[INFO] 
+============================================================
+[INFO] Epoch 1/1
+[INFO] amodal completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt (hash f452519c34) on cuda | val hidden IoU 0.6906
+[INFO]   latent-cache check: consistent (min corr 1.000)
+[INFO]   Epoch 1 [0/1081] loss=0.1047 noise_mse=0.0898 recon_mse=0.4975
+[INFO]   [smoke] stopping train epoch after 3 step(s)
+[INFO]   Timing: 0.85 min/epoch | 0.09 min GPU step | 0.42 min blocked on batch building (prefetch on) | peak GPU mem 43.6 GB of 80 | lr 1.00e-04 / 1.00e-05| hole_w 0.30
+[INFO]   Sample images saved: /tmp/preflight.1663439/samples/epoch_0001.png
+[INFO]   Sample quality (decoded vs target, n=2): PSNR=11.26 dB | SSIM=0.2935 | delta magnitudes [44.0, 25.3]
+[INFO]   Fidelity split: model-in-known=10.646 dB vs COARSE-in-known=19.588 dB (model below coarse here = the diffusion stage is destroying fidelity it was handed -> try Config.known_blend) | model-in-holes=13.798 dB
+[INFO]   sampled eval: 1 fixed + 1 largest-turn val samples (|yaw| 63.0-63.0 deg): ['Town02_000000', 'Town02_000704']
+[INFO]   Sampled eval (best.pt rule vggp_sharp, n=2): vggp 3.3760 | sharp 1.313 | psnr 11.13 dB | selection 3.3760 (lower is better) | std: vggp 3.2275 sharp 2.000 | large: vggp 3.5245 sharp 0.625
+[INFO]   Train: loss=0.1570 (noise=0.1408 recon=0.5404)
+[INFO]   Val:   loss=0.1698 (noise=0.1566 recon=0.4394)
+[INFO] [smoke] PREFLIGHT_OK
+[INFO] 
+Smoke test passed: 3 train step(s), 3 val step(s), one scored sample grid (sample_psnr=11.26 dB). No checkpoint written.
+== pre-flight passed (PREFLIGHT_OK seen) ==
+Staging to /tmp/vshonnav.1663439 ...
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda2       335G  116G  220G  35% /tmp
+Staging done: Mon Nov 16 09:43:29 MST 2026
+==========================================
+Job ID     : 1663439
+Node       : sg024
+GPU        : 0
+Start time : Mon Nov 16 09:43:29 MST 2026
+Data dir   : /tmp/vshonnav.1663439/carla_data
+Cache dir  : /tmp/vshonnav.1663439/coarse_cache (staged)
+Checkpoint : /scratch/vshonnav/deepcamera/checkpoints_cn_v4_alift_est_sft
+Resume     : none (fresh start)
+==========================================
+Training finished: Tue Nov 17 08:18:59 MST 2026
+Syncing coarse cache back to persistent storage ...
+Cache sync done: Tue Nov 17 08:23:48 MST 2026

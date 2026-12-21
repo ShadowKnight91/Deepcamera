@@ -1,0 +1,13 @@
+{
+  "examples": 31,
+  "hidden_px": 25718,
+  "iou_hidden": 0.3168,
+  "precision": 0.876,
+  "recall": 0.3317,
+  "psnr_hidden": 16.612,
+  "psnr_hidden_flat": 15.903,
+  "psnr_hidden_grey": 12.71,
+  "checkpoint": "checkpoints/amodal_completer/completer.pt",
+  "hash": "f452519c34",
+  "split": "real_people:Crowd_Counting/_prepared"
+}

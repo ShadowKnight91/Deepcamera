@@ -32,6 +32,21 @@ and AdaMPI, on our own geometry.
 (nuscenes_train10: all 633 training scenes, 11,440 photos, the 145 test scenes
 left out; real_stereo/nuscenes_train is the first 99 scenes only.)
 
+TRUE-TARGET ROWS (17 Dec; plan REAL-SIDE, step R3): prepare --true_target
+makes rows from a pairs folder's REAL second photo instead of a warp-back.
+Photo A is lifted as above and rendered at the pair's own move; the target is
+the pair's right photo on the canvas (real_stereo's placement), and the loss
+mask is its view AND its static region (masks/<stem>.png bit 2: no annotated
+object that moved, at either time). The holes are the move's own
+disocclusions and the truth there is real. Side-camera pairs
+(nuscenes_pairs.py --cameras CAM_FRONT_LEFT CAM_FRONT_RIGHT) make these real
+sideways steps. Same file format, so the trainer reads them through
+--warpback_dir unchanged; the actor-weighted loss falls on each lifted actor's
+target box, and a mover's box is masked out at both of its places.
+  python warpback.py prepare --true_target --pairs_dir real_stereo/nuscenes_side_train \
+      --out warpback/nuscenes_side_train --depth_dir flash3d_carla/depth_nuscenes_side_train_unidepth \
+      --amodal_completer amodal_completer/completer.pt
+
 Author: Vishnu
 """
 import argparse
@@ -185,7 +200,8 @@ def splat_depth(depth_a: np.ndarray, covered: np.ndarray, move_b, cfg) -> np.nda
 # ─────────────────────────────────────────────────────────────────────────────
 def prepare(pairs_dir: str, out_dir: str, completer: Optional[str], depth_dir: Optional[str] = None,
             pretrained_model: Optional[str] = None, n: int = 0, every: int = 1,
-            shard: int = 0, n_shards: int = 1, seed: int = 2026) -> None:
+            shard: int = 0, n_shards: int = 1, seed: int = 2026,
+            true_target: bool = False) -> None:
     """One warp-back sample per left photo of pairs_dir (nuscenes_pairs.py
     prep --exclude_scenes_from <the test pairs>, so no test scene), each
     lifted as real_stereo and prov_decoder.prepare_real lift it: depth_dir's
@@ -195,7 +211,10 @@ def prepare(pairs_dir: str, out_dir: str, completer: Optional[str], depth_dir: O
     the target; its latent's posterior; the zero move; the actors at the zero
     move, as _compositional_inputs extracts them), valid (the photo's pixels
     in the band: the loss mask), wb_hole and B. every k: every k-th photo;
-    n > 0: the first n of this shard (a smoke test)."""
+    n > 0: the first n of this shard (a smoke test).
+    true_target (17 Dec): the row is the pair itself -- the render at the
+    pair's move, the right photo as the target, valid = its view AND its
+    static mask; wb_hole holds the move's own holes, kind "true"."""
     import pipeline2_provenance as P
     import pipeline2_compositional as pcomp
     from pipeline2_carla_v2 import CoarseRenderer, CameraMove
@@ -228,6 +247,14 @@ def prepare(pairs_dir: str, out_dir: str, completer: Optional[str], depth_dir: O
     delta = zero.encode(cfg).numpy().astype(np.float32)
     lefts = sorted(p for p in (root / "left").iterdir()
                    if p.suffix.lower() in P.STEREO_SUFFIXES and p.stem in moves and p.stem in intr)
+    if true_target:                             # 17 Dec: each pair's own second photo
+        rights = {p.stem: p for p in (root / "right").iterdir()
+                  if p.suffix.lower() in P.STEREO_SUFFIXES}
+        lacking = [p.stem for p in lefts
+                   if p.stem not in rights or not (root / "masks" / f"{p.stem}.png").is_file()]
+        if lacking:
+            raise SystemExit(f"--true_target: {len(lacking)} of {root}'s pairs lack right/<stem> "
+                             f"or masks/<stem>.png (the motion mask), e.g. {lacking[:3]}")
     lefts = lefts[::max(1, int(every))][shard::max(1, n_shards)]
     if n and n > 0:
         lefts = lefts[:n]
@@ -236,7 +263,8 @@ def prepare(pairs_dir: str, out_dir: str, completer: Optional[str], depth_dir: O
     todo = [p for p in lefts if not (out / f"{p.stem}.npz").exists()]
     log.info(f"warpback prepare: {len(lefts)} photos from {root} (every {every}, shard {shard} "
              f"of {n_shards}), {len(lefts) - len(todo)} already there; depth "
-             f"{'from ' + str(depth_dir) + ' as is' if as_is else 'Depth Anything, calibrated'}")
+             f"{'from ' + str(depth_dir) + ' as is' if as_is else 'Depth Anything, calibrated'}"
+             f"{'; TRUE targets (the pairs right photos, motion-masked)' if true_target else ''}")
     done, t0, fr, kinds = 0, time.time(), [], {}
     for lp in todo:
         stem = lp.stem
@@ -250,13 +278,31 @@ def prepare(pairs_dir: str, out_dir: str, completer: Optional[str], depth_dir: O
         canvas, parsed, view = P.place_photo_parsed(
             rgb, K, cfg, band, parts, 2, depth=P._export_depth(depth_dir, stem) if as_is else None)
         assets = P._assemble(parts, parsed, canvas, cfg)
-        coarse0, hole0, _inst0, _sky0, seg0, depth0 = P.render_provenance(assets, zero, with_depth=True)
-        mb, kind = wb_move(stem_rng(stem, seed), CameraMove.from_camera_json({"move": moves[stem]}),
-                           P._real_pivot(assets, cfg))
-        depth_b = P.render_provenance(assets, mb, with_depth=True)[-1]
-        covered = (hole0 == 0) & view
-        wb = clean_hole(warp_hole(depth0, covered, mb, depth_b, cfg), covered)
-        coarse, hole, seg = blank(coarse0, hole0, seg0, wb)
+        if true_target:                         # the pair itself: its move, its second photo
+            mb, kind = CameraMove.from_camera_json({"move": moves[stem]}), "true"
+            r_rgb = P._read_photo(rights[stem])
+            if r_rgb is None or r_rgb.shape != rgb.shape:
+                log.warning(f"warpback prepare: {stem}'s right photo unreadable or another size "
+                            f"-- skipped")
+                continue
+            tgt_canvas, view_t = P.place_photo(r_rgb, K, cfg, band)
+            flags = P._pair_flags(root / "masks" / f"{stem}.png", K, cfg)
+            view = view_t & flags["static"]     # the loss mask: what did not move
+            coarse, hole, _inst, _sky, seg = P.render_provenance(assets, mb)[:5]
+            wb = (hole > 0) & view_t
+            canvas = tgt_canvas                 # the target (and the latent's image)
+            act_move = mb
+        else:
+            coarse0, hole0, _inst0, _sky0, seg0, depth0 = P.render_provenance(assets, zero,
+                                                                                with_depth=True)
+            mb, kind = wb_move(stem_rng(stem, seed),
+                               CameraMove.from_camera_json({"move": moves[stem]}),
+                               P._real_pivot(assets, cfg))
+            depth_b = P.render_provenance(assets, mb, with_depth=True)[-1]
+            covered = (hole0 == 0) & view
+            wb = clean_hole(warp_hole(depth0, covered, mb, depth_b, cfg), covered)
+            coarse, hole, seg = blank(coarse0, hole0, seg0, wb)
+            act_move = zero
         x = torch.from_numpy(canvas).permute(2, 0, 1)[None].float().div(127.5).sub(1.0)
         with torch.no_grad():
             dist = vae.encode(x.to(vb.device, vb.weight_dtype)).latent_dist
@@ -265,11 +311,12 @@ def prepare(pairs_dir: str, out_dir: str, completer: Optional[str], depth_dir: O
         pinst = (np.zeros_like(pp["label_map"]) if pinst is None else np.asarray(pinst)).astype(np.int32)
         act = pcomp.extract_actor_assets(
             assets.image, np.asarray(pp["label_map"]).astype(np.int32), pinst,
-            np.asarray(pp["depth_map"]).astype(np.float32), zero, cfg, renderer, slc)
+            np.asarray(pp["depth_map"]).astype(np.float32), act_move, cfg, renderer, slc)
         np.savez_compressed(
             out / f"{stem}.npz", format=np.int32(FORMAT), target=canvas, coarse=coarse,
             hole=hole, seg=seg.astype(np.uint8), valid=view.astype(np.uint8),
-            wb_hole=wb.astype(np.uint8), delta=delta,
+            wb_hole=wb.astype(np.uint8),
+            delta=act_move.encode(cfg).numpy().astype(np.float32) if true_target else delta,
             lat_mean=(dist.mean[0].float() * sf).cpu().numpy().astype(np.float16),
             lat_std=(dist.std[0].float() * sf).cpu().numpy().astype(np.float16),
             a_crops=act["crops"].astype(np.float16), a_cls=act["class_id"].astype(np.int64),
@@ -287,7 +334,8 @@ def prepare(pairs_dir: str, out_dir: str, completer: Optional[str], depth_dir: O
         "n": len(lefts), "written": done, "every": int(every), "seed": int(seed),
         "depth_dir": str(Path(depth_dir).resolve()) if as_is else None, "depth_as_is": as_is,
         "excluded_scenes": (calib.get("counts") or {}).get("scenes_excluded"),
-        "actor_crop": slc.actor_crop, "max_actors": slc.max_actors, "pair_share": PAIR_SHARE,
+        "actor_crop": slc.actor_crop, "max_actors": slc.max_actors,
+        "pair_share": None if true_target else PAIR_SHARE, "true_target": bool(true_target),
         "wb_hole_frac_mean": round(float(np.mean(fr)), 4) if fr else None, "kinds": kinds,
         "amodal_completer_tag": getattr(cfg, "amodal_completer_tag", "") or ""}, indent=2))
     log.info(f"warpback prepare: -> {out} ({done} written; the warp-back hole covers "
@@ -505,11 +553,14 @@ def main(argv=None):
     p.add_argument("--shard", type=int, default=0)
     p.add_argument("--n_shards", type=int, default=1)
     p.add_argument("--seed", type=int, default=2026)
+    p.add_argument("--true_target", action="store_true",
+                   help="17 Dec: rows from each pair's own second photo (motion-masked), not a "
+                        "warp-back; needs right/ and masks/")
     a = ap.parse_args(argv)
     if a.mode == "check":
         sys.exit(0 if check() else 1)
     prepare(a.pairs_dir, a.out, a.amodal_completer, a.depth_dir, a.pretrained_model, a.n,
-            a.every, a.shard, a.n_shards, a.seed)
+            a.every, a.shard, a.n_shards, a.seed, a.true_target)
 
 
 if __name__ == "__main__":

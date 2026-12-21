@@ -1,0 +1,529 @@
+=====================================================================
+Loaded: mamba 2.9.0
+
+Usage example:
+$ mamba create -n myenv -c conda-forge python=3 <package_name>
+$ source activate myenv
+
+Only run "pip install" after activating an environment.
+Running pip without activating an environment is known to cause issues.
+
+To list available environments:
+$ mamba info --envs
+
+More info: docs.rc.asu.edu/python
+
+
+=====================================================================
+     
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00, 177.92it/s]
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+Loading weights:   0%|          | 0/164 [00:00<?, ?it/s]Loading weights: 100%|██████████| 164/164 [00:00<00:00, 9397.84it/s]
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00, 216.39it/s]
+Loading weights:   0%|          | 0/164 [00:00<?, ?it/s]Loading weights: 100%|██████████| 164/164 [00:00<00:00, 9053.73it/s]
+[INFO] Loaded /tmp/finetune_seg_test_2an7lbth/base
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+Loading weights:   0%|          | 0/164 [00:00<?, ?it/s]Loading weights: 100%|██████████| 164/164 [00:00<00:00, 8960.90it/s]
+[INFO] Loaded /tmp/finetune_seg_test_2an7lbth/seg_ft/.holdout_Town01.tmp3613793
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [train]: 9 samples | by town {'Town01': 3, 'Town03': 3, 'Town04': 3}
+[INFO] Dataset [val]: 3 samples | by town {'Town02': 3}
+Loading weights:   0%|          | 0/164 [00:00<?, ?it/s]Loading weights: 100%|██████████| 164/164 [00:00<00:00, 10503.85it/s]
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00, 226.08it/s]
+Loading weights:   0%|          | 0/164 [00:00<?, ?it/s]Loading weights: 100%|██████████| 164/164 [00:00<00:00, 23859.38it/s]
+[INFO] Loaded /tmp/finetune_seg_test_2an7lbth/base
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+Loading weights:   0%|          | 0/164 [00:00<?, ?it/s]Loading weights: 100%|██████████| 164/164 [00:00<00:00, 24031.09it/s]
+[INFO] Loaded /tmp/finetune_seg_test_2an7lbth/seg_ft/.all.tmp3613793
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+Loading weights:   0%|          | 0/164 [00:00<?, ?it/s]Loading weights: 100%|██████████| 164/164 [00:00<00:00, 10052.55it/s]
+[INFO] Loaded /tmp/finetune_seg_test_2an7lbth/seg_ft/holdout_Town01
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Dataset [train]: 12973 samples | by town {'Town01': 3252, 'Town03': 3246, 'Town04': 3253, 'Town10HD': 3222}
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Dataset [train]: 12973 samples | by town {'Town01': 3252, 'Town03': 3246, 'Town04': 3253, 'Town10HD': 3222}
+[INFO] Dataset [train]: 12973 samples | by town {'Town01': 3252, 'Town03': 3246, 'Town04': 3253, 'Town10HD': 3222}
+[INFO] Dataset [train]: 12973 samples | by town {'Town01': 3252, 'Town03': 3246, 'Town04': 3253, 'Town10HD': 3222}
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/processor_config.json "HTTP/1.1 404 Not Found"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/preprocessor_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/facebook/mask2former-swin-small-cityscapes-panoptic/a87607429f7474fd1e2d1d55d6a4ce18a893a526/preprocessor_config.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/processor_config.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/preprocessor_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/facebook/mask2former-swin-small-cityscapes-panoptic/a87607429f7474fd1e2d1d55d6a4ce18a893a526/preprocessor_config.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/facebook/mask2former-swin-small-cityscapes-panoptic/a87607429f7474fd1e2d1d55d6a4ce18a893a526/config.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/facebook/mask2former-swin-small-cityscapes-panoptic/a87607429f7474fd1e2d1d55d6a4ce18a893a526/config.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/model.safetensors "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/pytorch_model.bin "HTTP/1.1 302 Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/model.safetensors "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: GET https://huggingface.co/api/models/facebook/mask2former-swin-small-cityscapes-panoptic "HTTP/1.1 200 OK"
+[INFO] HTTP Request: GET https://huggingface.co/api/models/facebook/mask2former-swin-small-cityscapes-panoptic/commits/main "HTTP/1.1 200 OK"
+[INFO] HTTP Request: GET https://huggingface.co/api/models/facebook/mask2former-swin-small-cityscapes-panoptic/discussions?p=0 "HTTP/1.1 200 OK"
+[INFO] HTTP Request: GET https://huggingface.co/api/models/facebook/mask2former-swin-small-cityscapes-panoptic/commits/refs%2Fpr%2F2 "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/refs%2Fpr%2F2/model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/refs%2Fpr%2F2/model.safetensors "HTTP/1.1 302 Found"
+Loading weights:   0%|          | 0/758 [00:00<?, ?it/s]Loading weights: 100%|██████████| 758/758 [00:00<00:00, 22523.18it/s]
+[transformers] [1mMask2FormerForUniversalSegmentation LOAD REPORT[0m from: facebook/mask2former-swin-small-cityscapes-panoptic
+Key                                                                                                                      | Status     | 
+-------------------------------------------------------------------------------------------------------------------------+------------+-
+model.pixel_level_module.encoder.swin.encoder.layers.{0, 1, 2, 3}.blocks.{0...17}.attention.self.relative_position_index | UNEXPECTED | 
+model.pixel_level_module.encoder.swin.layernorm.bias                                                                     | MISSING    | 
+model.pixel_level_module.encoder.swin.layernorm.weight                                                                   | MISSING    | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00,  1.37it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00,  1.37it/s]
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/processor_config.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/preprocessor_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/facebook/mask2former-swin-small-cityscapes-panoptic/a87607429f7474fd1e2d1d55d6a4ce18a893a526/preprocessor_config.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/processor_config.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/preprocessor_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/facebook/mask2former-swin-small-cityscapes-panoptic/a87607429f7474fd1e2d1d55d6a4ce18a893a526/preprocessor_config.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/facebook/mask2former-swin-small-cityscapes-panoptic/a87607429f7474fd1e2d1d55d6a4ce18a893a526/config.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/facebook/mask2former-swin-small-cityscapes-panoptic/a87607429f7474fd1e2d1d55d6a4ce18a893a526/config.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/model.safetensors "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/pytorch_model.bin "HTTP/1.1 302 Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/main/model.safetensors "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: GET https://huggingface.co/api/models/facebook/mask2former-swin-small-cityscapes-panoptic "HTTP/1.1 200 OK"
+Loading weights:   0%|          | 0/758 [00:00<?, ?it/s][INFO] HTTP Request: GET https://huggingface.co/api/models/facebook/mask2former-swin-small-cityscapes-panoptic/commits/main "HTTP/1.1 200 OK"
+Loading weights: 100%|██████████| 758/758 [00:00<00:00, 24196.56it/s]
+[transformers] [1mMask2FormerForUniversalSegmentation LOAD REPORT[0m from: facebook/mask2former-swin-small-cityscapes-panoptic
+Key                                                                                                                      | Status     | 
+-------------------------------------------------------------------------------------------------------------------------+------------+-
+model.pixel_level_module.encoder.swin.encoder.layers.{0, 1, 2, 3}.blocks.{0...17}.attention.self.relative_position_index | UNEXPECTED | 
+model.pixel_level_module.encoder.swin.layernorm.bias                                                                     | MISSING    | 
+model.pixel_level_module.encoder.swin.layernorm.weight                                                                   | MISSING    | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+[INFO] HTTP Request: GET https://huggingface.co/api/models/facebook/mask2former-swin-small-cityscapes-panoptic/discussions?p=0 "HTTP/1.1 200 OK"
+[INFO] Loaded facebook/mask2former-swin-small-cityscapes-panoptic
+[INFO] HTTP Request: GET https://huggingface.co/api/models/facebook/mask2former-swin-small-cityscapes-panoptic/commits/refs%2Fpr%2F2 "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/refs%2Fpr%2F2/model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/facebook/mask2former-swin-small-cityscapes-panoptic/resolve/refs%2Fpr%2F2/model.safetensors "HTTP/1.1 302 Found"
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+Loading weights:   0%|          | 0/760 [00:00<?, ?it/s]Loading weights:   2%|▏         | 14/760 [00:00<00:05, 131.43it/s]Loading weights: 100%|██████████| 760/760 [00:00<00:00, 5486.94it/s]
+[INFO] Loaded /scratch/vshonnav/deepcamera/seg_ft/.holdout_Town03.tmp3614003
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.
+[transformers] `label_ids_to_fuse` unset. No instance will be fused.

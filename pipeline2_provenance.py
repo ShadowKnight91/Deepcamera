@@ -7466,6 +7466,8 @@ def real_stereo(pairs_dir: str, checkpoints: List[str], output_dir: str,
         from the source photo by a backward warp, the sky holes warped at
         infinity) wherever the coarse render was covered or that sky warp
         landed; the model only where neither reached (the disocclusions).
+        "<external>+seen" (16 Dec, the strict review's point 4): the same for
+        each external view, so an outside model gets the same copied pixels.
       - "seen": that seen render alone (grey in the disocclusions).
       - "seen_inpaint": seen, the disocclusions filled by cv2.inpaint
         (Telea, radius 5) -- no model at all, the classical reference.
@@ -7666,6 +7668,10 @@ def real_stereo(pairs_dir: str, checkpoints: List[str], output_dir: str,
                    else band_canvas(ext, cfg, band))
             rows[pid]["scores"][en] = score(gen, target, hole, people, mask, extra)
             cv2.imwrite(str(out / f"{pid}_{en}.png"), gen[:, :, ::-1])
+            if keep_seen:                  # 16 Dec: the same copied pixels as the models get
+                comp = np.where(keep[..., None], seen, gen)
+                rows[pid]["scores"][f"{en}+seen"] = score(comp, target, hole, people, mask, extra)
+                cv2.imwrite(str(out / f"{pid}_{en}+seen.png"), comp[:, :, ::-1])
         scenes.append((pid, assets, coarse, hole, seg, target, people, move, mask,
                        seen, keep, extra))
         cv2.imwrite(str(out / f"{pid}_target.png"), target[:, :, ::-1])
@@ -7700,6 +7706,7 @@ def real_stereo(pairs_dir: str, checkpoints: List[str], output_dir: str,
         keys += ("lpips",)
     get = lambda pid, who, k: (rows[pid]["scores"].get(who) or rows[pid]["reference"].get(who) or {}).get(k)
     whos = (list(names) + ([f"{n}+seen" for n in names] if keep_seen else []) + list(externals)
+            + ([f"{e}+seen" for e in externals] if keep_seen else [])
             + ["coarse", "left"] + (["seen", "seen_inpaint"] if keep_seen else [])
             + [f"seen_inpaint@{b:g}" for b in seen_blur])
     summary = {w: {k: _mean([get(p, w, k) for p in ok]) for k in keys} for w in whos}
@@ -7799,11 +7806,15 @@ def _people_in(boxes: np.ndarray, region: np.ndarray) -> np.ndarray:
     return boxes[region[cy, cx] & (boxes[:, 3] - boxes[:, 1] >= PED_MIN_H)]
 
 
-def _match_people(ref: np.ndarray, pred: np.ndarray, iou_min: float = PED_IOU_MIN) -> int:
-    """True positives: each predicted person, best first, takes the unmatched
-    reference person it overlaps most, if their IoU is at least iou_min."""
+def _people_kept(ref: np.ndarray, pred: np.ndarray, iou_min: float = PED_IOU_MIN) -> np.ndarray:
+    """(len(ref),) bool: which reference people are matched. Each predicted
+    person, best first, takes the unmatched reference person it overlaps most,
+    if their IoU is at least iou_min (one to one)."""
+    ref = np.asarray(ref, np.float64).reshape(-1, 4)
+    pred = np.asarray(pred, np.float64).reshape(-1, 4)
+    free = np.ones(len(ref), bool)
     if not len(ref) or not len(pred):
-        return 0
+        return ~free
     x0 = np.maximum(pred[:, None, 0], ref[None, :, 0])
     y0 = np.maximum(pred[:, None, 1], ref[None, :, 1])
     x1 = np.minimum(pred[:, None, 2], ref[None, :, 2])
@@ -7811,14 +7822,58 @@ def _match_people(ref: np.ndarray, pred: np.ndarray, iou_min: float = PED_IOU_MI
     inter = np.clip(x1 - x0, 0, None) * np.clip(y1 - y0, 0, None)
     area = lambda b: (b[:, 2] - b[:, 0]) * (b[:, 3] - b[:, 1])
     iou = inter / np.maximum(area(pred)[:, None] + area(ref)[None, :] - inter, 1e-9)
-    free, tp = np.ones(len(ref), bool), 0
     for i in range(len(pred)):
         cand = np.where(free, iou[i], -1.0)
         j = int(np.argmax(cand))
         if cand[j] >= iou_min:
             free[j] = False
-            tp += 1
-    return tp
+    return ~free
+
+
+def _match_people(ref: np.ndarray, pred: np.ndarray, iou_min: float = PED_IOU_MIN) -> int:
+    """True positives: the reference people _people_kept matches."""
+    return int(_people_kept(ref, pred, iou_min).sum())
+
+
+def _ped_flags(detect, images: Dict[str, np.ndarray], recs: List[dict]) -> Dict[int, dict]:
+    """16 Dec (the strict review's point 2: a people measure on CARLA). The
+    1 Dec detector (ped_check's thresholds) on each image of `images`
+    {field: (H, W, 3) uint8}, e.g. ped_tgt -> the real target, ped_model -> the
+    view. The reference is the simulator's own people: every person record of
+    `recs` (actor_records, the scored ones and the rest), box xywh in the
+    images' frame. Returns {instance_id: {field: bool}}: whether the detector
+    finds that person there (IoU >= PED_IOU_MIN, one to one, detections at least
+    PED_MIN_H tall)."""
+    persons = [r for r in recs if r.get("category") == "person"]
+    if not persons:
+        return {}
+    ref = np.array([[x, y, x + w, y + h] for x, y, w, h in
+                    (r["bbox_xywh"] for r in persons)], np.float64).reshape(-1, 4)
+    out: Dict[int, dict] = {r["instance_id"]: {} for r in persons}
+    for field, img in images.items():
+        pred = _people_in(detect(np.ascontiguousarray(img)), np.ones(img.shape[:2], bool))
+        for r, k in zip(persons, _people_kept(ref, pred)):
+            out[r["instance_id"]][field] = bool(k)
+    return out
+
+
+def _save_views(root: str, name: str, view: np.ndarray, target: np.ndarray,
+                coarse: np.ndarray, recs: List[dict]) -> None:
+    """16 Dec, eval_all --save_views: the scored images (the band's rows, as
+    scored) as <root>/{view,target,coarse}/<sample>.png, and the simulator's
+    actor boxes in that frame as <root>/boxes/<sample>.json
+    {instance_id: {"category", "bbox_xywh"}} -- view_gallery's input."""
+    r = Path(root)
+    for sub, img in (("view", view), ("target", target), ("coarse", coarse)):
+        p = r / sub / f"{name}.png"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if not cv2.imwrite(str(p), np.ascontiguousarray(np.asarray(img, np.uint8)[:, :, ::-1])):
+            raise SystemExit(f"--save_views: could not write {p}")
+    b = r / "boxes" / f"{name}.json"
+    b.parent.mkdir(parents=True, exist_ok=True)
+    b.write_text(json.dumps({str(x["instance_id"]): {
+        "category": x["category"],
+        "bbox_xywh": [int(round(float(v))) for v in x["bbox_xywh"]]} for x in recs}))
 
 
 def ped_check(runs: List[str], whos: List[str], output: str, detector=None,
@@ -8317,9 +8372,24 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
              external_dir: Optional[str] = None, external_name: str = "viewcrafter",
              geometry: str = "gt", geometry_cache: Optional[str] = None,
              est_labels: str = "estimated", mean_of: int = 1,
-             fuse_scene: Optional[str] = None, fuse_mode: str = "fuse"):
+             fuse_scene: Optional[str] = None, fuse_mode: str = "fuse",
+             save_views: Optional[str] = None, ped_detect: bool = False,
+             detector=None):
     """
     eval_provenance and eval_identity in a SINGLE pass.
+
+    save_views / ped_detect (2026-12-16, the strict review's points 1 and 2).
+    Neither changes a generated pixel or an existing number.
+      - save_views DIR: each scored image as DIR/{view,target,coarse}/<sample>.png
+        (the band's rows, exactly as scored) and the simulator's actor boxes in
+        that frame as DIR/boxes/<sample>.json (_save_views) -- view_gallery's
+        input. Recorded as views_dir.
+      - ped_detect: the 1 Dec person detector (ped_check's model and
+        thresholds) on the target, the view and the coarse render. Each scored
+        person gets ped_tgt / ped_model / ped_coarse: whether the detector finds
+        that person there (_ped_flags; the simulator's boxes are the reference).
+        compare reads them as the ped_kept row. detector: a callable rgb ->
+        boxes (tests); default person_detector().
 
     fuse_scene (2026-12-10): region-fused sampling -- `checkpoint` (compositional)
     on the actors' boxes, this checkpoint's model everywhere else
@@ -8429,6 +8499,10 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
                          "--external_dir images")
     percep = PerceptualScorer(device)
     embedder = ActorEmbedder(device)
+    det = det_name = None
+    if ped_detect:
+        det, det_name = ((detector, getattr(detector, "__name__", "a given detector"))
+                         if detector is not None else person_detector(device))
 
     rows, records, skipped_small = [], [], 0
     failures = _FailureTracker("eval_all")
@@ -8476,6 +8550,10 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
             failures.record(batch["sample_name"][i], e)
             continue
         failures.succeeded()
+        ped = (_ped_flags(det, {"ped_tgt": tgt, "ped_model": gen, "ped_coarse": coarse}, recs)
+               if det is not None else None)
+        if save_views:
+            _save_views(save_views, batch["sample_name"][i], gen, tgt, coarse, recs)
 
         hole_b = hole.astype(bool)
         known_b = ~hole_b
@@ -8563,6 +8641,7 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
                 "cos_target": _cos(e_src, embedder.embed(tgt, r["bbox_xywh"])),
                 "cos_coarse": _cos(e_src, embedder.embed(coarse, r["bbox_xywh"])),
                 "cos_other": _cos(e_src, gen_emb.get(other["instance_id"]) if other else None),
+                **(ped.get(aid, {}) if ped is not None and r["category"] == "person" else {}),
             })
         if len(rows) % 25 == 0:
             log.info(f"  {len(rows)} samples, {len(records)} actors ...")
@@ -8624,6 +8703,7 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
             "actor_guidance": model["actor_guidance"], "seed": seed, **run_setup,
             "ema": model["ema"], "backend": model["backend"],
             **({"external": True} if external_dir else {}),
+            **({"views_dir": str(Path(save_views).resolve())} if save_views else {}),
             **_run_stamp(),
             "n_scored": len(rows), "summary": prov_summary, "rows": rows}
     Path(out_provenance).parent.mkdir(parents=True, exist_ok=True)
@@ -8644,6 +8724,7 @@ def eval_all(checkpoint: str, data_dir: str, out_provenance: str,
                  "known_blend": model["known_blend"],
                  "actor_guidance": model["actor_guidance"], "seed": seed, **run_setup,
                  **({"external": True} if external_dir else {}),
+                 **({"ped_detector": det_name} if det is not None else {}),
                  **_run_stamp(),
                  "n_actors": len(records), "min_identity_box": min_identity_box,
                  "skipped_small_boxes": skipped_small,
@@ -8695,7 +8776,11 @@ _IDENT_FIXED = ("category", "delta_mag", "move_type", "tgt_visibility",
                 "box_w", "box_h", "actor_psnr_coarse", "actor_lpips_coarse",
                 "actor_lpcal_coarse", "cos_target", "cos_coarse")
 _IDENT_GEN = ("actor_psnr_model", "actor_lpips_model", "actor_lpcal_model",
-              "cos_model", "cos_other")
+              "cos_model", "cos_other",
+              # 16 Dec (eval_all --ped_detect): averaged over seeds like the rest
+              # (a share in [0, 1]); ped_tgt and ped_coarse too, so a borderline
+              # detection that flips between GPUs cannot stop a merge.
+              "ped_tgt", "ped_model", "ped_coarse")
 # Header fields. MUST_MATCH: a difference means the roots measured different
 # things -- refused. PER_RUN: differ per seed pass by design (recorded in
 # merged_from). DERIVED: rebuilt from the merged rows. Anything else must
@@ -8704,7 +8789,7 @@ _MERGE_MUST_MATCH = ("epoch", "ema", "backend", "guidance_scale", "known_blend",
                      "actor_guidance", "split", "max_step_deg", "max_step_m",
                      "num_inference_steps", "mixed_precision",
                      "min_identity_box", "skipped_small_boxes")
-_MERGE_PER_RUN = ("checkpoint", "slurm_job_id", "written_at", "seed")
+_MERGE_PER_RUN = ("checkpoint", "slurm_job_id", "written_at", "seed", "views_dir")
 _MERGE_DERIVED = ("n_scored", "summary", "rows", "n_actors", "records")
 
 
@@ -8856,6 +8941,8 @@ def _merge_headers(heads: List[dict], roots: List[str], what: str) -> dict:
             out[k] = None                         # filled by the caller
         elif k in ("checkpoint", "fuse_scene"):
             out[k] = heads[0].get(k)              # each pass's path is in merged_from
+        elif k == "views_dir":
+            continue                              # 16 Dec: one per pass, in merged_from
         else:
             out[k] = first[k]
     out.setdefault("seeds", seeds)
@@ -8863,7 +8950,8 @@ def _merge_headers(heads: List[dict], roots: List[str], what: str) -> dict:
                            "written_at": h.get("written_at"),
                            "checkpoint": h.get("checkpoint"),
                            **({"fuse_scene_checkpoint": h["fuse_scene"].get("checkpoint")}
-                              if isinstance(h.get("fuse_scene"), dict) else {})}
+                              if isinstance(h.get("fuse_scene"), dict) else {}),
+                           **({"views_dir": h["views_dir"]} if h.get("views_dir") else {})}
                           for r, s, h in zip(roots, seeds, heads)]
     return out
 
@@ -10014,6 +10102,152 @@ def actor_gallery(checkpoints: List[str], data_dir: str, identity_json: str,
                       if (r["sample"], r["instance_id"]) in rows]}
 
 
+def _views_dir(run: Path) -> Path:
+    """Where eval_all --save_views put a run's images: the views_dir its
+    provenance header records if that folder exists here, else <run>/views
+    (a copy brought back from the cluster)."""
+    p = run / "provenance_eval.json"
+    head = json.loads(p.read_text()).get("views_dir") if p.is_file() else None
+    if head and Path(head).is_dir():
+        return Path(head)
+    if (run / "views").is_dir():
+        return run / "views"
+    raise SystemExit(f"{run}: no saved views (run eval_all with --save_views)")
+
+
+def view_gallery(runs: List[str], output: str, names: Optional[List[str]] = None,
+                 n: int = 40, min_box_h: int = 48, category: str = "person",
+                 seed: int = 0, crop_px: int = 128, rows_per_page: int = 20) -> dict:
+    """
+    LOOK AT THE PEOPLE THE PER-ACTOR NUMBERS ARE ABOUT, in the very images
+    eval_all scored (16 Dec; the strict review's point 1: is the per-actor
+    lead visible?). No GPU, nothing regenerated. runs: eval_all results dirs
+    written with --save_views; names: one column label per run.
+
+    THE DECLARED RULE, so nothing is picked by eye: the actors of `category`
+    that EVERY run scored, with a target box at least min_box_h px tall, in
+    (sample, instance_id) order, shuffled by numpy default_rng(seed); the first
+    n, every one shown, in drawn order. A row per actor: real target | coarse
+    render | each run's view, cropped around the simulator's box with a 25%
+    margin (nearest-neighbour when enlarged: no smoothing added). Each run's
+    tile carries its per-actor PSNR and, from --ped_detect records, whether the
+    detector still finds the person (det Y / det n). The runs must have scored
+    the same target images (checked pixel for pixel). Pages of rows_per_page
+    rows: <output stem>_p<k><suffix>; the picks and their numbers in
+    <output stem>.json.
+    """
+    if not runs:
+        raise SystemExit("view_gallery: give at least one --runs dir")
+    labels = list(names or []) + [Path(r).name for r in runs[len(names or []):]]
+    if len(labels) != len(runs) or len(set(labels)) != len(labels):
+        raise SystemExit(f"view_gallery: one distinct name per run, got {labels}")
+    recs, vdirs = [], []
+    for r in runs:
+        p = Path(r) / "identity_eval.json"
+        if not p.is_file():
+            raise SystemExit(f"{r}: no identity_eval.json (an eval_all results dir)")
+        recs.append({(x["sample"], x["instance_id"]): x
+                     for x in json.loads(p.read_text()).get("records", [])})
+        vdirs.append(_views_dir(Path(r)))
+    keys = sorted(set.intersection(*[set(d) for d in recs]))
+    want = lambda x: category == "all" or ((x.get("category") == "person") == (category == "person"))
+    pool = [k for k in keys if want(recs[0][k]) and int(recs[0][k].get("box_h", 0)) >= min_box_h]
+    if not pool:
+        raise SystemExit(f"view_gallery: no {category} scored by every run with a box at least "
+                         f"{min_box_h} px tall")
+    rng = np.random.default_rng(seed)
+    picks = [pool[i] for i in rng.permutation(len(pool))[:max(1, n)]]
+
+    def tile(img, box):
+        x, y, w, h = [int(v) for v in box]
+        pad = int(0.25 * max(w, h))
+        x0, y0 = max(0, x - pad), max(0, y - pad)
+        x1, y1 = min(img.shape[1], x + w + pad), min(img.shape[0], y + h + pad)
+        c = img[y0:y1, x0:x1]
+        k = crop_px / max(c.shape[0], c.shape[1], 1)
+        c = cv2.resize(c, (max(1, int(c.shape[1] * k)), max(1, int(c.shape[0] * k))),
+                       interpolation=cv2.INTER_NEAREST if k > 1 else cv2.INTER_AREA)
+        out = np.full((crop_px, crop_px, 3), 24, np.uint8)
+        oy, ox = (crop_px - c.shape[0]) // 2, (crop_px - c.shape[1]) // 2
+        out[oy:oy + c.shape[0], ox:ox + c.shape[1]] = c
+        return out
+
+    def text(img, s_, y):
+        # White on a dark box. (17 Dec: a thickness-2 black outline under thickness-1 white
+        # text drifts right by about a pixel a character, so long labels came out doubled.)
+        (w, h), base = cv2.getTextSize(s_, cv2.FONT_HERSHEY_SIMPLEX, 0.35, 1)
+        cv2.rectangle(img, (1, y - h - 2), (min(img.shape[1] - 1, 4 + w), y + base),
+                      (0, 0, 0), -1)
+        cv2.putText(img, s_, (3, y), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (255, 255, 255), 1,
+                    cv2.LINE_AA)
+
+    def read(d, sub, s):
+        img = _read_photo(d / sub / f"{s}.png")
+        if img is None:
+            raise SystemExit(f"{d / sub / (s + '.png')}: missing or unreadable")
+        return img
+
+    mark = lambda v: "" if v is None else (" det Y" if v >= 0.5 else " det n")
+    rows, listed, coarse_differs = [], [], 0
+    for s, iid in picks:
+        tgt = read(vdirs[0], "target", s)
+        for d in vdirs[1:]:
+            if not np.array_equal(read(d, "target", s), tgt):
+                raise SystemExit(f"view_gallery: {s}'s target differs between {vdirs[0]} and {d} "
+                                 f"-- the runs did not score the same images")
+        coarse = read(vdirs[0], "coarse", s)
+        coarse_differs += any(not np.array_equal(read(d, "coarse", s), coarse) for d in vdirs[1:])
+        bp = vdirs[0] / "boxes" / f"{s}.json"
+        box = json.loads(bp.read_text()).get(str(iid), {}).get("bbox_xywh") if bp.is_file() else None
+        if box is None:
+            raise SystemExit(f"{bp}: no box for actor {iid}")
+        r0 = recs[0][(s, iid)]
+        tiles = [tile(tgt, box), tile(coarse, box)]
+        text(tiles[0], f"{s[-8:]}#{iid}", 12)
+        text(tiles[0], f"h {int(r0.get('box_h', 0))} vis {r0.get('tgt_visibility', 0):.2f}",
+             crop_px - 5)
+        text(tiles[1], f"coarse{mark(r0.get('ped_coarse'))}", crop_px - 5)
+        entry = {"sample": s, "instance_id": iid, "box_h": r0.get("box_h"),
+                 "tgt_visibility": r0.get("tgt_visibility"), "detector_finds_in_target":
+                 r0.get("ped_tgt"), "runs": {}}
+        for lab, d, rr in zip(labels, vdirs, recs):
+            t = tile(read(d, "view", s), box)
+            rec = rr[(s, iid)]
+            ps = rec.get("actor_psnr_model")
+            text(t, (f"{ps:.1f} dB" if ps is not None else "-") + mark(rec.get("ped_model")),
+                 crop_px - 5)
+            tiles.append(t)
+            entry["runs"][lab] = {"actor_psnr": ps, "detector_finds": rec.get("ped_model")}
+        rows.append(np.concatenate(tiles, axis=1))
+        listed.append(entry)
+    if coarse_differs:
+        log.warning(f"view_gallery: {coarse_differs} pick(s) have a different coarse render in "
+                    f"another run; the column shows {runs[0]}'s")
+    head = np.full((18, crop_px * (2 + len(runs)), 3), 255, np.uint8)
+    for j, lab in enumerate(["real target", "coarse render"] + labels):
+        cv2.putText(head, lab[:22], (j * crop_px + 3, 13), cv2.FONT_HERSHEY_SIMPLEX,
+                    0.38, (0, 0, 0), 1, cv2.LINE_AA)
+    out = Path(output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    pages = []
+    for k in range(0, len(rows), max(1, rows_per_page)):
+        page = out.with_name(f"{out.stem}_p{k // max(1, rows_per_page) + 1}{out.suffix or '.png'}")
+        cv2.imwrite(str(page), np.concatenate([head] + rows[k:k + rows_per_page], axis=0)[:, :, ::-1])
+        pages.append(str(page))
+    mean = lambda v: _mean([x for x in v if x is not None])
+    result = {"runs": [str(Path(r).resolve()) for r in runs], "names": labels,
+              "rule": {"category": category, "min_box_h": min_box_h, "seed": seed, "n": n,
+                       "pool": len(pool), "scored_by_every_run": len(keys)},
+              "pages": pages,
+              "picks_mean_actor_psnr": {lab: mean([e["runs"][lab]["actor_psnr"] for e in listed])
+                                        for lab in labels},
+              "picks": listed}
+    out.with_suffix(".json").write_text(json.dumps(result, indent=2))
+    log.info(f"view_gallery: {len(listed)} of {len(pool)} {category} actors at least {min_box_h} px "
+             f"tall (seed {seed}) -> {', '.join(pages)}")
+    return result
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 #  BACKEND NAMES AND THE COMPARISON PLAN (pipeline2_provenance.sbatch)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -10663,6 +10897,12 @@ def compare(results_root: str, backend_a: str = "compositional",
                 # amodal front-end; see _frontend_note).
                 ("psnr_model", lambda r: r.get("actor_psnr_model")),
                 ("percep_model", lambda r: _neg(r.get("actor_lpips_model"))),
+                # 16 Dec (eval_all --ped_detect): of the people the detector
+                # finds in the real target, whether it still finds them in the
+                # run's view (1 = kept). People only; absent before 16 Dec.
+                ("ped_kept", lambda r: (float(r["ped_model"])
+                                        if r.get("ped_model") is not None
+                                        and (r.get("ped_tgt") or 0) >= 0.5 else None)),
             ]
             W = 128
             log.info("")
@@ -10682,11 +10922,13 @@ def compare(results_root: str, backend_a: str = "compositional",
             for mname, fn in actor_specs:
                 for sname, ks in strata.items():
                     diffs, wins, frames, clusters = [], 0, [], []
+                    sum_a = sum_b = 0.0
                     for k in ks:
                         va, vb = fn(aa[k]), fn(ab[k])
                         if va is None or vb is None:
                             continue
                         diffs.append(va - vb)
+                        sum_a, sum_b = sum_a + va, sum_b + vb
                         wins += (va > vb)
                         frames.append(k[0])
                         clusters.append(act_group(k[0]))
@@ -10751,6 +10993,9 @@ def compare(results_root: str, backend_a: str = "compositional",
                             "significant": bool(sig), "skew_note": flag.strip(" <-")}
                     out["actor_cluster"].setdefault(mname, {})[sname] = {
                         "mean_diff": m, "n": len(diffs), "n_frames": n_frames,
+                        # 16 Dec: each run's own level on the paired actors
+                        # (e.g. the share of people kept), for a table.
+                        "mean_a": sum_a / len(diffs), "mean_b": sum_b / len(diffs),
                         "n_clusters": n_clusters, "cluster_unit": unit,
                         "interpretable": clo is not None,
                         "ci95_cluster": [clo, chi], "ci95_iid": [lo, hi],
@@ -11272,7 +11517,14 @@ def selftest(output_dir: Optional[str] = None) -> int:
                                  "actor_psnr_model": 14 + _rnd.gauss(shift, .4),
                                  "actor_psnr_coarse": 12.8,
                                  "actor_lpips_model": 1.2 - _rnd.gauss(-shift, .03),
-                                 "actor_lpips_coarse": 1.34})
+                                 "actor_lpips_coarse": 1.34,
+                                 # 16 Dec (--ped_detect): people only; the
+                                 # detector finds every person in the target,
+                                 # A keeps all of them, B every other one, and
+                                 # one target miss (s000) leaves the row.
+                                 **({"ped_tgt": i != 0, "ped_coarse": False,
+                                     "ped_model": b == "a" or i % 2 == 0}
+                                    if j == 0 else {})})
             d = root / ("compositional" if b == "a" else "controlnet")
             d.mkdir(parents=True, exist_ok=True)
             (d / "provenance_eval.json").write_text(json.dumps(
@@ -11303,6 +11555,13 @@ def selftest(output_dir: Optional[str] = None) -> int:
             assert k in r["metrics"], k
             assert r["metrics"][k]["mean_diff"] > 0 and r["metrics"][k]["verdict"] == "A wins", \
                 (k, r["metrics"][k])
+        # 16 Dec: the ped_kept row -- people the detector finds in the target
+        # only (39 of 40), each run's level beside the difference.
+        pk = r["actor_cluster"]["ped_kept"]["person"]
+        assert pk["n"] == 39 and r["actor_cluster"]["ped_kept"]["all"]["n"] == 39, pk
+        assert abs(pk["mean_a"] - 1.0) < 1e-12 and abs(pk["mean_b"] - 19 / 39) < 1e-12, pk
+        assert abs(pk["mean_diff"] - 20 / 39) < 1e-12, pk
+        assert "vehicle" not in r["actor_cluster"]["ped_kept"], "vehicles have no detector row"
 
     def t_edit_readout():
         # The rewritten readout (2026-10-07): localisation + leakage on pixels
@@ -11560,6 +11819,101 @@ def selftest(output_dir: Optional[str] = None) -> int:
         assert "mean_of" not in json.loads((out_dir / "fused_prov.json").read_text())
     check("eval_all --mean_of: K samples at disjoint seeds, averaged, K recorded",
           t_mean_of)
+
+    def t_views_and_people():
+        # 16 Dec (the strict review's points 1 and 2). --save_views writes the
+        # scored images and the boxes; --ped_detect marks each scored person.
+        # A stand-in detector that returns the simulator's own person boxes
+        # finds every scored person everywhere; one that finds nobody, none.
+        # view_gallery then lays out what two runs scored.
+        b0 = _synthetic_batch(cfg, "selftest0")
+        mv = _move_from_batch(b0, 0, cfg)
+        a0 = scene_from_carla_batch(b0, 0, cfg, parts)
+        inst0 = render_provenance(a0, mv)[2]
+        boxes = np.array([[x, y, x + w, y + h] for x, y, w, h in
+                          (r["bbox_xywh"] for r in actor_records(a0, inst0, mv)
+                           if r["category"] == "person")], np.float64).reshape(-1, 4)
+        assert len(boxes), "the synthetic scene shows no person"
+
+        def stand_in(_rgb):
+            return boxes.copy()
+
+        def finds_nobody(_rgb):
+            return np.zeros((0, 4))
+        runs = {}
+        for name, det in (("v1", stand_in), ("v2", finds_nobody)):
+            d = out_dir / name
+            with _patched(**patches):
+                eval_all("stub.pt", "stub_data", str(d / "provenance_eval.json"),
+                         str(d / "identity_eval.json"), n_samples=2, min_identity_box=8,
+                         num_inference_steps=2, cfg=cfg, save_views=str(d / "views"),
+                         ped_detect=True, detector=det)
+            runs[name] = (d, json.loads((d / "identity_eval.json").read_text()))
+        d1, id1 = runs["v1"]
+        people = [r for r in id1["records"] if r["category"] == "person"]
+        assert people, "no person scored"
+        assert all(r["ped_tgt"] is True and r["ped_model"] is True and r["ped_coarse"] is True
+                   for r in people), people[0]
+        assert all(not any(k.startswith("ped_") for k in r)
+                   for r in id1["records"] if r["category"] != "person")
+        assert all(r["ped_tgt"] is False and r["ped_model"] is False
+                   for r in runs["v2"][1]["records"] if r["category"] == "person")
+        assert id1["ped_detector"] == "stand_in", id1.get("ped_detector")
+        prov = json.loads((d1 / "provenance_eval.json").read_text())
+        assert Path(prov["views_dir"]) == (d1 / "views").resolve(), prov.get("views_dir")
+        for sub in ("view", "target", "coarse"):
+            img = _read_photo(d1 / "views" / sub / "selftest1.png")
+            assert img is not None and img.shape == (H, W, 3), sub
+        assert int(_read_photo(d1 / "views" / "view" / "selftest0.png")[0, 0, 0]) == 127
+        bx = json.loads((d1 / "views" / "boxes" / "selftest0.json").read_text())
+        assert sorted(v["category"] for v in bx.values()) == sorted(
+            r["category"] for r in actor_records(a0, inst0, mv)), bx
+        # Without the flags nothing new is written (every earlier JSON).
+        plain = json.loads((out_dir / "fused_ident.json").read_text())
+        assert "ped_detector" not in plain and not any(
+            k.startswith("ped_") for r in plain["records"] for k in r)
+        # merge_seeds classifies the new fields (it refuses any it has not).
+        for s in (0, 1):                 # the same pass under two seed labels
+            dst = out_dir / "ped_seeds" / f"m{s}" / "stub"
+            dst.mkdir(parents=True, exist_ok=True)
+            for f in ("provenance_eval.json", "identity_eval.json"):
+                j = json.loads((d1 / f).read_text())
+                j["seed"] = s
+                (dst / f).write_text(json.dumps(j))
+        merge_seeds([str(out_dir / "ped_seeds" / "m0"), str(out_dir / "ped_seeds" / "m1")],
+                    ["stub"], str(out_dir / "ped_merged"))
+        mp = [r for r in json.loads((out_dir / "ped_merged" / "stub" /
+                                     "identity_eval.json").read_text())["records"]
+              if r["category"] == "person"]
+        assert mp and all(r["ped_model"] == 1.0 for r in mp), mp[:1]
+        g = view_gallery([str(d1), str(runs["v2"][0])], str(out_dir / "gal" / "people.png"),
+                         names=["one", "two"], n=5, min_box_h=1)
+        assert g["picks"] and all(Path(p).is_file() for p in g["pages"]), g
+        assert (out_dir / "gal" / "people.json").is_file()
+        assert g["picks"][0]["runs"]["one"]["detector_finds"] is True
+        assert g["picks"][0]["runs"]["two"]["detector_finds"] is False
+        # Two runs that scored different targets are refused.
+        tp = runs["v2"][0] / "views" / "target" / f"{g['picks'][0]['sample']}.png"
+        cv2.imwrite(str(tp), np.zeros((H, W, 3), np.uint8))
+        try:
+            view_gallery([str(d1), str(runs["v2"][0])], str(out_dir / "gal" / "bad.png"),
+                         n=5, min_box_h=1)
+            raise AssertionError("view_gallery accepted runs with different targets")
+        except SystemExit:
+            pass
+    check("eval_all --save_views / --ped_detect, merge_seeds and view_gallery (16 Dec)",
+          t_views_and_people)
+
+    def t_people_kept():
+        # One to one, best detection first: a detection between two people
+        # takes one of them, never both; a far one takes nobody.
+        ref = np.array([[0, 0, 10, 20], [2, 0, 12, 20], [50, 0, 60, 20]], float)
+        k = _people_kept(ref, np.array([[1, 0, 11, 20], [100, 0, 110, 20]], float))
+        assert k.tolist() in ([True, False, False], [False, True, False]), k
+        assert _people_kept(ref, np.zeros((0, 4))).tolist() == [False] * 3
+        assert _match_people(ref, ref[::-1].copy()) == 3
+        assert _people_kept(np.zeros((0, 4)), ref).shape == (0,)
+    check("_people_kept: one to one, IoU 0.5, the 1 Dec matcher", t_people_kept)
 
     def t_merge_seeds():
         # 2026-10-19. merge_seeds refuses any row field it has not classified,
@@ -12328,6 +12682,14 @@ def parse_args():
                         "noise predictions blended by the box mask (default); paste = "
                         "each model's own sample, the object model's pasted on the "
                         "actors' boxes in pixels")
+    p.add_argument("--save_views", default=None, metavar="DIR",
+                   help="16 Dec: also write each scored image as DIR/view/<sample>.png, "
+                        "with DIR/target/, DIR/coarse/ and the actor boxes (DIR/boxes/) "
+                        "beside it, the band's rows as scored (view_gallery's input)")
+    p.add_argument("--ped_detect", action="store_true",
+                   help="16 Dec: the 1 Dec person detector (ped_check's) on the target, "
+                        "the view and the coarse render; each scored person gets ped_tgt / "
+                        "ped_model / ped_coarse, and compare a ped_kept row")
     p.add_argument("--out_provenance", default="provenance_eval.json")
     p.add_argument("--out_identity", default="identity_eval.json")
     p.add_argument("--max_step_deg", type=float, default=0.0,
@@ -12387,6 +12749,22 @@ def parse_args():
         help="Verify every cross-module dependency this file declares "
              "(signatures + return annotations). No GPU, no model, ~2s. Run it "
              "before any job, and after any sync")
+
+    p = sub.add_parser(
+        "view_gallery",
+        help="16 Dec: crops of the actors from eval_all --save_views runs, picked by a "
+             "declared random rule; real | coarse | each run, one row per actor. No GPU")
+    p.add_argument("--runs", nargs="+", required=True,
+                   help="eval_all results dirs written with --save_views")
+    p.add_argument("--names", nargs="*", default=None,
+                   help="a column label per run (default: the dir names)")
+    p.add_argument("--n", type=int, default=40)
+    p.add_argument("--min_box_h", type=int, default=48,
+                   help="the target box's height floor, px (the rule's size cut)")
+    p.add_argument("--category", default="person", choices=["person", "vehicle", "all"])
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", required=True,
+                   help="<stem>.png: pages <stem>_p1.png ..., the picks in <stem>.json")
 
     p = sub.add_parser(
         "actor_gallery",
@@ -12545,6 +12923,10 @@ def main():
     if a.mode == "merge_seeds":
         merge_seeds(a.roots, a.backends, a.out_root)
         return
+    if a.mode == "view_gallery":
+        view_gallery(a.runs, a.output, names=a.names, n=a.n, min_box_h=a.min_box_h,
+                     category=a.category, seed=a.seed)
+        return
     if a.mode == "actor_gallery":
         actor_gallery(a.checkpoints, a.data_dir, a.identity_json, a.output,
                       labels=a.labels, n=a.n, category=a.category, which=a.which,
@@ -12685,7 +13067,8 @@ def main():
                  external_dir=a.external_dir, external_name=a.external_name,
                  geometry=a.geometry, geometry_cache=a.geometry_cache,
                  est_labels=a.est_labels, mean_of=a.mean_of,
-                 fuse_scene=a.fuse_scene, fuse_mode=a.fuse_mode, **common)
+                 fuse_scene=a.fuse_scene, fuse_mode=a.fuse_mode,
+                 save_views=a.save_views, ped_detect=a.ped_detect, **common)
     elif a.mode == "eval_amodal":
         eval_amodal(a.checkpoint, a.data_dir, a.output, n_samples=a.n_samples,
                     geometry=a.geometry, geometry_cache=a.geometry_cache,

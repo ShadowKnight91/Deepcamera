@@ -1,0 +1,266 @@
+== environment check ==
+torch 2.13.0+cu130 | torchvision 0.28.0+cu130 | numpy 2.2.6 | cv2 5.0.0 | scipy 1.15.3 | sklearn 1.7.2 | trimesh 5.0.0 | diffusers 0.40.0 | accelerate 1.14.0 | peft 0.20.0
+cuda: True NVIDIA A100-SXM4-80GB
+Split: val
+Backends this run: compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft controlnet_alift | reference method: compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft
+Known-region blend: 0 | eval seed: 0 | results root: /scratch/vshonnav/deepcamera/paper_results_v4/val
+== required source files present in $PROJECT_DIR ==
+provenance layer OK | MIN_ACTOR_PX 96 | IGNORE_VISIBILITY 0.35 | backends: controlnet + compositional
+Paired comparisons planned (a - b -> file):
+  compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft controlnet head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft_vs_controlnet.json
+  compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft_vs_compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft.json
+  compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft controlnet head_to_head_compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft_vs_controlnet.json
+  compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft_vs_compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft.json
+  compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft controlnet head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft_vs_controlnet.json
+  compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft controlnet_alift head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft_vs_controlnet_alift.json
+  controlnet_alift controlnet head_to_head_controlnet_alift_vs_controlnet.json
+  compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft controlnet_alift head_to_head_compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft_vs_controlnet_alift.json
+  compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft controlnet_alift head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft_vs_controlnet_alift.json
+==============================================
+quarantine: moved 0, already there 291, not found 0 (carla_data_v4_quarantine.tsv -> /scratch/vshonnav/deepcamera/carla_data_v4/_quarantine)
+== selftest skipped (SELFTEST=1 to enable) ==
+
+############################################################
+# BACKEND: compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft
+# checkpoints: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw2_ab30_ft
+# results:     /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft
+# started:     Sun Nov 15 20:19:19 MST 2026
+############################################################
+Checkpoint selection: latest -> /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw2_ab30_ft/checkpoint_epoch0025.pt
+Snapshotted /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw2_ab30_ft/checkpoint_epoch0025.pt -> /tmp/eval_ckpt.1632079.compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft.pt (14G)
+run_info: {'epoch': 25, 'backend': 'compositional', 'selection': 'latest'} | recipe: {'has_sampled_eval': True, 'lr_schedule': 'cn', 'ema_decay': 0.9995, 'flip_aug_p': 0.5, 'w_pixel': None, 'w_percep': None, 'w_compose': None, 'ema_decay_slc': 0.9995, 'sample_guidance': 3.0}
+== eval_all (whole val split; provenance + per-actor in one pass) ==
+== figures skipped (FIGURES=0): export_views / orbit / edit_scene ==
+# BACKEND compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft finished: Sun Nov 15 21:05:42 MST 2026
+OK: compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft
+
+############################################################
+# BACKEND: compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft
+# checkpoints: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw4_ab50_ft
+# results:     /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft
+# started:     Sun Nov 15 21:05:42 MST 2026
+############################################################
+Checkpoint selection: latest -> /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw4_ab50_ft/checkpoint_epoch0025.pt
+Snapshotted /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw4_ab50_ft/checkpoint_epoch0025.pt -> /tmp/eval_ckpt.1632079.compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft.pt (14G)
+run_info: {'epoch': 25, 'backend': 'compositional', 'selection': 'latest'} | recipe: {'has_sampled_eval': True, 'lr_schedule': 'cn', 'ema_decay': 0.9995, 'flip_aug_p': 0.5, 'w_pixel': None, 'w_percep': None, 'w_compose': None, 'ema_decay_slc': 0.9995, 'sample_guidance': 3.0}
+== eval_all (whole val split; provenance + per-actor in one pass) ==
+== figures skipped (FIGURES=0): export_views / orbit / edit_scene ==
+# BACKEND compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft finished: Sun Nov 15 21:51:46 MST 2026
+OK: compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft
+
+############################################################
+# BACKEND: compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft
+# checkpoints: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft
+# results:     /scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft
+# started:     Sun Nov 15 21:51:46 MST 2026
+############################################################
+Checkpoint selection: latest -> /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft/checkpoint_epoch0025.pt
+Snapshotted /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft/checkpoint_epoch0025.pt -> /tmp/eval_ckpt.1632079.compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft.pt (14G)
+run_info: {'epoch': 25, 'backend': 'compositional', 'selection': 'latest'} | recipe: {'has_sampled_eval': True, 'lr_schedule': 'cn', 'ema_decay': 0.9995, 'flip_aug_p': 0.5, 'w_pixel': None, 'w_percep': None, 'w_compose': None, 'ema_decay_slc': 0.9995, 'sample_guidance': 3.0}
+== eval_all (whole val split; provenance + per-actor in one pass) ==
+== figures skipped (FIGURES=0): export_views / orbit / edit_scene ==
+# BACKEND compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft finished: Sun Nov 15 22:45:44 MST 2026
+OK: compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft
+
+############################################################
+# BACKEND: controlnet_alift
+# checkpoints: /scratch/vshonnav/deepcamera/checkpoints_cn_v4_alift
+# results:     /scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet_alift
+# started:     Sun Nov 15 22:45:44 MST 2026
+############################################################
+Checkpoint selection: latest -> /scratch/vshonnav/deepcamera/checkpoints_cn_v4_alift/checkpoint_epoch0100.pt
+Snapshotted /scratch/vshonnav/deepcamera/checkpoints_cn_v4_alift/checkpoint_epoch0100.pt -> /tmp/eval_ckpt.1632079.controlnet_alift.pt (14G)
+run_info: {'epoch': 100, 'backend': 'controlnet', 'selection': 'latest'} | recipe: {'has_sampled_eval': False, 'lr_schedule': None, 'ema_decay': None, 'flip_aug_p': None, 'w_pixel': None, 'w_percep': None, 'w_compose': None, 'ema_decay_slc': None, 'sample_guidance': None}
+== eval_all (whole val split; provenance + per-actor in one pass) ==
+== figures skipped (FIGURES=0): export_views / orbit / edit_scene ==
+# BACKEND controlnet_alift finished: Sun Nov 15 23:33:09 MST 2026
+OK: controlnet_alift
+
+== cross-backend summary ==
+
+== inference-knob sweep skipped (SWEEP=0) ==
+
+== paired head-to-head (compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft - controlnet) -> head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft_vs_controlnet.json ==
+
+== paired head-to-head (compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft - compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft) -> head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft_vs_compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft.json ==
+
+== paired head-to-head (compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft - controlnet) -> head_to_head_compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft_vs_controlnet.json ==
+
+== paired head-to-head (compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft - compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft) -> head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft_vs_compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft.json ==
+
+== paired head-to-head (compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft - controlnet) -> head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft_vs_controlnet.json ==
+
+== paired head-to-head (compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft - controlnet_alift) -> head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft_vs_controlnet_alift.json ==
+
+== paired head-to-head (controlnet_alift - controlnet) -> head_to_head_controlnet_alift_vs_controlnet.json ==
+
+== paired head-to-head (compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft - controlnet_alift) -> head_to_head_compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft_vs_controlnet_alift.json ==
+
+== paired head-to-head (compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft - controlnet_alift) -> head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft_vs_controlnet_alift.json ==
+Archived this run's JSONs to /scratch/vshonnav/deepcamera/paper_results_v4/val/_runs/1632079
+
+All results under /scratch/vshonnav/deepcamera/paper_results_v4/val
+/scratch/vshonnav/deepcamera/paper_results_v4/val/ablation.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/edit_remove.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_00.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_01.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_02.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_03.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_04.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_05.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_06.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/orbit_stepped.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/edit_remove.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity_grounded/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity_grounded/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity_grounded/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_00.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_01.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_02.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_03.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_04.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_05.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_06.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/orbit_stepped.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens_parity/sweep.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_abl_no_actor_tokens/sweep.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/edit_remove.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_00.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_01.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_02.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_03.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_04.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_05.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_06.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/orbit_stepped.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_cap/sweep.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/edit_remove.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_00.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_01.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_02.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_03.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_04.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_05.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_06.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/orbit_stepped.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_adrop_grounded/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_adrop_grounded/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_adrop_grounded/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_adrop/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_adrop/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_adrop/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/edit_remove.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_est/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_est/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_est/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_ft/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_ft/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_ft/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_g4_whole_al_wv1_ft/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_g4_whole_al_wv1_ft/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_g4_whole_al_wv1_ft/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded_alift/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity_grounded/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_00.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_01.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_02.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_03.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_04.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_05.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_06.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/orbit_stepped.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional_parity/sweep.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/compositional/sweep.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet_alift_est/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet_alift_est/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet_alift_est/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet_alift/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet_alift/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet_alift/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/edit_remove.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/identity_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_00.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_01.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_02.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_03.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_04.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_05.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_06.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/orbit_stepped.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/provenance_eval.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/run_info.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/controlnet/sweep.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/gallery_people_worst_compositional_parity.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/gallery_people_worst.png
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_abl_no_actor_tokens.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_abl_no_actor_tokens_parity_grounded_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_abl_no_actor_tokens_parity_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_cap.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_cap_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_adrop_grounded_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_adrop_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_est_vs_controlnet_alift_est.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_est_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_ft_vs_compositional_parity_grounded_alift_g4_whole_al_wv1_ft.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_ft_vs_compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_ft_vs_controlnet_alift.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_ft_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_g4_whole_al_wv1_ft_vs_controlnet_alift.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_g4_whole_al_wv1_ft_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft_vs_controlnet_alift.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft_vs_compositional_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft_vs_compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft_vs_controlnet_alift.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_g4_whole_aw2_ab30_ft_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft_vs_controlnet_alift.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_g4_whole_aw4_ab50_ft_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_vs_controlnet_alift.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_alift_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_vs_compositional_parity_grounded_alift.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_grounded_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_vs_compositional_abl_no_actor_tokens_parity_grounded.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_vs_compositional_abl_no_actor_tokens_parity.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_vs_compositional_parity_adrop_grounded.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_vs_compositional_parity_adrop.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_vs_compositional_parity_grounded.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_compositional_parity_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_controlnet_alift_est_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_controlnet_alift_vs_controlnet.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head.json
+/scratch/vshonnav/deepcamera/paper_results_v4/val/head_to_head_parity_vs_cn_v2.json
+Full run complete: Sun Nov 15 23:36:23 MST 2026

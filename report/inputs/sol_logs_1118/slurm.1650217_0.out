@@ -1,0 +1,78 @@
+== finetune_seg.py selftest (CPU, tiny model) ==
+  PASS  tags 1-19 are the Cityscapes classes in order; road lines / ground count as road; unlabelled and dynamic are not scored
+  PASS  targets: one segment per stuff class, one per person / car instance, IGNORE kept  [({1: 0, 2: 10, 3: 11, 4: 11, 5: 13}, [[1, 1, 3, 4], [1, 1, 3, 4], [2, 255, 5, 5]])]
+  PASS  ...a person pixel without an instance id is not scored, each id its own segment
+  PASS  instance matching: IoU >= 0.5 one-to-one (0.9 matches, 0.64 matches)
+  PASS  ...and a stricter threshold drops the weaker match
+  PASS  folds: finetune_depth's, one per training town then all  [['holdout_Town01', 'holdout_Town03', 'holdout_Town04', 'all']]
+  PASS  a view: the image, its tags and instance ids on the RGB grid; the processor's targets hold the two pedestrians apart  [[0, 2, 10, 11, 11, 13]]
+[finetune_seg] fold holdout_Town01: 6 samples / 12 images from ['Town03', 'Town04']; scoring on 3 held-out Town01 samples | /tmp/finetune_seg_test_f6yxbwu5/base on cpu, 40 steps of 4
+[finetune_seg] holdout_Town01 step 20/40 loss 24.8741 lr 6.31e-04 4.91 it/s
+[finetune_seg] holdout_Town01 step 40/40 loss 21.7464 lr 4.08e-05 6.35 it/s
+[finetune_seg] holdout_Town01: loss 26.2745 -> 21.3085 in 0.1 min | on Town01 (held out) (3 frames): person recall 0.000 -> 0.000, precision -- -> --; vehicle recall 0.000 -> 0.000; label mIoU 0.000 -> 0.000
+[finetune_seg] wrote /tmp/finetune_seg_test_f6yxbwu5/seg_ft/holdout_Town01 (weights sha256 7c3d8dbdb87d)
+  PASS  training lowers the loss  [26.274 -> 21.309]
+  PASS  the fold folder: weights, config, processor and finetune.json; nothing left over
+  PASS  finetune.json: held-out town, training towns, weights hash, scored through SceneParser on the held-out frames  [{'n_frames': 3, 'person_recall': 0.0, 'person_precision': None, 'person_instances': 6, 'vehicle_recall': 0.0, 'vehicle_precision': None, 'vehicle_instances': 3, 'miou_simple': 0.0}]
+[finetune_seg] fold all: 9 samples / 18 images from ['Town01', 'Town03', 'Town04']; scoring on 3 val samples | /tmp/finetune_seg_test_f6yxbwu5/base on cpu, 40 steps of 4
+[finetune_seg] all step 20/40 loss 24.9035 lr 6.31e-04 24.05 it/s
+[finetune_seg] all step 40/40 loss 21.8767 lr 4.08e-05 23.92 it/s
+[finetune_seg] all: loss 26.2244 -> 21.5231 in 0.0 min | on val split (3 frames): person recall 0.000 -> 0.000, precision -- -> --; vehicle recall 0.000 -> 0.000; label mIoU 0.000 -> 0.000
+[finetune_seg] wrote /tmp/finetune_seg_test_f6yxbwu5/seg_ft/all (weights sha256 d88c78327dce)
+  PASS  pipeline: a Town01 frame gets holdout_Town01, a val frame all
+  PASS  pipeline: a training town without its fold is refused (no in-sample labels)  [Town03 is one of /tmp/finetune_seg_test_f6yxbwu5/seg_ft/all's training towns but]
+  PASS  pipeline: seg_model_for picks the fold that never saw the frame's town
+  PASS  pipeline: the estimator cache is keyed by the segmenter folds' weights  [{'base': '/tmp/finetune_seg_test_f6yxbwu5/base', 'folds': {'all': 'd88c78327dce', 'holdout_Town01': '7c3d8dbdb87d'}}]
+  PASS  pipeline: SceneParser.segment loads a fold and returns simple labels and instances on the image grid
+ALL PASS
+== the folds ==
+0 holdout_Town01
+1 holdout_Town03
+2 holdout_Town04
+3 holdout_Town10HD
+4 all
+== seg fold 0 -> /scratch/vshonnav/deepcamera/seg_ft ==
+[finetune_seg] fold holdout_Town01: 9721 samples / 19442 images from ['Town03', 'Town04', 'Town10HD']; scoring on 3252 held-out Town01 samples | facebook/mask2former-swin-small-cityscapes-panoptic on cuda, 8000 steps of 8
+[finetune_seg] holdout_Town01 step 200/8000 loss 36.0554 lr 1.00e-05 2.50 it/s
+[finetune_seg] holdout_Town01 step 400/8000 loss 30.5960 lr 9.77e-06 2.67 it/s
+[finetune_seg] holdout_Town01 step 600/8000 loss 29.0545 lr 9.54e-06 2.74 it/s
+[finetune_seg] holdout_Town01 step 800/8000 loss 28.5915 lr 9.31e-06 2.78 it/s
+[finetune_seg] holdout_Town01 step 1000/8000 loss 27.7141 lr 9.07e-06 2.73 it/s
+[finetune_seg] holdout_Town01 step 1200/8000 loss 27.4187 lr 8.84e-06 2.75 it/s
+[finetune_seg] holdout_Town01 step 1400/8000 loss 26.9046 lr 8.61e-06 2.77 it/s
+[finetune_seg] holdout_Town01 step 1600/8000 loss 26.4911 lr 8.37e-06 2.79 it/s
+[finetune_seg] holdout_Town01 step 1800/8000 loss 26.4619 lr 8.13e-06 2.80 it/s
+[finetune_seg] holdout_Town01 step 2000/8000 loss 26.3392 lr 7.90e-06 2.81 it/s
+[finetune_seg] holdout_Town01 step 2200/8000 loss 26.1494 lr 7.66e-06 2.81 it/s
+[finetune_seg] holdout_Town01 step 2400/8000 loss 25.8143 lr 7.42e-06 2.82 it/s
+[finetune_seg] holdout_Town01 step 2600/8000 loss 25.3211 lr 7.18e-06 2.82 it/s
+[finetune_seg] holdout_Town01 step 2800/8000 loss 25.6208 lr 6.94e-06 2.82 it/s
+[finetune_seg] holdout_Town01 step 3000/8000 loss 25.1235 lr 6.70e-06 2.82 it/s
+[finetune_seg] holdout_Town01 step 3200/8000 loss 25.2598 lr 6.46e-06 2.82 it/s
+[finetune_seg] holdout_Town01 step 3400/8000 loss 24.9830 lr 6.22e-06 2.83 it/s
+[finetune_seg] holdout_Town01 step 3600/8000 loss 24.8246 lr 5.97e-06 2.83 it/s
+[finetune_seg] holdout_Town01 step 3800/8000 loss 24.6357 lr 5.73e-06 2.83 it/s
+[finetune_seg] holdout_Town01 step 4000/8000 loss 24.5334 lr 5.48e-06 2.83 it/s
+[finetune_seg] holdout_Town01 step 4200/8000 loss 24.4330 lr 5.24e-06 2.84 it/s
+[finetune_seg] holdout_Town01 step 4400/8000 loss 24.4895 lr 4.99e-06 2.84 it/s
+[finetune_seg] holdout_Town01 step 4600/8000 loss 24.3698 lr 4.74e-06 2.84 it/s
+[finetune_seg] holdout_Town01 step 4800/8000 loss 24.3992 lr 4.49e-06 2.85 it/s
+[finetune_seg] holdout_Town01 step 5000/8000 loss 24.2211 lr 4.23e-06 2.85 it/s
+[finetune_seg] holdout_Town01 step 5200/8000 loss 23.9496 lr 3.98e-06 2.85 it/s
+[finetune_seg] holdout_Town01 step 5400/8000 loss 23.8816 lr 3.72e-06 2.85 it/s
+[finetune_seg] holdout_Town01 step 5600/8000 loss 23.8126 lr 3.46e-06 2.85 it/s
+[finetune_seg] holdout_Town01 step 5800/8000 loss 23.5042 lr 3.20e-06 2.85 it/s
+[finetune_seg] holdout_Town01 step 6000/8000 loss 23.4377 lr 2.94e-06 2.85 it/s
+[finetune_seg] holdout_Town01 step 6200/8000 loss 23.6046 lr 2.67e-06 2.85 it/s
+[finetune_seg] holdout_Town01 step 6400/8000 loss 23.2516 lr 2.40e-06 2.85 it/s
+[finetune_seg] holdout_Town01 step 6600/8000 loss 23.5701 lr 2.13e-06 2.85 it/s
+[finetune_seg] holdout_Town01 step 6800/8000 loss 23.5207 lr 1.86e-06 2.86 it/s
+[finetune_seg] holdout_Town01 step 7000/8000 loss 23.3045 lr 1.58e-06 2.86 it/s
+[finetune_seg] holdout_Town01 step 7200/8000 loss 23.3962 lr 1.29e-06 2.86 it/s
+[finetune_seg] holdout_Town01 step 7400/8000 loss 23.2162 lr 9.96e-07 2.86 it/s
+[finetune_seg] holdout_Town01 step 7600/8000 loss 23.1114 lr 6.92e-07 2.86 it/s
+[finetune_seg] holdout_Town01 step 7800/8000 loss 23.1492 lr 3.72e-07 2.86 it/s
+[finetune_seg] holdout_Town01 step 8000/8000 loss 22.8797 lr 3.14e-09 2.86 it/s
+[finetune_seg] holdout_Town01: loss 43.3208 -> 23.0442 in 46.7 min | on Town01 (held out) (200 frames): person recall 0.616 -> 0.833, precision 0.488 -> 0.785; vehicle recall 0.519 -> 0.759; label mIoU 0.576 -> 0.742
+[finetune_seg] wrote /scratch/vshonnav/deepcamera/seg_ft/holdout_Town01 (weights sha256 462a1ce34058)
+Done: Mon Nov 16 03:23:04 MST 2026

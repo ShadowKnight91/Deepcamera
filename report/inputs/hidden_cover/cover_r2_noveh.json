@@ -1,0 +1,51 @@
+{
+ "variant": "r2_noveh",
+ "frames": 400,
+ "people": 187,
+ "counts": {
+  "painted": {
+   "completion": 5580,
+   "own_points": 2795,
+   "other_person": 567,
+   "vehicle": 64,
+   "ground": 531,
+   "structure": 143,
+   "vegetation": 0,
+   "other": 0,
+   "hole": 547
+  },
+  "unpainted": {
+   "completion": 6,
+   "own_points": 440,
+   "other_person": 86,
+   "vehicle": 74,
+   "ground": 222,
+   "structure": 29,
+   "vegetation": 3,
+   "other": 0,
+   "hole": 254
+  }
+ },
+ "oracle_stats": {
+  "people": 1389,
+  "people_gt": 1146,
+  "people_no_gt": 243,
+  "gt_hidden_px": 37686,
+  "allowed_px": 23524,
+  "in_window_px": 23524,
+  "oracle_added_px": 23205,
+  "completer_added_px": 0,
+  "completer_hit_px": 0,
+  "excl_nearer_px": 1835,
+  "excl_level_px": 1438,
+  "excl_behind_px": 10889,
+  "excl_edge_px": 13813,
+  "excl_own_px": 0,
+  "excl_person_px": 2160,
+  "excl_vehicle_px": 74,
+  "allowed_m25_px": 25087,
+  "allowed_m10_px": 25246,
+  "in_window_all_px": 37686,
+  "oracle_outside_allowed_px": 0
+ }
+}

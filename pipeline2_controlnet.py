@@ -201,6 +201,7 @@ from pipeline2_carla_v2 import (
     CARLADataset,
     Pipeline2,
     CoarseBatchBuilder,
+    CoarseRenderer,   # the actor boxes' projection (actor_boxes_for_batch)
     CameraMove,
     DELTA_DIM,
     check_delta_dim,
@@ -1003,6 +1004,93 @@ def hflip_conditioning_rows(cond: torch.Tensor, target: torch.Tensor,
     return cond, target, delta, names
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+#  ACTOR-FOCUSED TRAINING, THE METHOD'S (2026-12-20, plan "C1 ATTRIBUTION")
+# ─────────────────────────────────────────────────────────────────────────────
+# The method trains with SLConfig.actor_loss_weight / actor_blank_p (its run
+# names' _aw2_ab30); this baseline had neither, so the declared SceneLift -
+# ControlNet lead could be the loss, not the conditioning. --actor_loss_weight /
+# --actor_blank_p give ControlNet the SAME two terms: the same functions
+# (pipeline2_compositional.actor_cell_map / blank_actor_regions) on the same
+# boxes (extract_actor_assets with the method's recipe: the 24 nearest actors,
+# people's boxes grown by the completer), at the same point of the step (after
+# the flip, before the CFG drop; the loss and the recon term keep the original
+# hole map). The boxes are training-only: no actor reaches the model, and
+# validation, sampling and evaluation are unchanged.
+ACTOR_FOCUS_MAX_ACTORS = 24      # pipeline2_compositional.sbatch GROUNDED=1: --max_actors 24
+ACTOR_FOCUS_CROP = "whole"       # ACTOR_CROP=whole (the crops are not used; the boxes do not
+                                 # depend on it, it keeps extract_actor_assets on A1's path)
+
+
+class ActorFocusError(RuntimeError):
+    """The actor boxes could not be built. Not swallowed by _built_batches:
+    skipping such batches would quietly train without the actor terms."""
+
+
+def actor_focus_slc():
+    """The SLConfig whose box settings extract_actor_assets reads (the method's
+    R1 recipe). Imported lazily: pipeline2_compositional imports this file."""
+    import pipeline2_compositional as pcomp
+    slc = pcomp.SLConfig()
+    slc.max_actors = ACTOR_FOCUS_MAX_ACTORS
+    slc.actor_crop = ACTOR_FOCUS_CROP
+    return slc
+
+
+def actor_boxes_for_batch(batch: dict, cfg: Config, renderer, slc,
+                          cache: Optional[dict] = None) -> dict:
+    """{tgt_box (B, A, 4) float32, class_id (B, A) int64, n_actors (B,) int64}
+    for a collated CARLADataset batch, from each sample's SOURCE maps exactly
+    as CompositionalTrainer._carla_assets builds them (the estimators' maps
+    under --geometry estimated). `cache` (sample name -> one row) skips the
+    completer for a sample seen before: the boxes are a pure function of the
+    sample, so every epoch after the first reads them back."""
+    import pipeline2_compositional as pcomp
+    B = int(batch["src_rgb"].shape[0])
+    A = int(slc.max_actors)
+    box = np.zeros((B, A, 4), np.float32)
+    cls = np.full((B, A), 2, np.int64)
+    n = np.zeros((B,), np.int64)
+    loaded = batch.get("src_maps_loaded")
+    for i in range(B):
+        name = batch["sample_name"][i]
+        row = cache.get(name) if cache is not None else None
+        if row is None:
+            if loaded is not None and not bool(loaded[i]):
+                raise ActorFocusError(
+                    f"{name}: the source maps were not loaded (lean='cache'), so its actor "
+                    f"boxes cannot be built. The actor terms need lean=True or full loading.")
+            src = ((batch["src_rgb"][i].permute(1, 2, 0).numpy() + 1.0) * 127.5).astype(np.uint8)
+            seg = batch["src_seg"][i, 0].numpy().astype(np.int32)
+            inst = batch["src_instance"][i, 0].numpy().astype(np.int32)
+            depth = batch["src_depth"][i, 0].numpy()
+            move = CameraMove.decode(batch["delta"][i], cfg)
+            a = pcomp.extract_actor_assets(src, seg, inst, depth, move, cfg, renderer, slc)
+            row = (np.asarray(a["tgt_box"], np.float32), np.asarray(a["class_id"], np.int64),
+                   int(a["n_actors"]))
+            if cache is not None:
+                cache[name] = row
+        box[i], cls[i], n[i] = row
+    return {"tgt_box": torch.from_numpy(box), "class_id": torch.from_numpy(cls),
+            "n_actors": torch.from_numpy(n)}
+
+
+def mirror_actor_boxes(actors: Optional[dict], idx: torch.Tensor) -> Optional[dict]:
+    """The boxes of rows `idx` mirrored with their images (hflip_conditioning_rows):
+    [x0, y0, x1, y1] -> [1 - x1, y0, 1 - x0, y1] for real actors only, as
+    CompositionalTrainer._flip_aug does (a padded box stays all-zero). A new
+    dict; None stays None."""
+    if actors is None:
+        return None
+    out = {k: v.clone() for k, v in actors.items()}
+    bx = out["tgt_box"][idx]
+    A = bx.shape[1]
+    valid = torch.arange(A)[None, :] < out["n_actors"][idx][:, None]
+    mir = torch.stack([1.0 - bx[..., 2], bx[..., 1], 1.0 - bx[..., 0], bx[..., 3]], -1)
+    out["tgt_box"][idx] = torch.where(valid[..., None], mir, bx)
+    return out
+
+
 class ControlNetTrainer:
     """
     Trains a ControlNet branch (+ DeltaEncoder) on top of a frozen,
@@ -1030,12 +1118,25 @@ class ControlNetTrainer:
                  best_metric: str = "psnr",
                  hole_score_weight: float = 0.5,
                  flip_aug_p: float = 0.0,
-                 sharpness_floor: float = BEST_SHARPNESS_FLOOR):
+                 sharpness_floor: float = BEST_SHARPNESS_FLOOR,
+                 actor_loss_weight: float = 0.0,
+                 actor_blank_p: float = 0.0):
         self.cfg = cfg
         # Horizontal-flip augmentation (hflip_conditioning_rows). 0 = off, the
         # previous behaviour. The v4 baseline runs 0.5, as the compositional
         # method does, so augmentation is not a difference between the two.
         self.flip_aug_p = float(flip_aug_p)
+        # The method's actor-focused training (ACTOR_FOCUS_MAX_ACTORS above;
+        # SLConfig.actor_loss_weight / actor_blank_p): 0 / 0 = off, every run
+        # before 2026-12-20. Saved in the checkpoint; a resume may not change it.
+        self.actor_loss_weight = float(actor_loss_weight or 0.0)
+        self.actor_blank_p = float(actor_blank_p or 0.0)
+        if self.actor_loss_weight < 0 or not 0.0 <= self.actor_blank_p <= 1.0:
+            raise SystemExit("--actor_loss_weight must be >= 0 and --actor_blank_p a "
+                             "probability (0-1)")
+        self.actor_focus = self.actor_loss_weight > 0 or self.actor_blank_p > 0
+        self._actor_boxes: dict = {}          # sample name -> its boxes (one row)
+        self._actor_rows = [0, 0]             # this epoch: rows seen, rows blanked
         # See CARLADataset(lean="cache") -- skips the per-sample source maps
         # that only a coarse-cache MISS would need. Requires a warm cache.
         self.lean_data = lean_data
@@ -1220,10 +1321,16 @@ class ControlNetTrainer:
         # skipped fields through exactly one call path (render_raw), which
         # raises a clear error rather than misbehaving if the cache ever misses.
         _lean = "cache" if lean_data else False
+        # The actor terms build their boxes from the SOURCE maps, which
+        # lean="cache" replaces with zeros: their train set loads them (lean=True
+        # skips only the target-view maps). Validation never uses the boxes.
+        _train_lean = (True if lean_data else False) if self.actor_focus else _lean
         train_ds = CARLADataset(data_dir, cfg, split="train", val_split=cfg.val_split,
-                                lean=_lean)
+                                lean=_train_lean)
         val_ds   = CARLADataset(data_dir, cfg, split="val",   val_split=cfg.val_split,
                                 lean=_lean)
+        self._actor_slc = actor_focus_slc() if self.actor_focus else None
+        self._actor_renderer = CoarseRenderer(cfg) if self.actor_focus else None
         self.train_loader = DataLoader(
             train_ds, batch_size=cfg.batch_size, shuffle=True,
             num_workers=4, pin_memory=True, drop_last=True
@@ -1324,6 +1431,12 @@ class ControlNetTrainer:
         log.info(f"Lean data loading: {'ENABLED' if lean_data else 'off'} "
                  f"| plateau abort: {str(psnr_patience) + ' scored epochs' if psnr_patience else 'off'}"
                  + (f" | SMOKE TEST: {smoke_steps} step(s), no checkpoints" if smoke_steps else ""))
+        if self.actor_focus:
+            log.info(f"Actor-focused training (the method's): loss weight "
+                     f"x{1 + self.actor_loss_weight:g} on actor cells | one actor's box blanked "
+                     f"in the conditioning image on {100 * self.actor_blank_p:.0f}% of rows | "
+                     f"boxes of the {ACTOR_FOCUS_MAX_ACTORS} nearest actors "
+                     f"(train set loads its source maps: lean={_train_lean!r})")
 
     def _lr_scale(self, epoch: int) -> float:
         """
@@ -1409,9 +1522,24 @@ class ControlNetTrainer:
         delta  = batch["delta"]          # (B,5)
         return cond_batch, target, delta, batch["sample_name"]
 
+    def _build_train_batch(self, batch: dict):
+        """_build_batch plus the actor boxes (None unless the actor terms are
+        on): the TRAINING batch, the one _built_batches prefetches."""
+        actors = None
+        if self.actor_focus:
+            try:
+                actors = actor_boxes_for_batch(batch, self.cfg, self._actor_renderer,
+                                               self._actor_slc, cache=self._actor_boxes)
+            except ActorFocusError:
+                raise
+            except Exception as e:
+                raise ActorFocusError(f"actor boxes failed: {type(e).__name__}: {e}") from e
+        return self._build_batch(batch) + (actors,)
+
     def _diffusion_loss(self, cond_batch: torch.Tensor, target: torch.Tensor,
                          delta: torch.Tensor, sample_names: List[str],
-                         apply_cond_dropout: bool = True
+                         apply_cond_dropout: bool = True,
+                         actors: Optional[dict] = None
                          ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """
         apply_cond_dropout=False is what validate() passes, and it matters:
@@ -1448,6 +1576,19 @@ class ControlNetTrainer:
             coarse_rgb = cond_batch[:, 0:3] * 2.0 - 1.0   # [0,1] -> [-1,1] for the VAE
             coarse_latents = self.vae_latent_cache.encode(self.vae, coarse_rgb, sample_names, "coarse")
 
+        # --actor_blank_p (the method's SLConfig.actor_blank_p, its own
+        # function): one actor's box of the MODEL'S conditioning image becomes a
+        # hole labelled with its class. cond_batch itself stays for the hole
+        # weights, the recon term and the latent cache, as in the method's
+        # _anchor_loss. Training only.
+        cond_seen = cond_batch
+        if apply_cond_dropout and actors is not None and self.actor_blank_p > 0:
+            from pipeline2_compositional import blank_actor_regions
+            cond_seen, n_blank = blank_actor_regions(cond_batch, actors, self.actor_blank_p)
+            self._actor_rows[1] += n_blank
+        if actors is not None:
+            self._actor_rows[0] += int(cond_batch.shape[0])
+
         noise = torch.randn_like(latents)
         bsz = latents.shape[0]
         timesteps = torch.randint(
@@ -1478,7 +1619,7 @@ class ControlNetTrainer:
                 drop = torch.rand(bsz, device=self.device) < self.cfg.cond_dropout_prob
                 if drop.any():
                     cond_for_model = torch.where(
-                        drop.view(-1, 1, 1, 1), torch.zeros_like(cond_batch), cond_batch
+                        drop.view(-1, 1, 1, 1), torch.zeros_like(cond_seen), cond_seen
                     )
                     null = self._unwrap_for_checkpoint(self.delta_encoder).null_embed.to(
                         encoder_hidden_states.dtype
@@ -1487,9 +1628,9 @@ class ControlNetTrainer:
                         drop.view(-1, 1, 1), null, encoder_hidden_states
                     )
                 else:
-                    cond_for_model = cond_batch
+                    cond_for_model = cond_seen
             else:
-                cond_for_model = cond_batch
+                cond_for_model = cond_seen
 
             down_res, mid_res = self.controlnet(
                 noisy_latents, timesteps,
@@ -1546,6 +1687,14 @@ class ControlNetTrainer:
             # DISOCCLUSION CURRICULUM note in __init__. self._cur_hole_w is
             # set once per epoch by train().
             weight = known_lat + self._cur_hole_w * hole_lat
+            if actors is not None and self.actor_loss_weight > 0:
+                # --actor_loss_weight (the method's SLConfig.actor_loss_weight,
+                # its own cell map): cells an actor's target box touches count
+                # (1 + w) times, BEFORE the renormalisation below, as in the
+                # method's _anchor_loss: the background gives up the difference.
+                from pipeline2_compositional import actor_cell_map
+                weight = weight * (1.0 + self.actor_loss_weight * actor_cell_map(
+                    actors, noise.shape[-2:]).to(weight.device))
             # Renormalise to mean 1. Without this, ramping the hole weight
             # from 0.3 to >1 silently scales the whole noise loss up, which
             # (a) changes the effective learning rate mid-run and (b) makes
@@ -1652,7 +1801,9 @@ class ControlNetTrainer:
 
         def _safe_build(raw):
             try:
-                return self._build_batch(raw)
+                return self._build_train_batch(raw)
+            except ActorFocusError:
+                raise                  # never train on without the declared actor terms
             except Exception as e:
                 log.warning(f"coarse render failed: {e}")
                 return None
@@ -1692,13 +1843,15 @@ class ControlNetTrainer:
             t_wait += waited
             if built is None:
                 continue
-            cond_batch, target, delta, sample_names = built
+            cond_batch, target, delta, sample_names, actors = built
             if self.flip_aug_p > 0:
                 m = torch.rand(cond_batch.shape[0]) < self.flip_aug_p
                 if bool(m.any()):
                     cond_batch, target, delta, sample_names = hflip_conditioning_rows(
                         cond_batch, target, delta, sample_names,
                         m.nonzero(as_tuple=True)[0])
+                    # the actor boxes mirror with their rows (the method's _flip_aug)
+                    actors = mirror_actor_boxes(actors, m.nonzero(as_tuple=True)[0])
             if n_batches == 0:
                 # Once per epoch, before the step: every cached latent this
                 # batch is served must be the latent of the image it is paired
@@ -1708,7 +1861,8 @@ class ControlNetTrainer:
                 log.info(f"  latent-cache check: consistent (min corr {worst:.3f})")
 
             t0 = time.perf_counter()
-            loss, noise_mse, recon_mse = self._diffusion_loss(cond_batch, target, delta, sample_names)
+            loss, noise_mse, recon_mse = self._diffusion_loss(cond_batch, target, delta, sample_names,
+                                                              actors=actors)
 
             self.opt.zero_grad()
             self.accelerator.backward(loss)
@@ -1755,6 +1909,16 @@ class ControlNetTrainer:
                  f"| peak GPU mem {peak_gb:.1f} GB of 80 "
                  f"| lr {' / '.join(f'{v:.2e}' for v in lrs)}"
                  f"| hole_w {self._cur_hole_w:.2f}")
+        actor_stats = {}
+        if self.actor_focus:
+            seen, blanked = self._actor_rows
+            actor_stats = {"actor_rows_blanked": round(blanked / max(seen, 1), 4),
+                           "actor_boxes_cached": len(self._actor_boxes)}
+            log.info(f"  Actor terms: {blanked}/{seen} rows had an actor blanked "
+                     f"({100 * actor_stats['actor_rows_blanked']:.1f}%; the declared p "
+                     f"{self.actor_blank_p:g}, less the rows with no person or vehicle) | "
+                     f"boxes cached for {len(self._actor_boxes)} samples")
+            self._actor_rows = [0, 0]
         return {"train_total_loss": total_loss / n,
                 "lr": lrs[0],
                 # Logged so the disocclusion curriculum's position is visible
@@ -1771,7 +1935,8 @@ class ControlNetTrainer:
                 "epoch_minutes":    round(mins, 3),
                 "gpu_step_minutes": round(t_step / 60.0, 3),
                 "build_wait_minutes": round(t_wait / 60.0, 3),
-                "peak_gpu_gb":      round(peak_gb, 2)}
+                "peak_gpu_gb":      round(peak_gb, 2),
+                **actor_stats}
 
     @torch.no_grad()
     def validate(self) -> dict:
@@ -2166,7 +2331,15 @@ class ControlNetTrainer:
             "metrics":          metrics,
             "pretrained_model": self.pretrained_model,
             "config":           self.cfg.__dict__,
+            # 2026-12-20: the method's actor terms (0 / 0 = off, as every
+            # checkpoint without this key). load_checkpoint refuses a change.
+            "actor_focus":      self._actor_focus_record(),
         }
+
+    def _actor_focus_record(self) -> dict:
+        return {"actor_loss_weight": self.actor_loss_weight,
+                "actor_blank_p": self.actor_blank_p,
+                "max_actors": ACTOR_FOCUS_MAX_ACTORS if self.actor_focus else 0}
 
     def _atomic_torch_save(self, obj, path: Path):
         """
@@ -2326,6 +2499,21 @@ class ControlNetTrainer:
         # fine without one): a different front-end changes every coarse
         # render, so the run would continue on other inputs than it began.
         check_resume_frontend(self.cfg, ckpt.get("config"), path)
+        # Nor the actor terms (2026-12-20): they change the training loss. A
+        # checkpoint without the key trained with both off; read with getattr,
+        # so a trainer object without them (test_amodal_completer's stand-in)
+        # counts as both off too.
+        saved = ckpt.get("actor_focus") or {}
+        mine = {k: float(getattr(self, k, 0.0) or 0.0)
+                for k in ("actor_loss_weight", "actor_blank_p")}
+        if any(abs(float(saved.get(k, 0.0) or 0.0) - mine[k]) > 1e-9
+               for k in ("actor_loss_weight", "actor_blank_p")):
+            raise SystemExit(
+                f"{path} was trained with actor_loss_weight "
+                f"{saved.get('actor_loss_weight', 0.0)} / actor_blank_p "
+                f"{saved.get('actor_blank_p', 0.0)}; this run asks for "
+                f"{mine['actor_loss_weight']} / {mine['actor_blank_p']}. A resume may not "
+                f"change the actor terms: start a new run in its own folder.")
         self._unwrap_for_checkpoint(self.controlnet).load_state_dict(ckpt["controlnet"])
         # strict=False: a checkpoint saved before DeltaEncoder.null_embed
         # existed is missing that one key -- same safe-add convention as
@@ -3305,6 +3493,18 @@ def parse_args():
                                "conditioning, target, yaw and sideways translation; the "
                                "latent cache is re-keyed). 0 (default) = off. The v4 "
                                "baseline uses 0.5, as the compositional method does")
+    train_p.add_argument("--actor_loss_weight", type=float, default=0.0,
+                          help="THE METHOD'S ACTOR TERMS (2026-12-20, the C1 attribution "
+                               "control): w > 0 weights the noise loss on the latent cells an "
+                               "actor's target box touches (1 + w) times, before the "
+                               "renormalisation -- pipeline2_compositional's "
+                               "--actor_loss_weight, same boxes (its 24 nearest actors). "
+                               "0 (default) = off, every earlier run")
+    train_p.add_argument("--actor_blank_p", type=float, default=0.0,
+                          help="With this probability per training row, one actor's target "
+                               "box becomes a hole labelled with its class in the "
+                               "conditioning image (the loss keeps the original hole map) -- "
+                               "pipeline2_compositional's --actor_blank_p. 0 (default) = off")
     train_p.add_argument("--hole_score_weight", type=float, default=0.5,
                           help="With --best_metric provenance: weight on the disoccluded-"
                                "region score (default 0.5, i.e. equal billing with the "
@@ -3471,6 +3671,8 @@ def main():
             hole_score_weight=args.hole_score_weight,
             flip_aug_p=args.flip_aug_p,
             sharpness_floor=args.sharpness_floor,
+            actor_loss_weight=args.actor_loss_weight,
+            actor_blank_p=args.actor_blank_p,
         )
 
         start_epoch = 1

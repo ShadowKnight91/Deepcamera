@@ -1,0 +1,130 @@
+== mode: train the completer (20 epochs), then the check ==
+== environment check ==
+cuda: True NVIDIA A100-SXM4-80GB
+== required source files present in $PROJECT_DIR ==
+== amodal front-end tests (CPU, < 1 min) ==
+amodal_completer.selftest
+  PASS  window is square
+  PASS  window holds the WHOLE person from its visible top part alone
+  PASS  every hidden pixel is allowed (the box is nearer)
+  PASS  the wall behind is not allowed
+  PASS  nothing visible is allowed
+  PASS  input is (5, R, R) in [-1, 1]
+  PASS  crop_window fills beyond the frame
+  PASS  network output shapes
+  PASS  an always-on network still completes only INSIDE allowed
+  PASS    completed pixels are nearer-than or beyond the frame
+  PASS    the whole mask keeps every visible pixel
+  PASS    visible pixels keep the photo's colour
+  PASS  a person nothing is in front of gets None (plain billboard)
+  PASS  real example: target mask covers the hidden legs
+  PASS  synthetic occlusions are produced
+  PASS    synthetic target is the whole person, input sees less of them
+  PASS  overfits one person (loss 2.893 -> 0.063, hidden IoU 0.9725)
+  PASS    and beats the grey fill on the hidden colour
+  PASS  save / load round trip
+  PASS  get_completer refuses a changed file
+
+ALL PASS
+
+completer training data from an amodal record
+  PASS  train: the hidden walker + the whole one give two examples  [2]
+  PASS    examples are (5,R,R) input, (1,R,R) mask, (3,R,R) colour
+  PASS    the real example's target holds more of the walker than its input shows
+  PASS  val: only the walker that is >= 10% hidden  [1]
+  PASS  collate stacks a frame's examples
+  PASS  evaluate runs and counts the hidden pixels  [{'examples': 3, 'hidden_px': 2344, 'iou_hidden': 0.0556, 'precision': 0.1075, 'recall': 0.1032, 'psnr_hidden': 7.542, 'psnr_hidden_flat': 10.589, 'psnr_hidden_grey': 11.789}]
+  PASS  collate of frames with nobody is None
+
+complete(force=..., free=...): a given whole-body mask in place of the prediction (oracle)
+  PASS  without force, a completer that predicts nothing completes nothing
+  PASS  force: the completed part is exactly the mask's hidden, allowed pixels  [130 vs 130 px]
+  PASS  ...in the network's own colours (same RGB head as a completer that completes everything)
+  PASS  force never adds outside `allowed` (the zero-move invariant)
+  PASS  force=[None] is the plain call
+  PASS  fewer than MIN_ADDED_PX (16) forced pixels: no completion
+  PASS  one force entry per person, or ValueError
+  PASS  free: a forced mask is completed outside `allowed` too -- every pixel of the window but the visible ones  [4035 vs 4035 px]
+  PASS  ...so it reaches the wall behind the person, which `allowed` never lets in
+  PASS  free with force=[None] keeps the rule (the plain call)
+  PASS  free without force is refused (ValueError)
+
+front-end: people lifted with the completer, on the real renderer
+  PASS  the completer extended the hidden person's billboard
+  PASS  zero move: image identical with and without the completer
+  PASS  zero move: holes identical with and without the completer
+  PASS  zero move: instance ids identical with and without the completer
+  PASS  zero move: labels identical with and without the completer
+  PASS  zero move: nothing flagged completed (all of it is behind the wall)  [0 px]
+  PASS  sideways move: the uncovered hidden part is drawn  [3338 px]
+  PASS    owned by the person (instance 7)
+  PASS    labelled person in the target view
+  PASS    not a hole
+  PASS    without a completer those pixels are not the person
+  PASS  a completer that adds nothing changes nothing, even after a move
+  PASS  cache key without a completer is the renderer version
+  PASS  cache key with a completer carries its hash  [7ac7694bc5345]
+  PASS  the coarse cache file is named by that key
+  PASS  a run without the completer does not read it
+  PASS  a checkpoint's completer is restored
+  PASS  loading a second checkpoint with ANOTHER front-end into it is refused
+  PASS  ... the same front-end again is fine
+  PASS  a checkpoint from before the front-end renders without one
+  PASS  a changed completer file is refused
+  PASS  a missing completer file is refused
+
+grounded token region (tgt_box) with the completer
+  PASS  zero move: the completed person's box reaches further down  [y1 0.566 -> 0.650]
+  PASS  zero move: and still holds the visible part
+  PASS  zero move: a completer that adds nothing leaves the box alone
+  PASS  sideways move: the completed person's box reaches further down  [y1 0.566 -> 0.650]
+  PASS  sideways move: and still holds the visible part
+  PASS  sideways move: a completer that adds nothing leaves the box alone
+  PASS  zero move: the box covers the whole person, legs included  [y1 333.0 px vs legs end 331]
+
+training flag: --amodal_completer (shared helpers + ControlNet)
+  PASS  enable: absolute path and hash recorded, cache key carries the hash  [7ac6defd7fbcf]
+  PASS  enable(None) leaves the front-end off
+  PASS  enable refuses a missing file
+  PASS  ControlNet's saved config (cfg.__dict__) restores it for evaluation
+  PASS  resume: the same completer is fine
+  PASS  resume: an old checkpoint, no completer then or now, is fine
+  PASS  resume: adding a completer is refused
+  PASS  resume: dropping it is refused
+  PASS  resume: swapping it is refused
+  PASS  ControlNet train --amodal_completer: in cfg before the trainer is built  [{'tag': '6defd7fbcf', 'key': '7ac6defd7fbcf', 'trained': True}]
+  PASS  ControlNet train without it: front-end off, plain cache key  [{'tag': '', 'key': '6', 'trained': True}]
+  PASS  ControlNet load_checkpoint: a different front-end is refused
+  PASS  ... the same one passes the guard (on to the weights)
+
+real people behind pasted occluders: whole_people, RealPeopleData, _Mixed
+  PASS  whole_people: a standing person with ground underfoot and nothing nearer around is whole; one with something nearer along the outline is not  [[11]]
+  PASS  RealPeopleData: the last fifth of the photos (a contiguous block) is held out
+  PASS  ...each a person behind a pasted occluder: the input sees less of them than the target holds  [8 examples]
+  PASS  ...and the held-out draw is fixed
+  PASS  _Mixed: real at 30% of the items; frac 1 = real only
+
+ALL PASS
+  staged 91300 files from /scratch/vshonnav/deepcamera/carla_data_amodal (12 streams, rc=0): Sat Nov 14 21:15:28 MST 2026
+== 1. train the completer (20 epochs): Sat Nov 14 21:15:28 MST 2026 ==
+{
+  "checkpoint": "/scratch/vshonnav/deepcamera/amodal_completer_real1/completer.pt",
+  "hash": "a59d2e2d47",
+  "val": {
+    "examples": 372,
+    "hidden_px": 75063,
+    "iou_hidden": 0.399,
+    "precision": 0.4105,
+    "recall": 0.9348,
+    "psnr_hidden": 14.454,
+    "psnr_hidden_flat": 18.851,
+    "psnr_hidden_grey": 12.915,
+    "epoch": 17
+  },
+  "real_people": "/scratch/vshonnav/deepcamera/real_people_mall",
+  "real_frac": 1.0
+}== 1b. held-out real people behind pasted occluders: Sat Nov 14 21:16:53 MST 2026 ==
+== 2. the check: coarse render without vs with the completer, val: Sat Nov 14 21:16:57 MST 2026 ==
+Results in /scratch/vshonnav/deepcamera/amodal_completer_real1: Sat Nov 14 21:38:32 MST 2026
+Next, if person / occluded improved:
+  sbatch --export=ALL,RECIPE=parity,GROUNDED=1,AMODAL_LIFT=1 pipeline2_compositional.sbatch

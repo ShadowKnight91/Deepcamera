@@ -1,0 +1,69 @@
+== cross-module contracts ==
+== amodal tests (CPU, ~1 min) ==
+amodal_capture.selftest (geometry + format)
+  skip  carla not importable: get_matrix cross-check
+  PASS  world<->camera round trip
+  PASS  project/backproject round trip
+  PASS  optical axis -> principal point
+  PASS  OBB contains
+  PASS  ray hits box, entry before centre
+  PASS  ray away from box misses
+  PASS  ray_dirs parameter is camera z
+  PASS  entry point lies on the box surface
+  PASS  assign_layers: conflict-free
+  PASS  candidate_ids finds both
+  PASS  match_ids: person->its walker, car->vehicle
+  PASS  front_pixels finds the pole, not the walker
+  PASS  objects_containing picks the pole only
+  PASS  save/load: crops survive
+  PASS  save/load: absent view is None
+  PASS  save/load: meta + index_of
+  PASS  encoder_target shapes
+  PASS  target_view_composite pastes the amodal pixels
+  PASS  band QA: saved, strict fraction, band fraction, gate
+  PASS  band QA: a record without it loads, strict is nan, the gate ignores it
+  PASS  band_qa: the rim and the ground pixels are band, the car's part is not
+  PASS  outline_change: a 1 px shift gains and loses one column
+  PASS  box_occlusion_cues: part hidden / nothing in front / too far
+  PASS  is_body_bone: hands, fingers and crl_root out; head, spine, feet in
+  PASS  fg_area_bound: sums rectangles; behind / off-frame 0; straddling = frame; stop_at
+  PASS  occlusion_cue: the pole's strip, nothing without it
+  PASS  skeleton_projection: shown / hidden / out, own id and depth rules
+  PASS  skeletons: save/load round trip
+  PASS  position_key at 0.1 m; position_cap keeps the first N per position in LOG order
+  PASS  band_verdict: hiding / renderer / freeze / not reproduced / no data
+  PASS  tag tables match pipeline2_carla_v2
+
+ALL PASS
+
+extract_actor_assets: inst_id join
+  PASS  inst_id joins slots to instance ids (nearest first), -1 pads
+  PASS  box crops: 3 channels, pose[6] stays 0 (every model before 2026-11-14)
+
+actor_crop = 'whole': the actor alone, completed, lined up with its target box
+  PASS  crop_channels: 3 for 'box', 4 for 'whole'
+  PASS  whole_crop: RGB in [-1, 1] with the outside at 0, the mask as the 4th channel
+  PASS  without a completer: masked crops, nothing completed, pose[6] = 0
+  PASS  tgt_box, tgt_uv, rank and ids are the 'box' mode's
+  PASS  the completed person: photo colours on top, the completion's below, all inside the mask
+  PASS  pose[6] = the share of the body that was completed (20 of 100 rows)
+  PASS  its tokens are grounded on the same whole-body box in both modes
+  PASS  the composer takes 4-channel crops and a 4 x 4 token grid (16 tokens per actor)
+  PASS  CLI: --actor_crop whole --actor_tok_grid 4 reach SLConfig (n_tok_actor 16)
+  PASS  a resume may not change actor_crop
+
+classify_actor_pixels (pipeline2_provenance.eval_amodal)
+        observed 18  occluded 12  unseen 20 px
+  PASS  labels cover exactly the actor's target pixels
+  PASS  all three kinds present
+  PASS  occluded = below the observed part (behind the low wall)
+  PASS  without amodal data nothing can be called occluded
+
+ALL PASS
+split val | geometry gt | silhouette 1 | data /scratch/vshonnav/deepcamera/carla_data_amodal | out /scratch/vshonnav/deepcamera/amodal_results/sprint2
+== checkpoints_comp_v4_parity_grounded_alift_ft: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_ft/checkpoint_epoch0025.pt ==
+== checkpoints_comp_v4_parity_grounded_alift_g4_whole_al_wv1_ft: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_al_wv1_ft/checkpoint_epoch0025.pt ==
+== checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw2_ab30_al_wv1_ft/checkpoint_epoch0025.pt ==
+== checkpoints_cn_v4_alift: /scratch/vshonnav/deepcamera/checkpoints_cn_v4_alift/checkpoint_epoch0100.pt ==
+== paired comparison (vs /scratch/vshonnav/deepcamera/amodal_results/sprint2/eval_val_checkpoints_comp_v4_parity_grounded_alift_ft.json) ==
+Results in /scratch/vshonnav/deepcamera/amodal_results/sprint2: Sun Nov 15 00:50:43 MST 2026

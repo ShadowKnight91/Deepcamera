@@ -1,0 +1,7 @@
+# Keep LF everywhere: .sbatch/.sh files run on Linux (CRLF breaks bash with
+# "$'\r': command not found"), and python does not care.
+* text=auto eol=lf
+*.pptx binary
+*.xlsx binary
+*.png binary
+*.jpg binary

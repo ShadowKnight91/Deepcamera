@@ -1,0 +1,2335 @@
+=====================================================================
+Loaded: mamba 2.9.0
+
+Usage example:
+$ mamba create -n myenv -c conda-forge python=3 <package_name>
+$ source activate myenv
+
+Only run "pip install" after activating an environment.
+Running pip without activating an environment is known to cause issues.
+
+To list available environments:
+$ mamba info --envs
+
+More info: docs.rc.asu.edu/python
+
+
+=====================================================================
+     
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Cross-module contracts OK (53 checked, all modules in step).
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Actor crops: WHOLE (the actor alone over its whole box, completed where hidden; 4 channels) -- without --amodal_completer nothing is completed: masked crops only
+[INFO] Grounded tokens: ON | token grid 4 (n_tok_actor 16) | max_actors 10
+[INFO] Matched ablation: none
+[INFO] Amodal front-end: off (people lifted from their visible pixels)
+[INFO] Source geometry: ground truth (CARLA depth / labels / instances)
+/scratch/vshonnav/deepcamera/amodal_completer.py:953: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:822.)
+  first = float(loss) if first is None else first
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] amodal completer /tmp/tmp5h3505df/all.pt (hash 7694bc5345) on cpu
+[INFO] amodal completer /tmp/tmp5h3505df/none.pt (hash 0d0c5bc2fe) on cpu
+[INFO] Front-end: amodal person completer /tmp/tmp5h3505df/all.pt (hash 7694bc5345) -- from ck A
+[INFO] Front-end: amodal person completer /tmp/tmp5h3505df/all.pt (hash 7694bc5345) -- from ck C
+[INFO] amodal completer /tmp/tmpm1etrr_d/all.pt (hash 7694bc5345) on cpu
+[INFO] amodal completer /tmp/tmpm1etrr_d/none.pt (hash 0d0c5bc2fe) on cpu
+[INFO] Amodal front-end: ON | completer /tmp/tmppkkt53ya/c.pt (hash 6defd7fbcf, val unrecorded) | coarse cache key v7ac6defd7fbcf
+[INFO] Amodal front-end: off (people lifted from their visible pixels)
+[INFO] Front-end: amodal person completer /tmp/tmppkkt53ya/c.pt (hash 6defd7fbcf) -- from cn ck
+[INFO] Amodal front-end: ON | completer /tmp/tmppkkt53ya/d.pt (hash d871677fca, val unrecorded) | coarse cache key v7acd871677fca
+[INFO] Amodal front-end: ON | completer /tmp/tmppkkt53ya/c.pt (hash 6defd7fbcf, val unrecorded) | coarse cache key v7ac6defd7fbcf
+[INFO] Source geometry: ground truth (CARLA depth / labels / instances)
+[INFO] Amodal front-end: off (people lifted from their visible pixels)
+[INFO] Source geometry: ground truth (CARLA depth / labels / instances)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] LR schedule: cn | base_lr=1.50e-04 | warmup=0 steps | 10000 steps over epochs 1-1000 | floor=1.50e-05  (per-batch)
+[INFO] LR schedule: cn | base_lr=1.50e-04 | warmup=0 steps | 1000 steps over epochs 1-100 (resumed at 51, step 500) | floor=1.50e-05  (per-batch)
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/4] total=2.1000 anch=2.0000 recon=0.0000 nll=2.0000
+[INFO]   Timing: 0.00 min/epoch | 0.00 min training steps | 0.00 min blocked on batch building (prefetch off) | peak GPU mem 0.0 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   2.0000 w=1.000  duty=4/4     share= 95.2%
+[INFO]     nll     raw=   2.0000 w=0.050  duty=4/4     share=  4.8%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   2.0000  probes=4    share= 95.2%
+[INFO]     nll      |g|=   0.1000  probes=4    share=  4.8%
+[INFO]     pre-clip total norm mean 2.100 | clip_grad_norm(1.0) shrank 100% of steps
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/4] total=2.1000 anch=2.0000 recon=0.0000 nll=2.0000
+[INFO]   Timing: 0.00 min/epoch | 0.00 min training steps | 0.00 min blocked on batch building (prefetch off) | peak GPU mem 0.0 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   2.0000 w=1.000  duty=4/4     share= 95.2%
+[INFO]     nll     raw=   2.0000 w=0.050  duty=4/4     share=  4.8%
+[INFO]   gradient: pre-clip norm mean 2.100, clipped on 100% of steps
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/4] total=2.1000 anch=2.0000 recon=0.0000 nll=2.0000
+[INFO]   Timing: 0.00 min/epoch | 0.00 min training steps | 0.00 min blocked on batch building (prefetch off) | peak GPU mem 0.0 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   2.0000 w=1.000  duty=4/4     share= 95.2%
+[INFO]     nll     raw=   2.0000 w=0.050  duty=4/4     share=  4.8%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   2.0000  probes=4    share= 95.2%
+[INFO]     nll      |g|=   0.1000  probes=4    share=  4.8%
+[INFO]     pre-clip total norm mean 2.970 | clip_grad_norm(1.0) shrank 100% of steps
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/4] total=2.1900 anch=2.0000 recon=3.0000 nll=2.0000
+[INFO]   Timing: 0.00 min/epoch | 0.00 min training steps | 0.00 min blocked on batch building (prefetch off) | peak GPU mem 0.0 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   2.0000 w=1.000  duty=4/4     share= 91.3%
+[INFO]     nll     raw=   2.0000 w=0.050  duty=4/4     share=  4.6%
+[INFO]     recon   raw=   3.0000 w=0.030  duty=4/4     share=  4.1%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   2.0900  probes=4    share= 95.4%
+[INFO]     nll      |g|=   0.1000  probes=4    share=  4.6%
+[INFO]     pre-clip total norm mean 2.190 | clip_grad_norm(1.0) shrank 100% of steps
+[WARNING] [RANK 0] Detected kernel version 4.18.0, which is below the recommended minimum of 5.5.0; this can cause the process to hang. It is recommended to upgrade the kernel to the minimum version or higher.
+[INFO] Actor-focused training: loss weight x3 on actor cells | one actor's box blanked in the ControlNet image on 30% of rows
+[INFO] Matched ablation: none
+[INFO] Amodal front-end: off (people lifted from their visible pixels)
+[INFO] Source geometry: ground truth (CARLA depth / labels / instances)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[WARNING] [RANK 0] Detected kernel version 4.18.0, which is below the recommended minimum of 5.5.0; this can cause the process to hang. It is recommended to upgrade the kernel to the minimum version or higher.
+[WARNING] sampled_eval_actor_guidance=5 skipped (abl_no_actor_tokens: no actor stream to guide); no sampled_ag_* is logged.
+[WARNING] sampled_eval_actor_guidance=3 skipped (it reduces to the standard sampler at cfg 3); no sampled_ag_* is logged.
+[WARNING] sampled_eval_actor_guidance=1 skipped (it reduces to the standard sampler at cfg 1); no sampled_ag_* is logged.
+[INFO]   (sample grid rendered with classifier-free guidance scale=3.0)
+[INFO]   sample grid: /tmp/test_actor_guidance_1opuaqzz/tmpt6iw53ow/samples/epoch_0001.png (src | coarse | gen | tgt | uncertainty)
+[INFO]   (sample grid rendered with classifier-free guidance scale=3.0, actor guidance 4)
+[INFO]   sample grid: /tmp/test_actor_guidance_1opuaqzz/tmp3cjp_edv/samples/epoch_0001.png (src | coarse | gen | tgt | uncertainty)
+[INFO]   (sample grid rendered with classifier-free guidance scale=3.0; sample_actor_guidance 4 inert here, not applied)
+[INFO]   sample grid: /tmp/test_actor_guidance_1opuaqzz/tmp0not_cbe/samples/epoch_0001.png (src | coarse | gen | tgt | uncertainty)
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/3] total=2.0000 anch=2.0000 recon=0.0000 nll=0.0000
+[INFO]   actor-stream dropout: 25.0% of rows (p=0.25)
+[INFO]   Timing: 0.00 min/epoch | 0.00 min training steps | 0.00 min blocked on batch building (prefetch off) | peak GPU mem 0.0 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   2.0000 w=1.000  duty=3/3     share=100.0%
+[INFO]     nll     raw=   0.0000 w=0.000  duty=0/3     share=  0.0%
+[INFO]   gradient: pre-clip norm mean 0.500, clipped on 0% of steps
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/3] total=2.0000 anch=2.0000 recon=0.0000 nll=0.0000
+[INFO]   Timing: 0.00 min/epoch | 0.00 min training steps | 0.00 min blocked on batch building (prefetch off) | peak GPU mem 0.0 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   2.0000 w=1.000  duty=3/3     share=100.0%
+[INFO]     nll     raw=   0.0000 w=0.000  duty=0/3     share=  0.0%
+[INFO]   gradient: pre-clip norm mean 0.500, clipped on 0% of steps
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/2] total=100.5000 anch=0.5000 recon=0.0000 nll=100.0000
+[INFO]   Timing: 0.00 min/epoch | 0.00 min training steps | 0.00 min blocked on batch building (prefetch off) | peak GPU mem 0.0 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     nll     raw= 100.0000 w=1.000  duty=2/2     share= 99.5%
+[INFO]     anchor  raw=   0.5000 w=1.000  duty=2/2     share=  0.5%
+[INFO]   gradient: pre-clip norm mean 100.001, clipped on 100% of steps
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/2] total=100.5000 anch=0.5000 recon=0.0000 nll=100.0000
+[INFO]   Timing: 0.00 min/epoch | 0.00 min training steps | 0.00 min blocked on batch building (prefetch off) | peak GPU mem 0.0 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     nll     raw= 100.0000 w=1.000  duty=2/2     share= 99.5%
+[INFO]     anchor  raw=   0.5000 w=1.000  duty=2/2     share=  0.5%
+[INFO]   gradient: pre-clip norm mean 0.500, clipped on 0% of steps
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/3] total=1.0000 anch=1.0000 recon=0.0000 nll=0.0000
+[INFO]   Timing: 0.00 min/epoch | 0.00 min training steps | 0.00 min blocked on batch building (prefetch off) | peak GPU mem 0.0 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   1.0000 w=1.000  duty=3/3     share=100.0%
+[INFO]     nll     raw=   0.0000 w=0.050  duty=0/3     share=  0.0%
+[INFO]   gradient: pre-clip norm mean 1.000, clipped on 0% of steps
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/5] total=1.0000 anch=1.0000 recon=0.0000 nll=0.0000
+[INFO]   Timing: 0.00 min/epoch | 0.00 min training steps | 0.00 min blocked on batch building (prefetch off) | peak GPU mem 0.0 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   3.0000 w=1.000  duty=5/5     share=100.0%
+[INFO]     nll     raw=   0.0000 w=0.000  duty=0/5     share=  0.0%
+[INFO]   gradient: pre-clip norm mean 3.000, clipped on 80% of steps
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/5] total=1.0000 anch=1.0000 recon=0.0000 nll=0.0000
+[INFO]   Timing: 0.00 min/epoch | 0.00 min training steps | 0.00 min blocked on batch building (prefetch on) | peak GPU mem 0.0 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   3.0000 w=1.000  duty=5/5     share=100.0%
+[INFO]     nll     raw=   0.0000 w=0.000  duty=0/5     share=  0.0%
+[INFO]   gradient: pre-clip norm mean 3.000, clipped on 80% of steps
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/2] total=1.0000 anch=1.0000 recon=0.0000 nll=0.0000
+[INFO]   Timing: 0.00 min/epoch | 0.00 min training steps | 0.00 min blocked on batch building (prefetch on) | peak GPU mem 0.0 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   1.0000 w=1.000  duty=2/2     share=100.0%
+[INFO]     nll     raw=   0.0000 w=0.000  duty=0/2     share=  0.0%
+[INFO]   gradient: pre-clip norm mean 0.000, clipped on 0% of steps
+[INFO] Training to 10 epochs
+[INFO] 
+============================================================
+Epoch 1/10
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   (validation every 5 epochs) | lr=1.000e-04
+[INFO] 
+============================================================
+Epoch 2/10
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   (validation every 5 epochs) | lr=1.000e-04
+[INFO] 
+============================================================
+Epoch 3/10
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   (validation every 5 epochs) | lr=1.000e-04
+[INFO] 
+============================================================
+Epoch 4/10
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   (validation every 5 epochs) | lr=1.000e-04
+[INFO] 
+============================================================
+Epoch 5/10
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   val anchor=0.0500 psnr_x0_lowt=26.00 | lr=1.000e-04
+  *** SAMPLED (the metric that matters): psnr=18.00 dB  vgg_percep=1.9000  sharp=1.100  (cfg=3.0, 20 steps, EMA weights)
+[INFO] 
+============================================================
+Epoch 6/10
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   (validation every 5 epochs) | lr=1.000e-04
+[INFO] 
+============================================================
+Epoch 7/10
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   (validation every 5 epochs) | lr=1.000e-04
+[INFO] 
+============================================================
+Epoch 8/10
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   (validation every 5 epochs) | lr=1.000e-04
+[INFO] 
+============================================================
+Epoch 9/10
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   (validation every 5 epochs) | lr=1.000e-04
+[INFO] 
+============================================================
+Epoch 10/10
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   val anchor=0.0500 psnr_x0_lowt=26.00 | lr=1.000e-04
+  *** SAMPLED (the metric that matters): psnr=18.00 dB  vgg_percep=1.9000  sharp=1.100  (cfg=3.0, 20 steps, EMA weights)
+[INFO] Training complete.
+[INFO] Training to 7 epochs
+[INFO] 
+============================================================
+Epoch 1/7
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   (validation every 5 epochs) | lr=1.000e-04
+[INFO] 
+============================================================
+Epoch 2/7
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   (validation every 5 epochs) | lr=1.000e-04
+[INFO] 
+============================================================
+Epoch 3/7
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   (validation every 5 epochs) | lr=1.000e-04
+[INFO] 
+============================================================
+Epoch 4/7
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   (validation every 5 epochs) | lr=1.000e-04
+[INFO] 
+============================================================
+Epoch 5/7
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   val anchor=0.0500 psnr_x0_lowt=26.00 | lr=1.000e-04
+  *** SAMPLED (the metric that matters): psnr=18.00 dB  vgg_percep=1.9000  sharp=1.100  (cfg=3.0, 20 steps, EMA weights)
+[INFO] 
+============================================================
+Epoch 6/7
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   (validation every 5 epochs) | lr=1.000e-04
+[INFO] 
+============================================================
+Epoch 7/7
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   val anchor=0.0500 psnr_x0_lowt=26.00 | lr=1.000e-04
+  *** SAMPLED (the metric that matters): psnr=18.00 dB  vgg_percep=1.9000  sharp=1.100  (cfg=3.0, 20 steps, EMA weights)
+[INFO] Training complete.
+[INFO] Training to 3 epochs
+[INFO] 
+============================================================
+Epoch 1/3
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   val anchor=0.0500 psnr_x0_lowt=26.00 | lr=1.000e-04
+[INFO] 
+============================================================
+Epoch 2/3
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   val anchor=0.0500 psnr_x0_lowt=26.00 | lr=1.000e-04
+[INFO] 
+============================================================
+Epoch 3/3
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   val anchor=0.0500 psnr_x0_lowt=26.00 | lr=1.000e-04
+  *** SAMPLED (the metric that matters): psnr=18.00 dB  vgg_percep=1.9000  sharp=1.100  (cfg=3.0, 20 steps, EMA weights)
+[INFO] Training complete.
+[INFO] Training to 1 epochs [SMOKE: 3 steps, 1 epoch, no checkpoint]
+[INFO] 
+============================================================
+Epoch 1/1
+[INFO]   train loss=0.0000 (anchor=0.0000 recon=0.0000 nll=0.0000)
+[INFO]   val anchor=0.0500 psnr_x0_lowt=26.00 | lr=1.000e-04
+  *** SAMPLED (the metric that matters): psnr=18.00 dB  vgg_percep=1.9000  sharp=1.100  (cfg=3.0, 20 steps, EMA weights)
+[INFO] [smoke] PREFLIGHT_OK steps=1 epoch=1: train + val batches + a sample grid ran clean. NOT checkpointed. Exiting.
+[WARNING] [RANK 0] Detected kernel version 4.18.0, which is below the recommended minimum of 5.5.0; this can cause the process to hang. It is recommended to upgrade the kernel to the minimum version or higher.
+[WARNING] /tmp/tmp1lvsiysc/best.pt holds no optimizer state (weights_only -- a best.pt): resuming with a FRESH AdamW state. Resume from a checkpoint_epochNNNN.pt to continue the run exactly.
+[INFO] EMA state restored from checkpoint.
+[INFO] Resumed from /tmp/tmp1lvsiysc/best.pt (epoch 7 -> 8)
+[WARNING] [RANK 0] Detected kernel version 4.18.0, which is below the recommended minimum of 5.5.0; this can cause the process to hang. It is recommended to upgrade the kernel to the minimum version or higher.
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/2] total=1.2304 anch=1.0682 recon=4.9714 nll=0.2610
+[INFO]   Timing: 0.05 min/epoch | 0.05 min training steps | 0.00 min blocked on batch building (prefetch on) | peak GPU mem 0.1 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   1.0706 w=1.000  duty=2/2     share= 89.5%
+[INFO]     recon   raw=   3.7721 w=0.030  duty=2/2     share=  9.5%
+[INFO]     nll     raw=   0.2557 w=0.050  duty=2/2     share=  1.1%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.5395  probes=2    share= 97.1%
+[INFO]     nll      |g|=   0.0159  probes=2    share=  2.9%
+[INFO]     pre-clip total norm mean 0.540 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] 2 un-prefixed legacy sample dirs -> town 'Town10HD' (Config.legacy_town)
+[INFO] Dataset [train]: 3 samples | by town {'Town10HD': 2, 'Town01': 1}
+[INFO] 2 un-prefixed legacy sample dirs -> town 'Town10HD' (Config.legacy_town)
+[INFO] Dataset [val]: 1 samples | by town {'Town02': 1}
+[INFO] 2 un-prefixed legacy sample dirs -> town 'Town10HD' (Config.legacy_town)
+[INFO] Dataset [test]: 1 samples | by town {'Town05': 1}
+[INFO] 2 un-prefixed legacy sample dirs -> town 'Town10HD' (Config.legacy_town)
+[INFO] Dataset [train]: 3 samples | by town {'Town10HD': 2, 'Town01': 1}
+[INFO] 2 un-prefixed legacy sample dirs -> town 'Town10HD' (Config.legacy_town)
+[INFO] Dataset [train]: 3 samples | by town {'Town10HD': 2, 'Town01': 1}
+[INFO] Dataset [val]: 1 samples (legacy split)
+[WARNING] LEGACY single-town split: these samples share camera locations with the training set. Use for debugging, not for held-out numbers.
+[INFO] 2 un-prefixed legacy sample dirs -> town 'Town10HD' (Config.legacy_town)
+[INFO] Dataset [test]: 1 samples | by town {'Town05': 1}
+[INFO] Dataset [train]: 1 samples | by town {'Town01': 1}
+[INFO] Dataset [train]: 1 samples | by town {'Town01': 1}
+[INFO] Dataset [train]: 1 samples | by town {'Town01': 1}
+[INFO] camera-height calibration: ground 2.10 m below the camera in the predicted depth -> depth x0.714 for 1.5 m
+[INFO] camera-height calibration: ground 2.10 m below the camera in the predicted depth -> depth x0.714 for 1.5 m
+[WARNING] camera-height calibration: no plausible ground plane (0 road/sidewalk px, or the camera is tilted > ~17 deg) -- depth left at the model's scale
+[INFO] camera-height calibration: ground 2.10 m below the camera in the predicted depth -> depth x0.714 for 1.5 m
+[INFO] camera-height calibration: ground 4.20 m below the camera in the predicted depth -> depth x0.714 for 3.0 m
+[WARNING] camera-height calibration: no plausible ground plane (0 road/sidewalk px, or the camera is tilted > ~17 deg) -- depth left at the model's scale
+[INFO] Dataset [train]: 2 samples | by town {'Town01': 2}
+[INFO] Source geometry: ESTIMATED | {"camera_height_m": null, "depth_edge_tau": 0.01, "depth_global_scale": 1.4, "depth_model": "depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf", "fov_deg": 70.0, "mode": "estimated", "seg_model": "facebook/mask2former-swin-small-cityscapes-panoptic", "version": 1}
+[INFO]   estimator cache /tmp/scenelift_est_efltapaq/_estgeo/134f121d0d | coarse cache key v6g46562dc55c (geometry g46562dc55c)
+[INFO] Source geometry: ground truth (CARLA depth / labels / instances)
+[INFO] Source geometry: ESTIMATED | {"camera_height_m": null, "depth_global_scale": 1.4, "depth_model": "depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf", "fov_deg": 70.0, "mode": "estimated", "seg_model": "facebook/mask2former-swin-small-cityscapes-panoptic", "version": 1}
+[INFO]   estimator cache /tmp/scenelift_est_efltapaq/_estgeo/134f121d0d | coarse cache key v6gd248d62077 (geometry gd248d62077)
+[INFO] Dataset [train]: 2 samples | by town {'Town01': 2}
+[INFO] Dataset [train]: 2 samples | by town {'Town01': 2}
+[INFO] Dataset [train]: 2 samples | by town {'Town01': 2}
+[INFO] Trained on ESTIMATED geometry (key 46562dc55c) -- from ck.pt
+[INFO] Source geometry: ESTIMATED | {"camera_height_m": null, "depth_edge_tau": 0.01, "depth_global_scale": 1.4, "depth_model": "depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf", "fov_deg": 70.0, "mode": "estimated", "seg_model": "facebook/mask2former-swin-small-cityscapes-panoptic", "version": 1}
+[INFO]   estimator cache /tmp/scenelift_est_efltapaq/_estgeo/134f121d0d | coarse cache key v6g46562dc55c (geometry g46562dc55c)
+[INFO] Front-end: vehicle proxies cut where the photo saw past them -- from new.pt
+[INFO] Vehicle proxies: CUT where the source photo saw past them (rule v1: in front of the car's own surface by more than max(0.3 m, 5%), or not behind anything else by more than max(0.1 m, 2%))
+[INFO] Dataset [test]: 1 samples | by town {'Town05': 1}
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Dataset [val]: 10 samples | by town {'Town02': 10}
+[INFO]   sampled eval: 3 fixed + 3 largest-turn val samples (|yaw| 55.0-60.0 deg)
+[INFO] Starting training for 901 epochs (resuming from epoch 901) [SMOKE: 3 steps, 1 epoch, no checkpoint]
+[INFO] Output: unused
+[INFO] 
+============================================================
+[INFO] Epoch 901/901
+[INFO] Starting training for 901 epochs (resuming from epoch 901) [SMOKE: 3 steps, 1 epoch, no checkpoint]
+[INFO] Output: unused
+[INFO] 
+============================================================
+[INFO] Epoch 901/901
+[INFO] Starting training for 1400 epochs (resuming from epoch 901)
+[INFO] Output: unused
+[INFO] 
+============================================================
+[INFO] Epoch 901/1400
+[INFO] Starting training for 300 epochs
+[INFO] Output: unused
+[INFO] 
+============================================================
+[INFO] Epoch 1/300
+[INFO] Dataset [val]: 10 samples | by town {'Town02': 10}
+[INFO]   sampled eval: 3 fixed + 3 largest-turn val samples (|yaw| 55.0-60.0 deg)
+[INFO]   sampled eval: 3 fixed + 3 largest-turn val samples (|yaw| 55.0-60.0 deg): ['Town02_000000', 'Town02_000001', 'Town02_000002', 'Town02_000009', 'Town02_000005', 'Town02_000004']
+[INFO]   Sampled eval (best.pt rule vggp_sharp, n=6): vggp 0.2489 | sharp 0.500 | psnr 58.42 dB | selection 0.3980 (lower is better) | std: vggp 0.0000 sharp 1.000 | large: vggp 0.4978 sharp 0.001
+[INFO] Starting training for 40 epochs
+[INFO] Output: /tmp/cnbest_9bbp_oa6
+[INFO] 
+============================================================
+[INFO] Epoch 1/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 2/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 3/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 4/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 5/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO]   -> New best checkpoint saved (vggp_sharp selection=3.0000, lower is better, ssim=nan, epoch=5)
+[INFO] 
+============================================================
+[INFO] Epoch 6/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 7/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 8/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 9/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 10/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 11/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 12/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 13/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 14/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 15/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO]   -> New best checkpoint saved (vggp_sharp selection=2.8000, lower is better, ssim=nan, epoch=15)
+[INFO] 
+============================================================
+[INFO] Epoch 16/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 17/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 18/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 19/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 20/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 21/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 22/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 23/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 24/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 25/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 26/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 27/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 28/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 29/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[INFO] 
+============================================================
+[INFO] Epoch 30/40
+[INFO]   Train: loss=0.1000 (noise=0.1000 recon=0.1000)
+[WARNING] 
+STOPPING EARLY at epoch 30: the best.pt score (vggp_sharp) has not beaten its best (2.8) in 3 scored epochs (~15 epochs). Every long run in this project so far discovered its own plateau a day late; this hands the GPU back instead. Pass --psnr_patience 0 to disable.
+[INFO] 
+Training complete. History saved to /tmp/cnbest_9bbp_oa6/training_history.json
+[INFO]   -> new best by blur-penalised sampled_vggp=1.9000 (epoch=5, EMA weights)
+[INFO]   (lowest val_anchor so far: 0.0400, epoch 6 -- logged only; best.pt follows the sampled rule)
+[INFO]   -> new best by blur-penalised sampled_vggp=1.8500 (epoch=15, EMA weights)
+[INFO] Matched ablation: none
+[INFO] Amodal front-end: off (people lifted from their visible pixels)
+[INFO] Source geometry: ground truth (CARLA depth / labels / instances)
+[INFO] Matched ablation: none
+[INFO] Amodal front-end: off (people lifted from their visible pixels)
+[INFO] Source geometry: ground truth (CARLA depth / labels / instances)
+[INFO] Matched ablation: none
+[INFO] Amodal front-end: off (people lifted from their visible pixels)
+[INFO] Source geometry: ground truth (CARLA depth / labels / instances)
+[INFO] Matched ablation: none
+[INFO] Amodal front-end: off (people lifted from their visible pixels)
+[INFO] Source geometry: ground truth (CARLA depth / labels / instances)
+[INFO] UNet up_blocks: 4 unfrozen tensors restored
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/4] total=2.1000 anch=2.0000 recon=0.0000 nll=2.0000
+[INFO]   Timing: 0.00 min/epoch | 0.00 min training steps | 0.00 min blocked on batch building (prefetch off) | peak GPU mem 0.0 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   2.0000 w=1.000  duty=4/4     share= 98.8%
+[INFO]     nll     raw=   2.0000 w=0.050  duty=1/4     share=  1.2%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   2.0000  probes=1    share= 98.8%
+[INFO]     nll      |g|=   0.1000  probes=1    share=  1.2%
+[INFO] LR schedule: cosine | base_lr=1.00e-04 | warmup=50 steps | 1000 steps over epochs 1-100 | floor=5.00e-06  (per-batch)
+[INFO] LR schedule: cosine | base_lr=1.00e-04 | warmup=50 steps | 1000 steps over epochs 1-100 (resumed at 51, step 500) | floor=5.00e-06  (per-batch)
+[INFO] LR schedule: cosine | base_lr=1.00e-04 | warmup=25 steps | 500 steps over epochs 51-100 | floor=5.00e-06  (per-batch)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Compute device: cuda (NVIDIA A100-SXM4-80GB, torch 2.13.0+cu130)
+[INFO] Actor crops: WHOLE (the actor alone over its whole box, completed where hidden; 4 channels)
+[INFO] Actor-focused training: loss weight x5 on actor cells | one actor's box blanked in the ControlNet image on 50% of rows
+[INFO] Grounded tokens: ON | token grid 4 (n_tok_actor 16) | max_actors 24
+[INFO] Matched ablation: none
+[INFO] Amodal front-end: ON | completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt (hash f452519c34, val {"examples": 372, "hidden_px": 75063, "iou_hidden": 0.6906, "precision": 0.7936, "recall": 0.8418, "psnr_hidden": 20.875, "psnr_hidden_flat": 18.851, "psnr_hidden_grey": 12.915, "epoch": 17}) | coarse cache key v7acf452519c34
+[INFO] Source geometry: ground truth (CARLA depth / labels / instances)
+[WARNING] [RANK 0] Detected kernel version 4.18.0, which is below the recommended minimum of 5.5.0; this can cause the process to hang. It is recommended to upgrade the kernel to the minimum version or higher.
+[INFO] Loading frozen SD from 'stable-diffusion-v1-5/stable-diffusion-v1-5' ...
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/vae/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[WARNING] Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/vae/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/unet/config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet%2Fconfig.json "HTTP/1.1 200 OK"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet/diffusion_pytorch_model.safetensors.index.json "HTTP/1.1 404 Not Found"
+[INFO] HTTP Request: HEAD https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/scheduler/scheduler_config.json "HTTP/1.1 307 Temporary Redirect"
+[INFO] HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/stable-diffusion-v1-5/stable-diffusion-v1-5/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/scheduler%2Fscheduler_config.json "HTTP/1.1 200 OK"
+There are modules in AutoencoderKL that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in UNet2DConditionModel that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+[INFO] Grounded actor tokens: region-masked cross-attention on 46 attention layers | token grid 4 (subgrid True) | dilate 0.15 | max_actors 24
+[INFO] Gradient clipping: the generator and the uncertainty head clipped separately (SLConfig.clip_heads_separately)
+[INFO] ControlNet-parity switches: cfg_null_image=True w_recon=0.03 anchor_weight_norm=True | min_snr_gamma=0.0 ema_decay=0.9995 lr_schedule=cn
+[INFO] Dataset [train]: 12973 samples | by town {'Town01': 3252, 'Town03': 3246, 'Town04': 3253, 'Town10HD': 3222}
+[INFO] Dataset [val]: 792 samples | by town {'Town02': 792}
+[INFO] EMA enabled (decay=0.9995) over 1067 trainable tensors
+[INFO] CompositionalTrainer | device=cuda | mp=bf16 | train=12973 val=792
+[INFO] Trainable: 913.9M (ControlNet + composer + unc head + 25.5M UNet LoRA + 510.8M unfrozen UNet up_blocks @ lr=1e-05)
+[INFO] Coarse cache: ENABLED at /tmp/vshonnav.1571667/coarse_cache (v7acf452519c34, 13765 already cached)
+[INFO] UNet up_blocks: 384 unfrozen tensors restored
+[INFO] --init_from /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift/best.pt (epoch 75): EMA shadow (1067 tensors); 2 grown tensor(s): composer.asset_encoder.cell_embed (4, 256)->(16, 256), composer.asset_encoder.cnn.0.0.weight (32, 3, 3, 3)->(32, 4, 3, 3)
+[INFO] Training to 25 epochs
+[INFO] LR schedule: cn | base_lr=9.00e-05 | warmup=0 steps | 27025 steps over epochs 1-25 | floor=9.00e-06  (per-batch)
+[INFO] 
+============================================================
+Epoch 1/25
+[INFO] amodal completer /scratch/vshonnav/deepcamera/amodal_completer/completer.pt (hash f452519c34) on cuda | val hidden IoU 0.6906
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E1 [0/1081] total=0.0583 anch=0.0559 recon=0.3220 nll=-0.1449
+[INFO]   E1 [20/1081] total=0.1548 anch=0.1535 recon=0.3898 nll=-0.2074
+[INFO]   E1 [40/1081] total=0.1001 anch=0.0995 recon=0.3065 nll=-0.1730
+[INFO]   E1 [60/1081] total=0.1278 anch=0.1297 recon=0.2709 nll=-0.2020
+[INFO]   E1 [80/1081] total=0.0627 anch=0.0615 recon=0.3293 nll=-0.1734
+[INFO]   E1 [100/1081] total=0.1633 anch=0.1640 recon=0.2969 nll=-0.1932
+[INFO]   E1 [120/1081] total=0.1054 anch=0.1063 recon=0.3231 nll=-0.2124
+[INFO]   E1 [140/1081] total=0.0460 anch=0.0478 recon=0.2239 nll=-0.1707
+[INFO]   E1 [160/1081] total=0.1117 anch=0.1094 recon=0.4014 nll=-0.1931
+[INFO]   E1 [180/1081] total=0.0809 anch=0.0805 recon=0.3130 nll=-0.1806
+[INFO]   E1 [200/1081] total=0.1301 anch=0.1277 recon=0.3674 nll=-0.1722
+[INFO]   E1 [220/1081] total=0.0920 anch=0.0927 recon=0.2718 nll=-0.1770
+[INFO]   E1 [240/1081] total=0.0591 anch=0.0603 recon=0.2387 nll=-0.1657
+[INFO]   E1 [260/1081] total=0.0580 anch=0.0604 recon=0.2360 nll=-0.1900
+[INFO]   E1 [280/1081] total=0.1642 anch=0.1648 recon=0.2944 nll=-0.1882
+[INFO]   E1 [300/1081] total=0.1218 anch=0.1184 recon=0.4010 nll=-0.1732
+[INFO]   E1 [320/1081] total=0.1366 anch=0.1370 recon=0.2803 nll=-0.1763
+[INFO]   E1 [340/1081] total=0.0666 anch=0.0685 recon=0.2069 nll=-0.1618
+[INFO]   E1 [360/1081] total=0.0671 anch=0.0682 recon=0.2498 nll=-0.1728
+[INFO]   E1 [380/1081] total=0.0748 anch=0.0758 recon=0.2650 nll=-0.1803
+[INFO]   E1 [400/1081] total=0.0955 anch=0.0926 recon=0.3622 nll=-0.1594
+[INFO]   E1 [420/1081] total=0.0638 anch=0.0640 recon=0.2978 nll=-0.1827
+[INFO]   E1 [440/1081] total=0.2369 anch=0.2347 recon=0.3837 nll=-0.1875
+[INFO]   E1 [460/1081] total=0.0338 anch=0.0337 recon=0.2526 nll=-0.1497
+[INFO]   E1 [480/1081] total=0.0795 anch=0.0792 recon=0.2630 nll=-0.1531
+[INFO]   E1 [500/1081] total=0.0355 anch=0.0366 recon=0.2832 nll=-0.1926
+[INFO]   E1 [520/1081] total=0.0501 anch=0.0512 recon=0.2705 nll=-0.1858
+[INFO]   E1 [540/1081] total=0.1040 anch=0.1050 recon=0.2760 nll=-0.1855
+[INFO]   E1 [560/1081] total=0.1046 anch=0.1024 recon=0.3772 nll=-0.1824
+[INFO]   E1 [580/1081] total=0.1978 anch=0.1963 recon=0.3420 nll=-0.1735
+[INFO]   E1 [600/1081] total=0.1620 anch=0.1623 recon=0.3063 nll=-0.1882
+[INFO]   E1 [620/1081] total=0.1710 anch=0.1692 recon=0.3564 nll=-0.1792
+[INFO]   E1 [640/1081] total=0.0613 anch=0.0595 recon=0.3695 nll=-0.1852
+[INFO]   E1 [660/1081] total=0.0668 anch=0.0673 recon=0.3045 nll=-0.1933
+[INFO]   E1 [680/1081] total=0.0863 anch=0.0841 recon=0.3022 nll=-0.1381
+[INFO]   E1 [700/1081] total=0.1347 anch=0.1350 recon=0.2609 nll=-0.1629
+[INFO]   E1 [720/1081] total=0.0528 anch=0.0527 recon=0.2865 nll=-0.1708
+[INFO]   E1 [740/1081] total=0.0889 anch=0.0888 recon=0.3351 nll=-0.2006
+[INFO]   E1 [760/1081] total=0.0525 anch=0.0516 recon=0.3331 nll=-0.1808
+[INFO]   E1 [780/1081] total=0.0696 anch=0.0686 recon=0.3501 nll=-0.1891
+[INFO]   E1 [800/1081] total=0.2611 anch=0.2577 recon=0.3856 nll=-0.1639
+[INFO]   E1 [820/1081] total=0.0503 anch=0.0515 recon=0.2432 nll=-0.1685
+[INFO]   E1 [840/1081] total=0.0485 anch=0.0493 recon=0.2848 nll=-0.1857
+[INFO]   E1 [860/1081] total=0.0548 anch=0.0554 recon=0.2930 nll=-0.1873
+[INFO]   E1 [880/1081] total=0.0429 anch=0.0411 recon=0.3371 nll=-0.1660
+[INFO]   E1 [900/1081] total=0.1241 anch=0.1239 recon=0.3253 nll=-0.1908
+[INFO]   E1 [920/1081] total=0.0719 anch=0.0736 recon=0.2634 nll=-0.1929
+[INFO]   E1 [940/1081] total=0.0961 anch=0.0974 recon=0.2456 nll=-0.1730
+[INFO]   E1 [960/1081] total=0.1314 anch=0.1305 recon=0.3110 nll=-0.1677
+[INFO]   E1 [980/1081] total=0.1091 anch=0.1073 recon=0.3521 nll=-0.1768
+[INFO]   E1 [1000/1081] total=0.1009 anch=0.1010 recon=0.3056 nll=-0.1871
+[INFO]   E1 [1020/1081] total=0.0670 anch=0.0646 recon=0.3537 nll=-0.1651
+[INFO]   E1 [1040/1081] total=0.2198 anch=0.2203 recon=0.3150 nll=-0.1990
+[INFO]   E1 [1060/1081] total=0.0605 anch=0.0597 recon=0.3401 nll=-0.1882
+[INFO]   E1 [1080/1081] total=0.1031 anch=0.1003 recon=0.3844 nll=-0.1744
+[INFO]   Timing: 16.44 min/epoch | 14.83 min training steps | 1.55 min blocked on batch building (prefetch on) | peak GPU mem 42.4 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.1011 w=1.000  duty=1081/1081  share= 89.5%
+[INFO]     recon   raw=   0.3201 w=0.030  duty=1081/1081  share=  8.5%
+[INFO]     nll     raw=  -0.1779 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1027  probes=55   share= 97.6%
+[INFO]     nll      |g|=   0.0102  probes=55   share=  2.4%
+[INFO]     pre-clip total norm mean 0.105 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1085 (anchor=0.1011 recon=0.3201 nll=-0.0446)
+[INFO]   (validation every 5 epochs) | lr=8.955e-05
+[INFO] 
+============================================================
+Epoch 2/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E2 [0/1081] total=0.0817 anch=0.0819 recon=0.3194 nll=-0.1943
+[INFO]   E2 [20/1081] total=0.0604 anch=0.0609 recon=0.2661 nll=-0.1705
+[INFO]   E2 [40/1081] total=0.0833 anch=0.0844 recon=0.2444 nll=-0.1686
+[INFO]   E2 [60/1081] total=0.1341 anch=0.1324 recon=0.3420 nll=-0.1708
+[INFO]   E2 [80/1081] total=0.1028 anch=0.0971 recon=0.4669 nll=-0.1659
+[INFO]   E2 [100/1081] total=0.0914 anch=0.0838 recon=0.5291 nll=-0.1649
+[INFO]   E2 [120/1081] total=0.1648 anch=0.1649 recon=0.3167 nll=-0.1908
+[INFO]   E2 [140/1081] total=0.0653 anch=0.0655 recon=0.3082 nll=-0.1883
+[INFO]   E2 [160/1081] total=0.1303 anch=0.1292 recon=0.3535 nll=-0.1909
+[INFO]   E2 [180/1081] total=0.2180 anch=0.2148 recon=0.4087 nll=-0.1800
+[INFO]   E2 [200/1081] total=0.1085 anch=0.1062 recon=0.2677 nll=-0.1151
+[INFO]   E2 [220/1081] total=0.1140 anch=0.1135 recon=0.2880 nll=-0.1636
+[INFO]   E2 [240/1081] total=0.0978 anch=0.0955 recon=0.3700 nll=-0.1773
+[INFO]   E2 [260/1081] total=0.0902 anch=0.0903 recon=0.3022 nll=-0.1841
+[INFO]   E2 [280/1081] total=0.0993 anch=0.0989 recon=0.3284 nll=-0.1891
+[INFO]   E2 [300/1081] total=0.0740 anch=0.0735 recon=0.3236 nll=-0.1836
+[INFO]   E2 [320/1081] total=0.0461 anch=0.0462 recon=0.2558 nll=-0.1550
+[INFO]   E2 [340/1081] total=0.1040 anch=0.1064 recon=0.2550 nll=-0.2003
+[INFO]   E2 [360/1081] total=0.0536 anch=0.0560 recon=0.2201 nll=-0.1802
+[INFO]   E2 [380/1081] total=0.2461 anch=0.2462 recon=0.3276 nll=-0.1987
+[INFO]   E2 [400/1081] total=0.0942 anch=0.0959 recon=0.2349 nll=-0.1755
+[INFO]   E2 [420/1081] total=0.0736 anch=0.0733 recon=0.2727 nll=-0.1565
+[INFO]   E2 [440/1081] total=0.0831 anch=0.0832 recon=0.2721 nll=-0.1667
+[INFO]   E2 [460/1081] total=0.0797 anch=0.0775 recon=0.3472 nll=-0.1634
+[INFO]   E2 [480/1081] total=0.0492 anch=0.0477 recon=0.3061 nll=-0.1552
+[INFO]   E2 [500/1081] total=0.1209 anch=0.1197 recon=0.3075 nll=-0.1609
+[INFO]   E2 [520/1081] total=0.0452 anch=0.0449 recon=0.2516 nll=-0.1440
+[INFO]   E2 [540/1081] total=0.1727 anch=0.1698 recon=0.3734 nll=-0.1669
+[INFO]   E2 [560/1081] total=0.0797 anch=0.0788 recon=0.3541 nll=-0.1933
+[INFO]   E2 [580/1081] total=0.0635 anch=0.0633 recon=0.2975 nll=-0.1761
+[INFO]   E2 [600/1081] total=0.1008 anch=0.1021 recon=0.2843 nll=-0.1957
+[INFO]   E2 [620/1081] total=0.0795 anch=0.0791 recon=0.3073 nll=-0.1765
+[INFO]   E2 [640/1081] total=0.0965 anch=0.0980 recon=0.2969 nll=-0.2066
+[INFO]   E2 [660/1081] total=0.1918 anch=0.1913 recon=0.3362 nll=-0.1913
+[INFO]   E2 [680/1081] total=0.0769 anch=0.0735 recon=0.3828 nll=-0.1616
+[INFO]   E2 [700/1081] total=0.1227 anch=0.1226 recon=0.3019 nll=-0.1809
+[INFO]   E2 [720/1081] total=0.0990 anch=0.0952 recon=0.4262 nll=-0.1801
+[INFO]   E2 [740/1081] total=0.0461 anch=0.0486 recon=0.2323 nll=-0.1896
+[INFO]   E2 [760/1081] total=0.2132 anch=0.2139 recon=0.3145 nll=-0.2040
+[INFO]   E2 [780/1081] total=0.0407 anch=0.0427 recon=0.2347 nll=-0.1805
+[INFO]   E2 [800/1081] total=0.0484 anch=0.0494 recon=0.2910 nll=-0.1944
+[INFO]   E2 [820/1081] total=0.1229 anch=0.1247 recon=0.2516 nll=-0.1869
+[INFO]   E2 [840/1081] total=0.0646 anch=0.0663 recon=0.2811 nll=-0.2043
+[INFO]   E2 [860/1081] total=0.0692 anch=0.0694 recon=0.3290 nll=-0.2020
+[INFO]   E2 [880/1081] total=0.1488 anch=0.1493 recon=0.3128 nll=-0.1980
+[INFO]   E2 [900/1081] total=0.1308 anch=0.1325 recon=0.2575 nll=-0.1876
+[INFO]   E2 [920/1081] total=0.0758 anch=0.0723 recon=0.3942 nll=-0.1670
+[INFO]   E2 [940/1081] total=0.1377 anch=0.1359 recon=0.3738 nll=-0.1892
+[INFO]   E2 [960/1081] total=0.0737 anch=0.0732 recon=0.3017 nll=-0.1714
+[INFO]   E2 [980/1081] total=0.0960 anch=0.0958 recon=0.3071 nll=-0.1788
+[INFO]   E2 [1000/1081] total=0.1269 anch=0.1250 recon=0.3768 nll=-0.1887
+[INFO]   E2 [1020/1081] total=0.2017 anch=0.2008 recon=0.3449 nll=-0.1892
+[INFO]   E2 [1040/1081] total=0.1440 anch=0.1421 recon=0.3746 nll=-0.1866
+[INFO]   E2 [1060/1081] total=0.1711 anch=0.1661 recon=0.4209 nll=-0.1529
+[INFO]   E2 [1080/1081] total=0.0981 anch=0.0976 recon=0.3271 nll=-0.1871
+[INFO]   Timing: 16.61 min/epoch | 14.84 min training steps | 1.72 min blocked on batch building (prefetch on) | peak GPU mem 42.4 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.1003 w=1.000  duty=1081/1081  share= 89.5%
+[INFO]     recon   raw=   0.3188 w=0.030  duty=1081/1081  share=  8.5%
+[INFO]     nll     raw=  -0.1790 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.0995  probes=55   share= 97.3%
+[INFO]     nll      |g|=   0.0109  probes=55   share=  2.7%
+[INFO]     pre-clip total norm mean 0.102 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1076 (anchor=0.1003 recon=0.3188 nll=-0.0449)
+[INFO]   (validation every 5 epochs) | lr=8.910e-05
+[INFO] 
+============================================================
+Epoch 3/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E3 [0/1081] total=0.0648 anch=0.0658 recon=0.2603 nll=-0.1750
+[INFO]   E3 [20/1081] total=0.0918 anch=0.0911 recon=0.3459 nll=-0.1938
+[INFO]   E3 [40/1081] total=0.1470 anch=0.1471 recon=0.3114 nll=-0.1887
+[INFO]   E3 [60/1081] total=0.0576 anch=0.0577 recon=0.2796 nll=-0.1695
+[INFO]   E3 [80/1081] total=0.0981 anch=0.0981 recon=0.3308 nll=-0.1991
+[INFO]   E3 [100/1081] total=0.1239 anch=0.1231 recon=0.3568 nll=-0.1976
+[INFO]   E3 [120/1081] total=0.0639 anch=0.0636 recon=0.2745 nll=-0.1595
+[INFO]   E3 [140/1081] total=0.1056 anch=0.1048 recon=0.3191 nll=-0.1771
+[INFO]   E3 [160/1081] total=0.0677 anch=0.0686 recon=0.2964 nll=-0.1959
+[INFO]   E3 [180/1081] total=0.1048 anch=0.1028 recon=0.3394 nll=-0.1637
+[INFO]   E3 [200/1081] total=0.0826 anch=0.0845 recon=0.2258 nll=-0.1747
+[INFO]   E3 [220/1081] total=0.0855 anch=0.0842 recon=0.3233 nll=-0.1675
+[INFO]   E3 [240/1081] total=0.0859 anch=0.0865 recon=0.2805 nll=-0.1794
+[INFO]   E3 [260/1081] total=0.0400 anch=0.0392 recon=0.3144 nll=-0.1722
+[INFO]   E3 [280/1081] total=0.0544 anch=0.0548 recon=0.2917 nll=-0.1836
+[INFO]   E3 [300/1081] total=0.1140 anch=0.1133 recon=0.2960 nll=-0.1643
+[INFO]   E3 [320/1081] total=0.1305 anch=0.1289 recon=0.3454 nll=-0.1766
+[INFO]   E3 [340/1081] total=0.1366 anch=0.1344 recon=0.3618 nll=-0.1738
+[INFO]   E3 [360/1081] total=0.1089 anch=0.1093 recon=0.2469 nll=-0.1547
+[INFO]   E3 [380/1081] total=0.0242 anch=0.0239 recon=0.2483 nll=-0.1420
+[INFO]   E3 [400/1081] total=0.1631 anch=0.1646 recon=0.2676 nll=-0.1906
+[INFO]   E3 [420/1081] total=0.1051 anch=0.1030 recon=0.3443 nll=-0.1654
+[INFO]   E3 [440/1081] total=0.1016 anch=0.1004 recon=0.2964 nll=-0.1538
+[INFO]   E3 [460/1081] total=0.1077 anch=0.1095 recon=0.2619 nll=-0.1929
+[INFO]   E3 [480/1081] total=0.1085 anch=0.1084 recon=0.3100 nll=-0.1847
+[INFO]   E3 [500/1081] total=0.0767 anch=0.0740 recon=0.3609 nll=-0.1633
+[INFO]   E3 [520/1081] total=0.1326 anch=0.1343 recon=0.2854 nll=-0.2039
+[INFO]   E3 [540/1081] total=0.1558 anch=0.1561 recon=0.2979 nll=-0.1834
+[INFO]   E3 [560/1081] total=0.1312 anch=0.1318 recon=0.3024 nll=-0.1929
+[INFO]   E3 [580/1081] total=0.0774 anch=0.0770 recon=0.3297 nll=-0.1894
+[INFO]   E3 [600/1081] total=0.1250 anch=0.1241 recon=0.3087 nll=-0.1684
+[INFO]   E3 [620/1081] total=0.1678 anch=0.1664 recon=0.3552 nll=-0.1840
+[INFO]   E3 [640/1081] total=0.1121 anch=0.1083 recon=0.3779 nll=-0.1521
+[INFO]   E3 [660/1081] total=0.1331 anch=0.1321 recon=0.3257 nll=-0.1749
+[INFO]   E3 [680/1081] total=0.1502 anch=0.1487 recon=0.3629 nll=-0.1878
+[INFO]   E3 [700/1081] total=0.2856 anch=0.2850 recon=0.3316 nll=-0.1867
+[INFO]   E3 [720/1081] total=0.0613 anch=0.0620 recon=0.2191 nll=-0.1462
+[INFO]   E3 [740/1081] total=0.1120 anch=0.1116 recon=0.3273 nll=-0.1879
+[INFO]   E3 [760/1081] total=0.0842 anch=0.0837 recon=0.3501 nll=-0.2019
+[INFO]   E3 [780/1081] total=0.0787 anch=0.0779 recon=0.2827 nll=-0.1538
+[INFO]   E3 [800/1081] total=0.1145 anch=0.1149 recon=0.3041 nll=-0.1911
+[INFO]   E3 [820/1081] total=0.0615 anch=0.0630 recon=0.2408 nll=-0.1747
+[INFO]   E3 [840/1081] total=0.0431 anch=0.0412 recon=0.2913 nll=-0.1365
+[INFO]   E3 [860/1081] total=0.0865 anch=0.0865 recon=0.2943 nll=-0.1781
+[INFO]   E3 [880/1081] total=0.0617 anch=0.0592 recon=0.4004 nll=-0.1903
+[INFO]   E3 [900/1081] total=0.0549 anch=0.0531 recon=0.3612 nll=-0.1804
+[INFO]   E3 [920/1081] total=0.0735 anch=0.0752 recon=0.2522 nll=-0.1855
+[INFO]   E3 [940/1081] total=0.1419 anch=0.1412 recon=0.3253 nll=-0.1798
+[INFO]   E3 [960/1081] total=0.2129 anch=0.2141 recon=0.2365 nll=-0.1664
+[INFO]   E3 [980/1081] total=0.0559 anch=0.0519 recon=0.3741 nll=-0.1443
+[INFO]   E3 [1000/1081] total=0.2010 anch=0.2001 recon=0.3261 nll=-0.1779
+[INFO]   E3 [1020/1081] total=0.0693 anch=0.0701 recon=0.2503 nll=-0.1649
+[INFO]   E3 [1040/1081] total=0.1038 anch=0.1052 recon=0.2624 nll=-0.1866
+[INFO]   E3 [1060/1081] total=0.1274 anch=0.1278 recon=0.2957 nll=-0.1848
+[INFO]   E3 [1080/1081] total=0.1579 anch=0.1575 recon=0.3463 nll=-0.2000
+[INFO]   Timing: 16.60 min/epoch | 14.77 min training steps | 1.78 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0986 w=1.000  duty=1081/1081  share= 89.3%
+[INFO]     recon   raw=   0.3207 w=0.030  duty=1081/1081  share=  8.7%
+[INFO]     nll     raw=  -0.1787 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1035  probes=55   share= 97.0%
+[INFO]     nll      |g|=   0.0127  probes=55   share=  3.0%
+[INFO]     pre-clip total norm mean 0.102 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1060 (anchor=0.0986 recon=0.3207 nll=-0.0448)
+[INFO]   (validation every 5 epochs) | lr=8.866e-05
+[INFO] 
+============================================================
+Epoch 4/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E4 [0/1081] total=0.1353 anch=0.1348 recon=0.3526 nll=-0.2010
+[INFO]   E4 [20/1081] total=0.0838 anch=0.0833 recon=0.3266 nll=-0.1864
+[INFO]   E4 [40/1081] total=0.0924 anch=0.0870 recon=0.4962 nll=-0.1892
+[INFO]   E4 [60/1081] total=0.0678 anch=0.0675 recon=0.3113 nll=-0.1823
+[INFO]   E4 [80/1081] total=0.1202 anch=0.1184 recon=0.2842 nll=-0.1341
+[INFO]   E4 [100/1081] total=0.1595 anch=0.1572 recon=0.3590 nll=-0.1711
+[INFO]   E4 [120/1081] total=0.1301 anch=0.1307 recon=0.2935 nll=-0.1878
+[INFO]   E4 [140/1081] total=0.0569 anch=0.0587 recon=0.2732 nll=-0.2006
+[INFO]   E4 [160/1081] total=0.0458 anch=0.0452 recon=0.2376 nll=-0.1308
+[INFO]   E4 [180/1081] total=0.0958 anch=0.0935 recon=0.3549 nll=-0.1669
+[INFO]   E4 [200/1081] total=0.1380 anch=0.1388 recon=0.2746 nll=-0.1814
+[INFO]   E4 [220/1081] total=0.1634 anch=0.1616 recon=0.3640 nll=-0.1823
+[INFO]   E4 [240/1081] total=0.0877 anch=0.0866 recon=0.3153 nll=-0.1666
+[INFO]   E4 [260/1081] total=0.1024 anch=0.0990 recon=0.4205 nll=-0.1832
+[INFO]   E4 [280/1081] total=0.0882 anch=0.0880 recon=0.3356 nll=-0.1974
+[INFO]   E4 [300/1081] total=0.1301 anch=0.1300 recon=0.3098 nll=-0.1845
+[INFO]   E4 [320/1081] total=0.0593 anch=0.0572 recon=0.3125 nll=-0.1455
+[INFO]   E4 [340/1081] total=0.1046 anch=0.1037 recon=0.3125 nll=-0.1696
+[INFO]   E4 [360/1081] total=0.0627 anch=0.0623 recon=0.2752 nll=-0.1586
+[INFO]   E4 [380/1081] total=0.1060 anch=0.1085 recon=0.2535 nll=-0.2012
+[INFO]   E4 [400/1081] total=0.1314 anch=0.1309 recon=0.3430 nll=-0.1956
+[INFO]   E4 [420/1081] total=0.0687 anch=0.0698 recon=0.3020 nll=-0.2034
+[INFO]   E4 [440/1081] total=0.1059 anch=0.1045 recon=0.3117 nll=-0.1598
+[INFO]   E4 [460/1081] total=0.2022 anch=0.2008 recon=0.3647 nll=-0.1911
+[INFO]   E4 [480/1081] total=0.0872 anch=0.0859 recon=0.3204 nll=-0.1676
+[INFO]   E4 [500/1081] total=0.0796 anch=0.0816 recon=0.2187 nll=-0.1704
+[INFO]   E4 [520/1081] total=0.1063 anch=0.1035 recon=0.3418 nll=-0.1498
+[INFO]   E4 [540/1081] total=0.1026 anch=0.1004 recon=0.3451 nll=-0.1633
+[INFO]   E4 [560/1081] total=0.0848 anch=0.0828 recon=0.3699 nll=-0.1823
+[INFO]   E4 [580/1081] total=0.0380 anch=0.0330 recon=0.4438 nll=-0.1662
+[INFO]   E4 [600/1081] total=0.0379 anch=0.0395 recon=0.2563 nll=-0.1844
+[INFO]   E4 [620/1081] total=0.0655 anch=0.0639 recon=0.3665 nll=-0.1895
+[INFO]   E4 [640/1081] total=0.1005 anch=0.1001 recon=0.2954 nll=-0.1692
+[INFO]   E4 [660/1081] total=0.0704 anch=0.0672 recon=0.3918 nll=-0.1713
+[INFO]   E4 [680/1081] total=0.0544 anch=0.0568 recon=0.2142 nll=-0.1765
+[INFO]   E4 [700/1081] total=0.1457 anch=0.1453 recon=0.3268 nll=-0.1893
+[INFO]   E4 [720/1081] total=0.0789 anch=0.0808 recon=0.2669 nll=-0.1973
+[INFO]   E4 [740/1081] total=0.1682 anch=0.1682 recon=0.3160 nll=-0.1890
+[INFO]   E4 [760/1081] total=0.0689 anch=0.0655 recon=0.3989 nll=-0.1719
+[INFO]   E4 [780/1081] total=0.0559 anch=0.0559 recon=0.2677 nll=-0.1605
+[INFO]   E4 [800/1081] total=0.0950 anch=0.0932 recon=0.3481 nll=-0.1728
+[INFO]   E4 [820/1081] total=0.0912 anch=0.0913 recon=0.3344 nll=-0.2037
+[INFO]   E4 [840/1081] total=0.0705 anch=0.0687 recon=0.3817 nll=-0.1926
+[INFO]   E4 [860/1081] total=0.1290 anch=0.1278 recon=0.3145 nll=-0.1644
+[INFO]   E4 [880/1081] total=0.1153 anch=0.1156 recon=0.2719 nll=-0.1688
+[INFO]   E4 [900/1081] total=0.0818 anch=0.0822 recon=0.2863 nll=-0.1805
+[INFO]   E4 [920/1081] total=0.0945 anch=0.0939 recon=0.2288 nll=-0.1258
+[INFO]   E4 [940/1081] total=0.0961 anch=0.0953 recon=0.3206 nll=-0.1761
+[INFO]   E4 [960/1081] total=0.1517 anch=0.1530 recon=0.2862 nll=-0.1969
+[INFO]   E4 [980/1081] total=0.0762 anch=0.0766 recon=0.3019 nll=-0.1909
+[INFO]   E4 [1000/1081] total=0.1176 anch=0.1158 recon=0.3138 nll=-0.1530
+[INFO]   E4 [1020/1081] total=0.0817 anch=0.0790 recon=0.3985 nll=-0.1832
+[INFO]   E4 [1040/1081] total=0.0931 anch=0.0922 recon=0.3080 nll=-0.1676
+[INFO]   E4 [1060/1081] total=0.0608 anch=0.0596 recon=0.3052 nll=-0.1601
+[INFO]   E4 [1080/1081] total=0.0707 anch=0.0708 recon=0.2859 nll=-0.1747
+[INFO]   Timing: 16.48 min/epoch | 14.71 min training steps | 1.71 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.1006 w=1.000  duty=1081/1081  share= 89.5%
+[INFO]     recon   raw=   0.3190 w=0.030  duty=1081/1081  share=  8.5%
+[INFO]     nll     raw=  -0.1776 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1008  probes=55   share= 97.1%
+[INFO]     nll      |g|=   0.0121  probes=55   share=  2.9%
+[INFO]     pre-clip total norm mean 0.103 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1080 (anchor=0.1006 recon=0.3190 nll=-0.0445)
+[INFO]   (validation every 5 epochs) | lr=8.821e-05
+[INFO] 
+============================================================
+Epoch 5/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E5 [0/1081] total=0.1087 anch=0.1069 recon=0.3472 nll=-0.1714
+[INFO]   E5 [20/1081] total=0.0604 anch=0.0611 recon=0.2531 nll=-0.1663
+[INFO]   E5 [40/1081] total=0.1032 anch=0.1017 recon=0.3433 nll=-0.1756
+[INFO]   E5 [60/1081] total=0.0670 anch=0.0684 recon=0.2142 nll=-0.1563
+[INFO]   E5 [80/1081] total=0.1055 anch=0.1047 recon=0.3485 nll=-0.1940
+[INFO]   E5 [100/1081] total=0.1637 anch=0.1647 recon=0.2951 nll=-0.1972
+[INFO]   E5 [120/1081] total=0.0653 anch=0.0662 recon=0.2566 nll=-0.1728
+[INFO]   E5 [140/1081] total=0.0889 anch=0.0892 recon=0.2587 nll=-0.1615
+[INFO]   E5 [160/1081] total=0.0892 anch=0.0893 recon=0.3075 nll=-0.1877
+[INFO]   E5 [180/1081] total=0.0619 anch=0.0581 recon=0.4182 nll=-0.1743
+[INFO]   E5 [200/1081] total=0.0759 anch=0.0751 recon=0.3085 nll=-0.1694
+[INFO]   E5 [220/1081] total=0.0942 anch=0.0938 recon=0.3028 nll=-0.1731
+[INFO]   E5 [240/1081] total=0.0676 anch=0.0618 recon=0.3192 nll=-0.0766
+[INFO]   E5 [260/1081] total=0.0789 anch=0.0784 recon=0.3451 nll=-0.1955
+[INFO]   E5 [280/1081] total=0.1566 anch=0.1589 recon=0.2873 nll=-0.2200
+[INFO]   E5 [300/1081] total=0.1030 anch=0.1021 recon=0.3208 nll=-0.1754
+[INFO]   E5 [320/1081] total=0.0557 anch=0.0550 recon=0.3173 nll=-0.1767
+[INFO]   E5 [340/1081] total=0.0481 anch=0.0462 recon=0.3618 nll=-0.1803
+[INFO]   E5 [360/1081] total=0.1224 anch=0.1168 recon=0.3966 nll=-0.1262
+[INFO]   E5 [380/1081] total=0.1049 anch=0.1068 recon=0.2385 nll=-0.1808
+[INFO]   E5 [400/1081] total=0.1097 anch=0.1089 recon=0.2968 nll=-0.1628
+[INFO]   E5 [420/1081] total=0.0832 anch=0.0836 recon=0.2813 nll=-0.1766
+[INFO]   E5 [440/1081] total=0.1008 anch=0.0981 recon=0.3714 nll=-0.1684
+[INFO]   E5 [460/1081] total=0.1634 anch=0.1620 recon=0.3425 nll=-0.1790
+[INFO]   E5 [480/1081] total=0.0640 anch=0.0644 recon=0.2710 nll=-0.1704
+[INFO]   E5 [500/1081] total=0.0702 anch=0.0691 recon=0.2959 nll=-0.1546
+[INFO]   E5 [520/1081] total=0.1204 anch=0.1209 recon=0.2878 nll=-0.1831
+[INFO]   E5 [540/1081] total=0.0732 anch=0.0716 recon=0.3394 nll=-0.1719
+[INFO]   E5 [560/1081] total=0.1024 anch=0.0988 recon=0.4180 nll=-0.1791
+[INFO]   E5 [580/1081] total=0.0800 anch=0.0803 recon=0.3187 nll=-0.1966
+[INFO]   E5 [600/1081] total=0.0738 anch=0.0746 recon=0.3173 nll=-0.2045
+[INFO]   E5 [620/1081] total=0.1047 anch=0.1062 recon=0.3152 nll=-0.2191
+[INFO]   E5 [640/1081] total=0.0913 anch=0.0872 recon=0.4491 nll=-0.1877
+[INFO]   E5 [660/1081] total=0.0729 anch=0.0749 recon=0.2323 nll=-0.1794
+[INFO]   E5 [680/1081] total=0.1935 anch=0.1936 recon=0.3068 nll=-0.1846
+[INFO]   E5 [700/1081] total=0.1232 anch=0.1235 recon=0.2858 nll=-0.1765
+[INFO]   E5 [720/1081] total=0.0737 anch=0.0700 recon=0.3734 nll=-0.1487
+[INFO]   E5 [740/1081] total=0.1429 anch=0.1419 recon=0.3563 nll=-0.1935
+[INFO]   E5 [760/1081] total=0.1022 anch=0.1007 recon=0.3413 nll=-0.1736
+[INFO]   E5 [780/1081] total=0.1228 anch=0.1229 recon=0.3060 nll=-0.1851
+[INFO]   E5 [800/1081] total=0.0878 anch=0.0869 recon=0.3086 nll=-0.1660
+[INFO]   E5 [820/1081] total=0.1679 anch=0.1675 recon=0.3242 nll=-0.1865
+[INFO]   E5 [840/1081] total=0.0977 anch=0.0986 recon=0.2994 nll=-0.1984
+[INFO]   E5 [860/1081] total=0.0798 anch=0.0792 recon=0.3128 nll=-0.1760
+[INFO]   E5 [880/1081] total=0.1388 anch=0.1380 recon=0.3612 nll=-0.2013
+[INFO]   E5 [900/1081] total=0.1240 anch=0.1226 recon=0.3461 nll=-0.1802
+[INFO]   E5 [920/1081] total=0.0522 anch=0.0503 recon=0.3354 nll=-0.1639
+[INFO]   E5 [940/1081] total=0.0616 anch=0.0600 recon=0.3288 nll=-0.1642
+[INFO]   E5 [960/1081] total=0.1678 anch=0.1631 recon=0.4410 nll=-0.1705
+[INFO]   E5 [980/1081] total=0.1087 anch=0.1094 recon=0.2906 nll=-0.1888
+[INFO]   E5 [1000/1081] total=0.1154 anch=0.1149 recon=0.3530 nll=-0.2016
+[INFO]   E5 [1020/1081] total=0.1782 anch=0.1786 recon=0.3022 nll=-0.1893
+[INFO]   E5 [1040/1081] total=0.1189 anch=0.1162 recon=0.3762 nll=-0.1703
+[INFO]   E5 [1060/1081] total=0.0990 anch=0.0977 recon=0.3095 nll=-0.1609
+[INFO]   E5 [1080/1081] total=0.1155 anch=0.1159 recon=0.2666 nll=-0.1691
+[INFO]   Timing: 16.44 min/epoch | 14.57 min training steps | 1.82 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0997 w=1.000  duty=1081/1081  share= 89.4%
+[INFO]     recon   raw=   0.3204 w=0.030  duty=1081/1081  share=  8.6%
+[INFO]     nll     raw=  -0.1770 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1058  probes=55   share= 97.1%
+[INFO]     nll      |g|=   0.0127  probes=55   share=  2.9%
+[INFO]     pre-clip total norm mean 0.103 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   sampled eval: 8 fixed + 8 largest-turn val samples (|yaw| 60.5-63.0 deg)
+[INFO]   train loss=0.1071 (anchor=0.0997 recon=0.3204 nll=-0.0444)
+[INFO]   val anchor=0.1092 psnr_x0_lowt=26.72 | lr=8.777e-05
+  *** SAMPLED (the metric that matters): psnr=18.52 dB  vgg_percep=1.9500  sharp=1.136  (cfg=3.0, 20 steps, EMA weights)
+      by turn size: std vggp=1.6563 sharp=0.979 | LARGE vggp=2.2436 sharp=1.293 psnr=15.95
+[INFO]   -> new best by blur-penalised sampled_vggp=1.9500 (epoch=5, EMA weights)
+[INFO]   checkpoint: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw4_ab50_ft/checkpoint_epoch0005.pt
+[INFO]   (sample grid rendered with classifier-free guidance scale=3.0)
+[INFO]   sample grid: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw4_ab50_ft/samples/epoch_0005.png (src | coarse | gen | tgt | uncertainty)
+[INFO] 
+============================================================
+Epoch 6/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E6 [0/1081] total=0.0978 anch=0.0956 recon=0.3589 nll=-0.1713
+[INFO]   E6 [20/1081] total=0.0717 anch=0.0737 recon=0.2697 nll=-0.2023
+[INFO]   E6 [40/1081] total=0.1395 anch=0.1383 recon=0.3450 nll=-0.1835
+[INFO]   E6 [60/1081] total=0.1159 anch=0.1156 recon=0.3462 nll=-0.2001
+[INFO]   E6 [80/1081] total=0.0786 anch=0.0774 recon=0.3000 nll=-0.1552
+[INFO]   E6 [100/1081] total=0.0696 anch=0.0700 recon=0.2586 nll=-0.1633
+[INFO]   E6 [120/1081] total=0.0408 anch=0.0441 recon=0.2039 nll=-0.1887
+[INFO]   E6 [140/1081] total=0.0658 anch=0.0674 recon=0.2855 nll=-0.2036
+[INFO]   E6 [160/1081] total=0.2103 anch=0.2085 recon=0.3641 nll=-0.1831
+[INFO]   E6 [180/1081] total=0.1295 anch=0.1271 recon=0.3745 nll=-0.1782
+[INFO]   E6 [200/1081] total=0.0735 anch=0.0741 recon=0.2578 nll=-0.1650
+[INFO]   E6 [220/1081] total=0.0829 anch=0.0843 recon=0.2535 nll=-0.1803
+[INFO]   E6 [240/1081] total=0.0678 anch=0.0665 recon=0.3594 nll=-0.1891
+[INFO]   E6 [260/1081] total=0.0583 anch=0.0555 recon=0.3763 nll=-0.1704
+[INFO]   E6 [280/1081] total=0.0836 anch=0.0850 recon=0.2192 nll=-0.1601
+[INFO]   E6 [300/1081] total=0.1013 anch=0.1026 recon=0.3055 nll=-0.2089
+[INFO]   E6 [320/1081] total=0.1137 anch=0.1146 recon=0.2884 nll=-0.1898
+[INFO]   E6 [340/1081] total=0.0321 anch=0.0331 recon=0.2971 nll=-0.1973
+[INFO]   E6 [360/1081] total=0.1216 anch=0.1197 recon=0.3607 nll=-0.1774
+[INFO]   E6 [380/1081] total=0.0958 anch=0.0939 recon=0.2964 nll=-0.1405
+[INFO]   E6 [400/1081] total=0.1069 anch=0.1039 recon=0.3525 nll=-0.1532
+[INFO]   E6 [420/1081] total=0.0986 anch=0.0990 recon=0.2830 nll=-0.1788
+[INFO]   E6 [440/1081] total=0.1312 anch=0.1297 recon=0.3495 nll=-0.1805
+[INFO]   E6 [460/1081] total=0.0807 anch=0.0810 recon=0.3058 nll=-0.1895
+[INFO]   E6 [480/1081] total=0.1053 anch=0.1038 recon=0.3434 nll=-0.1756
+[INFO]   E6 [500/1081] total=0.0343 anch=0.0352 recon=0.2404 nll=-0.1631
+[INFO]   E6 [520/1081] total=0.1071 anch=0.1057 recon=0.3604 nll=-0.1867
+[INFO]   E6 [540/1081] total=0.0504 anch=0.0501 recon=0.2806 nll=-0.1624
+[INFO]   E6 [560/1081] total=0.1032 anch=0.1049 recon=0.2881 nll=-0.2080
+[INFO]   E6 [580/1081] total=0.0515 anch=0.0524 recon=0.2813 nll=-0.1865
+[INFO]   E6 [600/1081] total=0.0599 anch=0.0584 recon=0.3263 nll=-0.1652
+[INFO]   E6 [620/1081] total=0.0494 anch=0.0472 recon=0.3612 nll=-0.1718
+[INFO]   E6 [640/1081] total=0.1395 anch=0.1361 recon=0.3872 nll=-0.1639
+[INFO]   E6 [660/1081] total=0.1615 anch=0.1582 recon=0.4112 nll=-0.1808
+[INFO]   E6 [680/1081] total=0.0810 anch=0.0791 recon=0.3359 nll=-0.1643
+[INFO]   E6 [700/1081] total=0.1118 anch=0.1117 recon=0.3049 nll=-0.1825
+[INFO]   E6 [720/1081] total=0.1020 anch=0.1020 recon=0.3222 nll=-0.1931
+[INFO]   E6 [740/1081] total=0.2191 anch=0.2197 recon=0.2994 nll=-0.1918
+[INFO]   E6 [760/1081] total=0.1410 anch=0.1425 recon=0.2743 nll=-0.1954
+[INFO]   E6 [780/1081] total=0.0891 anch=0.0894 recon=0.2777 nll=-0.1734
+[INFO]   E6 [800/1081] total=0.2019 anch=0.1987 recon=0.4131 nll=-0.1841
+[INFO]   E6 [820/1081] total=0.1154 anch=0.1150 recon=0.3107 nll=-0.1786
+[INFO]   E6 [840/1081] total=0.1151 anch=0.1134 recon=0.3585 nll=-0.1816
+[INFO]   E6 [860/1081] total=0.0708 anch=0.0677 recon=0.3456 nll=-0.1450
+[INFO]   E6 [880/1081] total=0.0732 anch=0.0653 recon=0.5013 nll=-0.1429
+[INFO]   E6 [900/1081] total=0.0904 anch=0.0907 recon=0.2570 nll=-0.1600
+[INFO]   E6 [920/1081] total=0.0912 anch=0.0895 recon=0.3565 nll=-0.1782
+[INFO]   E6 [940/1081] total=0.1270 anch=0.1270 recon=0.3020 nll=-0.1811
+[INFO]   E6 [960/1081] total=0.1458 anch=0.1455 recon=0.3072 nll=-0.1781
+[INFO]   E6 [980/1081] total=0.0385 anch=0.0400 recon=0.2670 nll=-0.1914
+[INFO]   E6 [1000/1081] total=0.1363 anch=0.1363 recon=0.2980 nll=-0.1797
+[INFO]   E6 [1020/1081] total=0.0661 anch=0.0648 recon=0.3107 nll=-0.1587
+[INFO]   E6 [1040/1081] total=0.0995 anch=0.0995 recon=0.3007 nll=-0.1800
+[INFO]   E6 [1060/1081] total=0.1076 anch=0.1069 recon=0.2915 nll=-0.1592
+[INFO]   E6 [1080/1081] total=0.1013 anch=0.1018 recon=0.2872 nll=-0.1813
+[INFO]   Timing: 16.47 min/epoch | 14.58 min training steps | 1.83 min blocked on batch building (prefetch on) | peak GPU mem 42.4 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0997 w=1.000  duty=1081/1081  share= 89.4%
+[INFO]     recon   raw=   0.3200 w=0.030  duty=1081/1081  share=  8.6%
+[INFO]     nll     raw=  -0.1784 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1016  probes=55   share= 97.1%
+[INFO]     nll      |g|=   0.0120  probes=55   share=  2.9%
+[INFO]     pre-clip total norm mean 0.102 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1071 (anchor=0.0997 recon=0.3200 nll=-0.0447)
+[INFO]   (validation every 5 epochs) | lr=8.733e-05
+[INFO] 
+============================================================
+Epoch 7/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E7 [0/1081] total=0.1054 anch=0.1006 recon=0.4414 nll=-0.1700
+[INFO]   E7 [20/1081] total=0.0907 anch=0.0882 recon=0.3996 nll=-0.1906
+[INFO]   E7 [40/1081] total=0.1287 anch=0.1239 recon=0.4553 nll=-0.1778
+[INFO]   E7 [60/1081] total=0.0870 anch=0.0881 recon=0.2837 nll=-0.1917
+[INFO]   E7 [80/1081] total=0.1146 anch=0.1150 recon=0.3111 nll=-0.1947
+[INFO]   E7 [100/1081] total=0.1241 anch=0.1227 recon=0.3467 nll=-0.1787
+[INFO]   E7 [120/1081] total=0.0852 anch=0.0855 recon=0.3067 nll=-0.1914
+[INFO]   E7 [140/1081] total=0.0423 anch=0.0422 recon=0.2402 nll=-0.1429
+[INFO]   E7 [160/1081] total=0.1350 anch=0.1345 recon=0.3377 nll=-0.1927
+[INFO]   E7 [180/1081] total=0.1058 anch=0.1066 recon=0.2696 nll=-0.1785
+[INFO]   E7 [200/1081] total=0.0838 anch=0.0824 recon=0.3296 nll=-0.1698
+[INFO]   E7 [220/1081] total=0.0384 anch=0.0374 recon=0.3182 nll=-0.1716
+[INFO]   E7 [240/1081] total=0.0937 anch=0.0914 recon=0.3810 nll=-0.1814
+[INFO]   E7 [260/1081] total=0.1048 anch=0.1043 recon=0.2841 nll=-0.1596
+[INFO]   E7 [280/1081] total=0.0492 anch=0.0470 recon=0.3393 nll=-0.1599
+[INFO]   E7 [300/1081] total=0.0366 anch=0.0362 recon=0.3163 nll=-0.1822
+[INFO]   E7 [320/1081] total=0.1167 anch=0.1151 recon=0.3364 nll=-0.1698
+[INFO]   E7 [340/1081] total=0.0704 anch=0.0728 recon=0.2596 nll=-0.2049
+[INFO]   E7 [360/1081] total=0.1228 anch=0.1212 recon=0.3384 nll=-0.1705
+[INFO]   E7 [380/1081] total=0.1021 anch=0.1013 recon=0.3059 nll=-0.1674
+[INFO]   E7 [400/1081] total=0.0932 anch=0.0916 recon=0.3648 nll=-0.1882
+[INFO]   E7 [420/1081] total=0.0557 anch=0.0517 recon=0.3876 nll=-0.1528
+[INFO]   E7 [440/1081] total=0.0783 anch=0.0780 recon=0.2717 nll=-0.1585
+[INFO]   E7 [460/1081] total=0.1163 anch=0.1143 recon=0.3808 nll=-0.1885
+[INFO]   E7 [480/1081] total=0.1446 anch=0.1420 recon=0.3729 nll=-0.1714
+[INFO]   E7 [500/1081] total=0.1027 anch=0.0993 recon=0.4310 nll=-0.1904
+[INFO]   E7 [520/1081] total=0.0873 anch=0.0873 recon=0.2788 nll=-0.1662
+[INFO]   E7 [540/1081] total=0.0493 anch=0.0488 recon=0.3161 nll=-0.1802
+[INFO]   E7 [560/1081] total=0.0523 anch=0.0528 recon=0.2811 nll=-0.1792
+[INFO]   E7 [580/1081] total=0.0923 anch=0.0936 recon=0.2631 nll=-0.1838
+[INFO]   E7 [600/1081] total=0.0751 anch=0.0742 recon=0.3321 nll=-0.1812
+[INFO]   E7 [620/1081] total=0.1365 anch=0.1341 recon=0.3535 nll=-0.1637
+[INFO]   E7 [640/1081] total=0.1377 anch=0.1368 recon=0.3440 nll=-0.1890
+[INFO]   E7 [660/1081] total=0.0835 anch=0.0856 recon=0.2697 nll=-0.2029
+[INFO]   E7 [680/1081] total=0.0757 anch=0.0764 recon=0.2809 nll=-0.1839
+[INFO]   E7 [700/1081] total=0.1331 anch=0.1344 recon=0.2674 nll=-0.1868
+[INFO]   E7 [720/1081] total=0.0674 anch=0.0646 recon=0.3787 nll=-0.1723
+[INFO]   E7 [740/1081] total=0.1251 anch=0.1266 recon=0.2727 nll=-0.1931
+[INFO]   E7 [760/1081] total=0.0980 anch=0.0992 recon=0.2708 nll=-0.1878
+[INFO]   E7 [780/1081] total=0.0904 anch=0.0919 recon=0.2260 nll=-0.1652
+[INFO]   E7 [800/1081] total=0.1240 anch=0.1220 recon=0.3251 nll=-0.1550
+[INFO]   E7 [820/1081] total=0.1156 anch=0.1154 recon=0.3201 nll=-0.1880
+[INFO]   E7 [840/1081] total=0.0510 anch=0.0486 recon=0.3509 nll=-0.1630
+[INFO]   E7 [860/1081] total=0.0795 anch=0.0759 recon=0.4354 nll=-0.1895
+[INFO]   E7 [880/1081] total=0.1412 anch=0.1403 recon=0.3341 nll=-0.1827
+[INFO]   E7 [900/1081] total=0.1803 anch=0.1774 recon=0.4147 nll=-0.1922
+[INFO]   E7 [920/1081] total=0.0730 anch=0.0732 recon=0.3171 nll=-0.1947
+[INFO]   E7 [940/1081] total=0.1064 anch=0.1051 recon=0.3612 nll=-0.1916
+[INFO]   E7 [960/1081] total=0.1362 anch=0.1366 recon=0.2785 nll=-0.1755
+[INFO]   E7 [980/1081] total=0.1251 anch=0.1245 recon=0.3160 nll=-0.1780
+[INFO]   E7 [1000/1081] total=0.0979 anch=0.0997 recon=0.2448 nll=-0.1841
+[INFO]   E7 [1020/1081] total=0.1688 anch=0.1655 recon=0.3944 nll=-0.1713
+[INFO]   E7 [1040/1081] total=0.0921 anch=0.0899 recon=0.3638 nll=-0.1739
+[INFO]   E7 [1060/1081] total=0.1721 anch=0.1719 recon=0.3093 nll=-0.1813
+[INFO]   E7 [1080/1081] total=0.1820 anch=0.1822 recon=0.2990 nll=-0.1845
+[INFO]   Timing: 16.36 min/epoch | 14.51 min training steps | 1.79 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0994 w=1.000  duty=1081/1081  share= 89.4%
+[INFO]     recon   raw=   0.3180 w=0.030  duty=1081/1081  share=  8.6%
+[INFO]     nll     raw=  -0.1774 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1069  probes=55   share= 97.8%
+[INFO]     nll      |g|=   0.0095  probes=55   share=  2.2%
+[INFO]     pre-clip total norm mean 0.102 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1067 (anchor=0.0994 recon=0.3180 nll=-0.0445)
+[INFO]   (validation every 5 epochs) | lr=8.690e-05
+[INFO] 
+============================================================
+Epoch 8/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E8 [0/1081] total=0.0962 anch=0.0955 recon=0.2879 nll=-0.1588
+[INFO]   E8 [20/1081] total=0.1284 anch=0.1276 recon=0.3219 nll=-0.1768
+[INFO]   E8 [40/1081] total=0.1166 anch=0.1176 recon=0.2738 nll=-0.1827
+[INFO]   E8 [60/1081] total=0.1161 anch=0.1139 recon=0.3812 nll=-0.1848
+[INFO]   E8 [80/1081] total=0.1324 anch=0.1341 recon=0.2568 nll=-0.1875
+[INFO]   E8 [100/1081] total=0.0818 anch=0.0783 recon=0.4242 nll=-0.1836
+[INFO]   E8 [120/1081] total=0.0848 anch=0.0857 recon=0.2754 nll=-0.1824
+[INFO]   E8 [140/1081] total=0.1644 anch=0.1644 recon=0.3052 nll=-0.1846
+[INFO]   E8 [160/1081] total=0.0900 anch=0.0866 recon=0.3883 nll=-0.1645
+[INFO]   E8 [180/1081] total=0.2031 anch=0.2017 recon=0.3196 nll=-0.1647
+[INFO]   E8 [200/1081] total=0.0666 anch=0.0663 recon=0.2861 nll=-0.1665
+[INFO]   E8 [220/1081] total=0.1988 anch=0.1952 recon=0.4017 nll=-0.1701
+[INFO]   E8 [240/1081] total=0.1224 anch=0.1230 recon=0.3053 nll=-0.1948
+[INFO]   E8 [260/1081] total=0.1031 anch=0.1021 recon=0.3608 nll=-0.1968
+[INFO]   E8 [280/1081] total=0.1011 anch=0.0999 recon=0.3394 nll=-0.1801
+[INFO]   E8 [300/1081] total=0.0905 anch=0.0888 recon=0.3473 nll=-0.1756
+[INFO]   E8 [320/1081] total=0.1380 anch=0.1379 recon=0.2985 nll=-0.1776
+[INFO]   E8 [340/1081] total=0.0691 anch=0.0665 recon=0.3856 nll=-0.1797
+[INFO]   E8 [360/1081] total=0.0334 anch=0.0347 recon=0.2589 nll=-0.1822
+[INFO]   E8 [380/1081] total=0.1391 anch=0.1360 recon=0.3363 nll=-0.1384
+[INFO]   E8 [400/1081] total=0.1912 anch=0.1858 recon=0.4890 nll=-0.1851
+[INFO]   E8 [420/1081] total=0.1608 anch=0.1597 recon=0.3564 nll=-0.1917
+[INFO]   E8 [440/1081] total=0.0766 anch=0.0757 recon=0.3370 nll=-0.1831
+[INFO]   E8 [460/1081] total=0.1308 anch=0.1290 recon=0.3613 nll=-0.1794
+[INFO]   E8 [480/1081] total=0.0726 anch=0.0713 recon=0.3312 nll=-0.1720
+[INFO]   E8 [500/1081] total=0.1467 anch=0.1478 recon=0.2718 nll=-0.1846
+[INFO]   E8 [520/1081] total=0.1321 anch=0.1312 recon=0.3150 nll=-0.1713
+[INFO]   E8 [540/1081] total=0.0701 anch=0.0701 recon=0.3090 nll=-0.1851
+[INFO]   E8 [560/1081] total=0.0690 anch=0.0695 recon=0.2678 nll=-0.1718
+[INFO]   E8 [580/1081] total=0.0832 anch=0.0823 recon=0.3401 nll=-0.1852
+[INFO]   E8 [600/1081] total=0.0520 anch=0.0518 recon=0.2888 nll=-0.1697
+[INFO]   E8 [620/1081] total=0.0720 anch=0.0730 recon=0.2819 nll=-0.1883
+[INFO]   E8 [640/1081] total=0.1039 anch=0.1039 recon=0.3224 nll=-0.1935
+[INFO]   E8 [660/1081] total=0.0612 anch=0.0615 recon=0.3035 nll=-0.1884
+[INFO]   E8 [680/1081] total=0.0943 anch=0.0928 recon=0.3648 nll=-0.1893
+[INFO]   E8 [700/1081] total=0.0828 anch=0.0822 recon=0.2965 nll=-0.1668
+[INFO]   E8 [720/1081] total=0.1107 anch=0.1116 recon=0.3152 nll=-0.2068
+[INFO]   E8 [740/1081] total=0.1998 anch=0.1991 recon=0.3455 nll=-0.1927
+[INFO]   E8 [760/1081] total=0.1070 anch=0.1085 recon=0.2666 nll=-0.1896
+[INFO]   E8 [780/1081] total=0.0845 anch=0.0854 recon=0.2373 nll=-0.1609
+[INFO]   E8 [800/1081] total=0.1371 anch=0.1366 recon=0.3312 nll=-0.1890
+[INFO]   E8 [820/1081] total=0.0375 anch=0.0396 recon=0.2239 nll=-0.1770
+[INFO]   E8 [840/1081] total=0.0662 anch=0.0662 recon=0.2963 nll=-0.1772
+[INFO]   E8 [860/1081] total=0.1470 anch=0.1458 recon=0.3323 nll=-0.1749
+[INFO]   E8 [880/1081] total=0.0835 anch=0.0843 recon=0.3138 nll=-0.2052
+[INFO]   E8 [900/1081] total=0.0764 anch=0.0770 recon=0.2881 nll=-0.1849
+[INFO]   E8 [920/1081] total=0.1288 anch=0.1256 recon=0.3815 nll=-0.1651
+[INFO]   E8 [940/1081] total=0.0987 anch=0.1003 recon=0.2481 nll=-0.1819
+[INFO]   E8 [960/1081] total=0.0876 anch=0.0867 recon=0.3489 nll=-0.1908
+[INFO]   E8 [980/1081] total=0.0421 anch=0.0427 recon=0.2812 nll=-0.1802
+[INFO]   E8 [1000/1081] total=0.0703 anch=0.0665 recon=0.4443 nll=-0.1899
+[INFO]   E8 [1020/1081] total=0.1220 anch=0.1222 recon=0.3148 nll=-0.1922
+[INFO]   E8 [1040/1081] total=0.0885 anch=0.0884 recon=0.2684 nll=-0.1595
+[INFO]   E8 [1060/1081] total=0.1003 anch=0.1009 recon=0.2668 nll=-0.1706
+[INFO]   E8 [1080/1081] total=0.0627 anch=0.0613 recon=0.3002 nll=-0.1523
+[INFO]   Timing: 16.43 min/epoch | 14.60 min training steps | 1.79 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0972 w=1.000  duty=1081/1081  share= 89.2%
+[INFO]     recon   raw=   0.3193 w=0.030  duty=1081/1081  share=  8.8%
+[INFO]     nll     raw=  -0.1781 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1015  probes=55   share= 97.7%
+[INFO]     nll      |g|=   0.0093  probes=55   share=  2.3%
+[INFO]     pre-clip total norm mean 0.101 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1046 (anchor=0.0972 recon=0.3193 nll=-0.0446)
+[INFO]   (validation every 5 epochs) | lr=8.646e-05
+[INFO] 
+============================================================
+Epoch 9/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E9 [0/1081] total=0.0674 anch=0.0634 recon=0.4252 nll=-0.1766
+[INFO]   E9 [20/1081] total=0.0833 anch=0.0811 recon=0.3957 nll=-0.1922
+[INFO]   E9 [40/1081] total=0.1167 anch=0.1157 recon=0.3607 nll=-0.1973
+[INFO]   E9 [60/1081] total=0.1287 anch=0.1299 recon=0.2907 nll=-0.1986
+[INFO]   E9 [80/1081] total=0.1250 anch=0.1249 recon=0.3063 nll=-0.1832
+[INFO]   E9 [100/1081] total=0.0866 anch=0.0835 recon=0.3885 nll=-0.1711
+[INFO]   E9 [120/1081] total=0.0654 anch=0.0640 recon=0.3124 nll=-0.1586
+[INFO]   E9 [140/1081] total=0.0999 anch=0.0981 recon=0.3439 nll=-0.1708
+[INFO]   E9 [160/1081] total=0.1118 anch=0.1128 recon=0.2717 nll=-0.1843
+[INFO]   E9 [180/1081] total=0.1007 anch=0.1009 recon=0.2881 nll=-0.1764
+[INFO]   E9 [200/1081] total=0.0813 anch=0.0773 recon=0.3685 nll=-0.1411
+[INFO]   E9 [220/1081] total=0.0886 anch=0.0877 recon=0.2993 nll=-0.1611
+[INFO]   E9 [240/1081] total=0.0844 anch=0.0840 recon=0.2944 nll=-0.1685
+[INFO]   E9 [260/1081] total=0.1700 anch=0.1714 recon=0.2981 nll=-0.2083
+[INFO]   E9 [280/1081] total=0.1282 anch=0.1298 recon=0.2940 nll=-0.2084
+[INFO]   E9 [300/1081] total=0.0908 anch=0.0935 recon=0.2365 nll=-0.1969
+[INFO]   E9 [320/1081] total=0.1556 anch=0.1552 recon=0.3254 nll=-0.1864
+[INFO]   E9 [340/1081] total=0.0975 anch=0.0940 recon=0.4022 nll=-0.1728
+[INFO]   E9 [360/1081] total=0.1814 anch=0.1811 recon=0.3003 nll=-0.1754
+[INFO]   E9 [380/1081] total=0.0533 anch=0.0542 recon=0.2762 nll=-0.1840
+[INFO]   E9 [400/1081] total=0.0575 anch=0.0583 recon=0.2824 nll=-0.1855
+[INFO]   E9 [420/1081] total=0.1087 anch=0.1055 recon=0.4493 nll=-0.2061
+[INFO]   E9 [440/1081] total=0.1098 anch=0.1083 recon=0.3415 nll=-0.1763
+[INFO]   E9 [460/1081] total=0.0924 anch=0.0905 recon=0.3393 nll=-0.1662
+[INFO]   E9 [480/1081] total=0.0534 anch=0.0538 recon=0.2877 nll=-0.1805
+[INFO]   E9 [500/1081] total=0.0707 anch=0.0714 recon=0.2932 nll=-0.1894
+[INFO]   E9 [520/1081] total=0.0861 anch=0.0864 recon=0.2821 nll=-0.1755
+[INFO]   E9 [540/1081] total=0.0683 anch=0.0658 recon=0.3049 nll=-0.1338
+[INFO]   E9 [560/1081] total=0.0531 anch=0.0532 recon=0.3046 nll=-0.1834
+[INFO]   E9 [580/1081] total=0.0970 anch=0.0985 recon=0.2462 nll=-0.1775
+[INFO]   E9 [600/1081] total=0.1029 anch=0.1012 recon=0.3398 nll=-0.1695
+[INFO]   E9 [620/1081] total=0.0594 anch=0.0596 recon=0.2726 nll=-0.1672
+[INFO]   E9 [640/1081] total=0.0798 anch=0.0768 recon=0.3842 nll=-0.1703
+[INFO]   E9 [660/1081] total=0.0777 anch=0.0788 recon=0.2978 nll=-0.2003
+[INFO]   E9 [680/1081] total=0.0586 anch=0.0590 recon=0.2971 nll=-0.1869
+[INFO]   E9 [700/1081] total=0.0668 anch=0.0674 recon=0.2795 nll=-0.1791
+[INFO]   E9 [720/1081] total=0.0465 anch=0.0470 recon=0.2740 nll=-0.1753
+[INFO]   E9 [740/1081] total=0.0925 anch=0.0900 recon=0.4101 nll=-0.1947
+[INFO]   E9 [760/1081] total=0.0480 anch=0.0501 recon=0.2257 nll=-0.1768
+[INFO]   E9 [780/1081] total=0.0938 anch=0.0949 recon=0.2625 nll=-0.1806
+[INFO]   E9 [800/1081] total=0.0629 anch=0.0629 recon=0.2586 nll=-0.1551
+[INFO]   E9 [820/1081] total=0.0790 anch=0.0797 recon=0.2808 nll=-0.1834
+[INFO]   E9 [840/1081] total=0.1185 anch=0.1200 recon=0.2641 nll=-0.1885
+[INFO]   E9 [860/1081] total=0.0630 anch=0.0638 recon=0.2682 nll=-0.1775
+[INFO]   E9 [880/1081] total=0.0697 anch=0.0705 recon=0.2665 nll=-0.1751
+[INFO]   E9 [900/1081] total=0.0908 anch=0.0913 recon=0.2896 nll=-0.1842
+[INFO]   E9 [920/1081] total=0.0823 anch=0.0806 recon=0.3587 nll=-0.1814
+[INFO]   E9 [940/1081] total=0.0912 anch=0.0894 recon=0.3270 nll=-0.1609
+[INFO]   E9 [960/1081] total=0.1293 anch=0.1297 recon=0.2616 nll=-0.1649
+[INFO]   E9 [980/1081] total=0.0641 anch=0.0623 recon=0.3323 nll=-0.1631
+[INFO]   E9 [1000/1081] total=0.1807 anch=0.1787 recon=0.3534 nll=-0.1707
+[INFO]   E9 [1020/1081] total=0.0352 anch=0.0361 recon=0.2260 nll=-0.1536
+[INFO]   E9 [1040/1081] total=0.1539 anch=0.1524 recon=0.3713 nll=-0.1934
+[INFO]   E9 [1060/1081] total=0.0570 anch=0.0547 recon=0.3670 nll=-0.1730
+[INFO]   E9 [1080/1081] total=0.0940 anch=0.0927 recon=0.3682 nll=-0.1938
+[INFO]   Timing: 16.30 min/epoch | 14.45 min training steps | 1.81 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0966 w=1.000  duty=1081/1081  share= 89.1%
+[INFO]     recon   raw=   0.3184 w=0.030  duty=1081/1081  share=  8.8%
+[INFO]     nll     raw=  -0.1786 w=0.050  duty=271/1081  share=  2.1%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.0969  probes=55   share= 97.3%
+[INFO]     nll      |g|=   0.0107  probes=55   share=  2.7%
+[INFO]     pre-clip total norm mean 0.102 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1039 (anchor=0.0966 recon=0.3184 nll=-0.0448)
+[INFO]   (validation every 5 epochs) | lr=8.603e-05
+[INFO] 
+============================================================
+Epoch 10/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E10 [0/1081] total=0.0866 anch=0.0866 recon=0.3374 nll=-0.2017
+[INFO]   E10 [20/1081] total=0.0796 anch=0.0784 recon=0.3377 nll=-0.1770
+[INFO]   E10 [40/1081] total=0.1252 anch=0.1257 recon=0.2905 nll=-0.1848
+[INFO]   E10 [60/1081] total=0.0366 anch=0.0355 recon=0.3236 nll=-0.1724
+[INFO]   E10 [80/1081] total=0.1071 anch=0.1046 recon=0.3272 nll=-0.1456
+[INFO]   E10 [100/1081] total=0.1080 anch=0.1109 recon=0.2231 nll=-0.1918
+[INFO]   E10 [120/1081] total=0.0329 anch=0.0348 recon=0.2314 nll=-0.1777
+[INFO]   E10 [140/1081] total=0.1157 anch=0.1135 recon=0.3583 nll=-0.1724
+[INFO]   E10 [160/1081] total=0.2144 anch=0.2129 recon=0.3491 nll=-0.1798
+[INFO]   E10 [180/1081] total=0.0871 anch=0.0867 recon=0.3010 nll=-0.1726
+[INFO]   E10 [200/1081] total=0.0768 anch=0.0787 recon=0.2456 nll=-0.1850
+[INFO]   E10 [220/1081] total=0.1019 anch=0.1007 recon=0.3363 nll=-0.1785
+[INFO]   E10 [240/1081] total=0.0424 anch=0.0393 recon=0.3968 nll=-0.1765
+[INFO]   E10 [260/1081] total=0.1180 anch=0.1163 recon=0.3455 nll=-0.1745
+[INFO]   E10 [280/1081] total=0.1553 anch=0.1551 recon=0.3212 nll=-0.1881
+[INFO]   E10 [300/1081] total=0.0514 anch=0.0498 recon=0.3311 nll=-0.1651
+[INFO]   E10 [320/1081] total=0.1701 anch=0.1686 recon=0.3666 nll=-0.1900
+[INFO]   E10 [340/1081] total=0.0719 anch=0.0727 recon=0.2504 nll=-0.1660
+[INFO]   E10 [360/1081] total=0.1159 anch=0.1117 recon=0.4312 nll=-0.1745
+[INFO]   E10 [380/1081] total=0.0964 anch=0.0950 recon=0.3378 nll=-0.1756
+[INFO]   E10 [400/1081] total=0.1965 anch=0.1936 recon=0.3837 nll=-0.1728
+[INFO]   E10 [420/1081] total=0.2559 anch=0.2544 recon=0.3754 nll=-0.1961
+[INFO]   E10 [440/1081] total=0.0745 anch=0.0758 recon=0.2491 nll=-0.1739
+[INFO]   E10 [460/1081] total=0.0856 anch=0.0863 recon=0.2955 nll=-0.1924
+[INFO]   E10 [480/1081] total=0.0578 anch=0.0576 recon=0.3002 nll=-0.1749
+[INFO]   E10 [500/1081] total=0.0567 anch=0.0550 recon=0.2989 nll=-0.1451
+[INFO]   E10 [520/1081] total=0.1898 anch=0.1869 recon=0.3787 nll=-0.1691
+[INFO]   E10 [540/1081] total=0.0914 anch=0.0913 recon=0.2973 nll=-0.1767
+[INFO]   E10 [560/1081] total=0.0459 anch=0.0468 recon=0.2469 nll=-0.1658
+[INFO]   E10 [580/1081] total=0.0874 anch=0.0864 recon=0.3389 nll=-0.1834
+[INFO]   E10 [600/1081] total=0.0829 anch=0.0822 recon=0.3243 nll=-0.1815
+[INFO]   E10 [620/1081] total=0.0883 anch=0.0865 recon=0.3746 nll=-0.1899
+[INFO]   E10 [640/1081] total=0.0660 anch=0.0638 recon=0.3490 nll=-0.1638
+[INFO]   E10 [660/1081] total=0.1595 anch=0.1566 recon=0.3639 nll=-0.1619
+[INFO]   E10 [680/1081] total=0.0785 anch=0.0780 recon=0.2999 nll=-0.1695
+[INFO]   E10 [700/1081] total=0.0688 anch=0.0679 recon=0.2987 nll=-0.1614
+[INFO]   E10 [720/1081] total=0.1108 anch=0.1132 recon=0.2689 nll=-0.2083
+[INFO]   E10 [740/1081] total=0.1172 anch=0.1186 recon=0.2997 nll=-0.2071
+[INFO]   E10 [760/1081] total=0.1668 anch=0.1681 recon=0.3014 nll=-0.2061
+[INFO]   E10 [780/1081] total=0.0610 anch=0.0621 recon=0.2767 nll=-0.1881
+[INFO]   E10 [800/1081] total=0.1180 anch=0.1182 recon=0.2774 nll=-0.1711
+[INFO]   E10 [820/1081] total=0.0757 anch=0.0775 recon=0.2445 nll=-0.1835
+[INFO]   E10 [840/1081] total=0.1558 anch=0.1563 recon=0.2988 nll=-0.1894
+[INFO]   E10 [860/1081] total=0.1225 anch=0.1217 recon=0.3269 nll=-0.1808
+[INFO]   E10 [880/1081] total=0.0671 anch=0.0643 recon=0.3887 nll=-0.1790
+[INFO]   E10 [900/1081] total=0.1249 anch=0.1226 recon=0.3410 nll=-0.1571
+[INFO]   E10 [920/1081] total=0.1331 anch=0.1319 recon=0.3734 nll=-0.1994
+[INFO]   E10 [940/1081] total=0.1196 anch=0.1173 recon=0.3804 nll=-0.1833
+[INFO]   E10 [960/1081] total=0.0834 anch=0.0841 recon=0.2786 nll=-0.1814
+[INFO]   E10 [980/1081] total=0.1693 anch=0.1688 recon=0.3320 nll=-0.1901
+[INFO]   E10 [1000/1081] total=0.1230 anch=0.1220 recon=0.3087 nll=-0.1656
+[INFO]   E10 [1020/1081] total=0.1165 anch=0.1169 recon=0.2987 nll=-0.1866
+[INFO]   E10 [1040/1081] total=0.1782 anch=0.1782 recon=0.3179 nll=-0.1924
+[INFO]   E10 [1060/1081] total=0.1159 anch=0.1149 recon=0.3306 nll=-0.1771
+[INFO]   E10 [1080/1081] total=0.0592 anch=0.0525 recon=0.3022 nll=-0.0484
+[INFO]   Timing: 16.25 min/epoch | 14.48 min training steps | 1.72 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.1000 w=1.000  duty=1081/1081  share= 89.5%
+[INFO]     recon   raw=   0.3180 w=0.030  duty=1081/1081  share=  8.5%
+[INFO]     nll     raw=  -0.1765 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1075  probes=55   share= 97.2%
+[INFO]     nll      |g|=   0.0125  probes=55   share=  2.8%
+[INFO]     pre-clip total norm mean 0.103 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1073 (anchor=0.1000 recon=0.3180 nll=-0.0443)
+[INFO]   val anchor=0.1126 psnr_x0_lowt=26.71 | lr=8.560e-05
+  *** SAMPLED (the metric that matters): psnr=18.48 dB  vgg_percep=1.9482  sharp=1.164  (cfg=3.0, 20 steps, EMA weights)
+      by turn size: std vggp=1.6524 sharp=1.015 | LARGE vggp=2.2440 sharp=1.313 psnr=15.96
+[INFO]   -> new best by blur-penalised sampled_vggp=1.9482 (epoch=10, EMA weights)
+[INFO]   checkpoint: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw4_ab50_ft/checkpoint_epoch0010.pt
+[INFO]   (sample grid rendered with classifier-free guidance scale=3.0)
+[INFO]   sample grid: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw4_ab50_ft/samples/epoch_0010.png (src | coarse | gen | tgt | uncertainty)
+[INFO] 
+============================================================
+Epoch 11/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E11 [0/1081] total=0.1201 anch=0.1192 recon=0.3396 nll=-0.1859
+[INFO]   E11 [20/1081] total=0.1237 anch=0.1235 recon=0.3320 nll=-0.1943
+[INFO]   E11 [40/1081] total=0.1260 anch=0.1178 recon=0.6303 nll=-0.2160
+[INFO]   E11 [60/1081] total=0.0707 anch=0.0718 recon=0.2934 nll=-0.1974
+[INFO]   E11 [80/1081] total=0.0623 anch=0.0586 recon=0.4016 nll=-0.1671
+[INFO]   E11 [100/1081] total=0.1398 anch=0.1391 recon=0.3451 nll=-0.1948
+[INFO]   E11 [120/1081] total=0.1774 anch=0.1751 recon=0.3754 nll=-0.1791
+[INFO]   E11 [140/1081] total=0.0888 anch=0.0861 recon=0.3263 nll=-0.1412
+[INFO]   E11 [160/1081] total=0.0553 anch=0.0558 recon=0.2966 nll=-0.1882
+[INFO]   E11 [180/1081] total=0.0887 anch=0.0890 recon=0.2943 nll=-0.1823
+[INFO]   E11 [200/1081] total=0.0936 anch=0.0935 recon=0.3001 nll=-0.1794
+[INFO]   E11 [220/1081] total=0.0951 anch=0.0942 recon=0.3377 nll=-0.1862
+[INFO]   E11 [240/1081] total=0.0779 anch=0.0791 recon=0.2406 nll=-0.1672
+[INFO]   E11 [260/1081] total=0.0707 anch=0.0682 recon=0.3324 nll=-0.1480
+[INFO]   E11 [280/1081] total=0.1324 anch=0.1304 recon=0.3887 nll=-0.1934
+[INFO]   E11 [300/1081] total=0.0929 anch=0.0930 recon=0.2901 nll=-0.1767
+[INFO]   E11 [320/1081] total=0.1198 anch=0.1177 recon=0.4163 nll=-0.2085
+[INFO]   E11 [340/1081] total=0.0971 anch=0.0946 recon=0.4119 nll=-0.1985
+[INFO]   E11 [360/1081] total=0.0787 anch=0.0796 recon=0.2936 nll=-0.1930
+[INFO]   E11 [380/1081] total=0.0752 anch=0.0757 recon=0.3223 nll=-0.2046
+[INFO]   E11 [400/1081] total=0.0427 anch=0.0418 recon=0.3272 nll=-0.1792
+[INFO]   E11 [420/1081] total=0.1246 anch=0.1208 recon=0.4603 nll=-0.2010
+[INFO]   E11 [440/1081] total=0.1990 anch=0.1981 recon=0.3541 nll=-0.1961
+[INFO]   E11 [460/1081] total=0.1530 anch=0.1503 recon=0.4021 nll=-0.1875
+[INFO]   E11 [480/1081] total=0.1791 anch=0.1788 recon=0.3380 nll=-0.1967
+[INFO]   E11 [500/1081] total=0.1057 anch=0.0999 recon=0.4588 nll=-0.1594
+[INFO]   E11 [520/1081] total=0.0671 anch=0.0656 recon=0.2986 nll=-0.1486
+[INFO]   E11 [540/1081] total=0.1756 anch=0.1755 recon=0.3199 nll=-0.1892
+[INFO]   E11 [560/1081] total=0.1072 anch=0.1069 recon=0.3188 nll=-0.1848
+[INFO]   E11 [580/1081] total=0.0342 anch=0.0332 recon=0.2349 nll=-0.1194
+[INFO]   E11 [600/1081] total=0.1325 anch=0.1306 recon=0.3433 nll=-0.1682
+[INFO]   E11 [620/1081] total=0.0997 anch=0.0979 recon=0.3239 nll=-0.1587
+[INFO]   E11 [640/1081] total=0.1168 anch=0.1168 recon=0.3249 nll=-0.1939
+[INFO]   E11 [660/1081] total=0.0662 anch=0.0662 recon=0.3010 nll=-0.1811
+[INFO]   E11 [680/1081] total=0.0943 anch=0.0936 recon=0.3463 nll=-0.1940
+[INFO]   E11 [700/1081] total=0.1548 anch=0.1568 recon=0.2625 nll=-0.1965
+[INFO]   E11 [720/1081] total=0.1454 anch=0.1438 recon=0.3558 nll=-0.1805
+[INFO]   E11 [740/1081] total=0.0949 anch=0.0959 recon=0.2659 nll=-0.1794
+[INFO]   E11 [760/1081] total=0.1259 anch=0.1276 recon=0.2410 nll=-0.1770
+[INFO]   E11 [780/1081] total=0.0470 anch=0.0494 recon=0.2233 nll=-0.1813
+[INFO]   E11 [800/1081] total=0.0457 anch=0.0459 recon=0.2655 nll=-0.1623
+[INFO]   E11 [820/1081] total=0.1356 anch=0.1330 recon=0.3857 nll=-0.1797
+[INFO]   E11 [840/1081] total=0.0589 anch=0.0588 recon=0.3242 nll=-0.1925
+[INFO]   E11 [860/1081] total=0.0807 anch=0.0793 recon=0.3527 nll=-0.1828
+[INFO]   E11 [880/1081] total=0.0422 anch=0.0407 recon=0.2988 nll=-0.1496
+[INFO]   E11 [900/1081] total=0.0584 anch=0.0606 recon=0.2443 nll=-0.1898
+[INFO]   E11 [920/1081] total=0.0795 anch=0.0807 recon=0.2534 nll=-0.1764
+[INFO]   E11 [940/1081] total=0.1500 anch=0.1488 recon=0.3432 nll=-0.1820
+[INFO]   E11 [960/1081] total=0.0920 anch=0.0924 recon=0.2587 nll=-0.1634
+[INFO]   E11 [980/1081] total=0.0996 anch=0.0988 recon=0.3427 nll=-0.1902
+[INFO]   E11 [1000/1081] total=0.1736 anch=0.1712 recon=0.3500 nll=-0.1611
+[INFO]   E11 [1020/1081] total=0.0604 anch=0.0598 recon=0.3172 nll=-0.1782
+[INFO]   E11 [1040/1081] total=0.0652 anch=0.0636 recon=0.3448 nll=-0.1736
+[INFO]   E11 [1060/1081] total=0.1108 anch=0.1128 recon=0.2430 nll=-0.1851
+[INFO]   E11 [1080/1081] total=0.1238 anch=0.1223 recon=0.3044 nll=-0.1541
+[INFO]   Timing: 16.30 min/epoch | 14.49 min training steps | 1.76 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0979 w=1.000  duty=1081/1081  share= 89.2%
+[INFO]     recon   raw=   0.3196 w=0.030  duty=1081/1081  share=  8.7%
+[INFO]     nll     raw=  -0.1780 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1036  probes=55   share= 97.3%
+[INFO]     nll      |g|=   0.0115  probes=55   share=  2.7%
+[INFO]     pre-clip total norm mean 0.103 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1052 (anchor=0.0979 recon=0.3196 nll=-0.0446)
+[INFO]   (validation every 5 epochs) | lr=8.517e-05
+[INFO] 
+============================================================
+Epoch 12/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E12 [0/1081] total=0.0930 anch=0.0957 recon=0.2378 nll=-0.1968
+[INFO]   E12 [20/1081] total=0.2315 anch=0.2317 recon=0.3199 nll=-0.1960
+[INFO]   E12 [40/1081] total=0.0646 anch=0.0644 recon=0.3020 nll=-0.1790
+[INFO]   E12 [60/1081] total=0.1263 anch=0.1265 recon=0.2866 nll=-0.1753
+[INFO]   E12 [80/1081] total=0.0577 anch=0.0589 recon=0.2380 nll=-0.1670
+[INFO]   E12 [100/1081] total=0.1160 anch=0.1151 recon=0.2957 nll=-0.1591
+[INFO]   E12 [120/1081] total=0.0968 anch=0.0957 recon=0.3117 nll=-0.1660
+[INFO]   E12 [140/1081] total=0.0719 anch=0.0709 recon=0.3586 nll=-0.1957
+[INFO]   E12 [160/1081] total=0.1943 anch=0.1929 recon=0.3193 nll=-0.1646
+[INFO]   E12 [180/1081] total=0.1302 anch=0.1287 recon=0.3646 nll=-0.1885
+[INFO]   E12 [200/1081] total=0.1195 anch=0.1193 recon=0.3247 nll=-0.1903
+[INFO]   E12 [220/1081] total=0.1080 anch=0.1064 recon=0.3448 nll=-0.1746
+[INFO]   E12 [240/1081] total=0.0711 anch=0.0707 recon=0.3017 nll=-0.1735
+[INFO]   E12 [260/1081] total=0.1918 anch=0.1915 recon=0.2824 nll=-0.1637
+[INFO]   E12 [280/1081] total=0.0869 anch=0.0867 recon=0.2703 nll=-0.1585
+[INFO]   E12 [300/1081] total=0.1013 anch=0.1008 recon=0.3422 nll=-0.1944
+[INFO]   E12 [320/1081] total=0.1130 anch=0.1145 recon=0.2756 nll=-0.1954
+[INFO]   E12 [340/1081] total=0.1278 anch=0.1287 recon=0.2760 nll=-0.1831
+[INFO]   E12 [360/1081] total=0.0860 anch=0.0842 recon=0.3345 nll=-0.1651
+[INFO]   E12 [380/1081] total=0.0687 anch=0.0669 recon=0.3410 nll=-0.1684
+[INFO]   E12 [400/1081] total=0.1098 anch=0.1098 recon=0.3093 nll=-0.1861
+[INFO]   E12 [420/1081] total=0.0921 anch=0.0911 recon=0.3782 nll=-0.2058
+[INFO]   E12 [440/1081] total=0.1362 anch=0.1350 recon=0.3472 nll=-0.1853
+[INFO]   E12 [460/1081] total=0.0835 anch=0.0848 recon=0.2573 nll=-0.1790
+[INFO]   E12 [480/1081] total=0.0649 anch=0.0635 recon=0.3119 nll=-0.1595
+[INFO]   E12 [500/1081] total=0.1260 anch=0.1260 recon=0.3172 nll=-0.1910
+[INFO]   E12 [520/1081] total=0.0458 anch=0.0473 recon=0.2682 nll=-0.1890
+[INFO]   E12 [540/1081] total=0.0525 anch=0.0517 recon=0.3523 nll=-0.1966
+[INFO]   E12 [560/1081] total=0.0995 anch=0.0963 recon=0.4115 nll=-0.1822
+[INFO]   E12 [580/1081] total=0.1722 anch=0.1712 recon=0.3630 nll=-0.1976
+[INFO]   E12 [600/1081] total=0.1014 anch=0.1007 recon=0.3223 nll=-0.1810
+[INFO]   E12 [620/1081] total=0.1088 anch=0.1095 recon=0.2794 nll=-0.1805
+[INFO]   E12 [640/1081] total=0.1171 anch=0.1140 recon=0.3881 nll=-0.1705
+[INFO]   E12 [660/1081] total=0.0384 anch=0.0399 recon=0.2943 nll=-0.2067
+[INFO]   E12 [680/1081] total=0.1152 anch=0.1166 recon=0.2728 nll=-0.1919
+[INFO]   E12 [700/1081] total=0.1035 anch=0.1014 recon=0.3195 nll=-0.1500
+[INFO]   E12 [720/1081] total=0.0907 anch=0.0843 recon=0.4786 nll=-0.1583
+[INFO]   E12 [740/1081] total=0.1130 anch=0.1105 recon=0.3998 nll=-0.1888
+[INFO]   E12 [760/1081] total=0.0721 anch=0.0707 recon=0.3323 nll=-0.1713
+[INFO]   E12 [780/1081] total=0.0665 anch=0.0677 recon=0.2878 nll=-0.1954
+[INFO]   E12 [800/1081] total=0.0713 anch=0.0702 recon=0.3177 nll=-0.1692
+[INFO]   E12 [820/1081] total=0.1050 anch=0.1023 recon=0.3514 nll=-0.1569
+[INFO]   E12 [840/1081] total=0.0593 anch=0.0608 recon=0.2398 nll=-0.1739
+[INFO]   E12 [860/1081] total=0.0468 anch=0.0478 recon=0.2580 nll=-0.1747
+[INFO]   E12 [880/1081] total=0.0786 anch=0.0772 recon=0.3378 nll=-0.1746
+[INFO]   E12 [900/1081] total=0.0828 anch=0.0822 recon=0.3054 nll=-0.1726
+[INFO]   E12 [920/1081] total=0.0587 anch=0.0585 recon=0.3105 nll=-0.1823
+[INFO]   E12 [940/1081] total=0.1026 anch=0.0992 recon=0.3829 nll=-0.1628
+[INFO]   E12 [960/1081] total=0.0735 anch=0.0734 recon=0.3212 nll=-0.1900
+[INFO]   E12 [980/1081] total=0.1065 anch=0.1088 recon=0.2508 nll=-0.1966
+[INFO]   E12 [1000/1081] total=0.1681 anch=0.1686 recon=0.2838 nll=-0.1794
+[INFO]   E12 [1020/1081] total=0.0607 anch=0.0606 recon=0.3238 nll=-0.1918
+[INFO]   E12 [1040/1081] total=0.0314 anch=0.0329 recon=0.2757 nll=-0.1943
+[INFO]   E12 [1060/1081] total=0.0882 anch=0.0859 recon=0.3660 nll=-0.1737
+[INFO]   E12 [1080/1081] total=0.1250 anch=0.1221 recon=0.3854 nll=-0.1733
+[INFO]   Timing: 16.32 min/epoch | 14.58 min training steps | 1.69 min blocked on batch building (prefetch on) | peak GPU mem 42.4 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0972 w=1.000  duty=1081/1081  share= 89.1%
+[INFO]     recon   raw=   0.3212 w=0.030  duty=1081/1081  share=  8.8%
+[INFO]     nll     raw=  -0.1780 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1034  probes=55   share= 97.7%
+[INFO]     nll      |g|=   0.0098  probes=55   share=  2.3%
+[INFO]     pre-clip total norm mean 0.103 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1046 (anchor=0.0972 recon=0.3212 nll=-0.0446)
+[INFO]   (validation every 5 epochs) | lr=8.475e-05
+[INFO] 
+============================================================
+Epoch 13/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E13 [0/1081] total=0.0707 anch=0.0681 recon=0.3864 nll=-0.1788
+[INFO]   E13 [20/1081] total=0.1781 anch=0.1762 recon=0.3422 nll=-0.1666
+[INFO]   E13 [40/1081] total=0.1120 anch=0.1116 recon=0.2894 nll=-0.1659
+[INFO]   E13 [60/1081] total=0.0843 anch=0.0821 recon=0.3694 nll=-0.1772
+[INFO]   E13 [80/1081] total=0.0996 anch=0.0977 recon=0.3680 nll=-0.1819
+[INFO]   E13 [100/1081] total=0.0615 anch=0.0647 recon=0.1948 nll=-0.1809
+[INFO]   E13 [120/1081] total=0.0606 anch=0.0601 recon=0.2851 nll=-0.1616
+[INFO]   E13 [140/1081] total=0.0994 anch=0.0994 recon=0.2910 nll=-0.1749
+[INFO]   E13 [160/1081] total=0.1307 anch=0.1308 recon=0.3045 nll=-0.1840
+[INFO]   E13 [180/1081] total=0.1869 anch=0.1851 recon=0.3128 nll=-0.1519
+[INFO]   E13 [200/1081] total=0.0420 anch=0.0419 recon=0.2416 nll=-0.1439
+[INFO]   E13 [220/1081] total=0.0550 anch=0.0560 recon=0.2806 nll=-0.1886
+[INFO]   E13 [240/1081] total=0.0472 anch=0.0491 recon=0.2665 nll=-0.1975
+[INFO]   E13 [260/1081] total=0.0510 anch=0.0506 recon=0.3370 nll=-0.1924
+[INFO]   E13 [280/1081] total=0.0716 anch=0.0736 recon=0.2349 nll=-0.1795
+[INFO]   E13 [300/1081] total=0.0965 anch=0.0953 recon=0.3179 nll=-0.1660
+[INFO]   E13 [320/1081] total=0.0880 anch=0.0884 recon=0.2705 nll=-0.1704
+[INFO]   E13 [340/1081] total=0.1823 anch=0.1815 recon=0.3690 nll=-0.2057
+[INFO]   E13 [360/1081] total=0.0792 anch=0.0778 recon=0.3393 nll=-0.1753
+[INFO]   E13 [380/1081] total=0.0905 anch=0.0887 recon=0.3469 nll=-0.1719
+[INFO]   E13 [400/1081] total=0.1094 anch=0.1083 recon=0.3141 nll=-0.1661
+[INFO]   E13 [420/1081] total=0.1025 anch=0.1001 recon=0.3794 nll=-0.1790
+[INFO]   E13 [440/1081] total=0.0763 anch=0.0752 recon=0.3636 nll=-0.1973
+[INFO]   E13 [460/1081] total=0.1241 anch=0.1228 recon=0.3440 nll=-0.1797
+[INFO]   E13 [480/1081] total=0.0878 anch=0.0886 recon=0.2816 nll=-0.1843
+[INFO]   E13 [500/1081] total=0.0649 anch=0.0653 recon=0.3220 nll=-0.2006
+[INFO]   E13 [520/1081] total=0.0756 anch=0.0748 recon=0.3517 nll=-0.1962
+[INFO]   E13 [540/1081] total=0.0399 anch=0.0362 recon=0.3714 nll=-0.1484
+[INFO]   E13 [560/1081] total=0.1036 anch=0.1016 recon=0.3288 nll=-0.1578
+[INFO]   E13 [580/1081] total=0.1222 anch=0.1235 recon=0.2524 nll=-0.1778
+[INFO]   E13 [600/1081] total=0.0719 anch=0.0721 recon=0.2456 nll=-0.1504
+[INFO]   E13 [620/1081] total=0.0695 anch=0.0687 recon=0.3485 nll=-0.1928
+[INFO]   E13 [640/1081] total=0.0591 anch=0.0591 recon=0.2749 nll=-0.1648
+[INFO]   E13 [660/1081] total=0.0561 anch=0.0578 recon=0.2787 nll=-0.2003
+[INFO]   E13 [680/1081] total=0.0975 anch=0.0960 recon=0.3408 nll=-0.1740
+[INFO]   E13 [700/1081] total=0.0486 anch=0.0503 recon=0.2539 nll=-0.1863
+[INFO]   E13 [720/1081] total=0.0798 anch=0.0806 recon=0.2881 nll=-0.1891
+[INFO]   E13 [740/1081] total=0.1006 anch=0.0959 recon=0.4639 nll=-0.1835
+[INFO]   E13 [760/1081] total=0.0842 anch=0.0853 recon=0.2568 nll=-0.1775
+[INFO]   E13 [780/1081] total=0.1840 anch=0.1818 recon=0.3475 nll=-0.1631
+[INFO]   E13 [800/1081] total=0.0213 anch=0.0231 recon=0.2139 nll=-0.1643
+[INFO]   E13 [820/1081] total=0.1045 anch=0.1041 recon=0.3487 nll=-0.2007
+[INFO]   E13 [840/1081] total=0.1025 anch=0.1030 recon=0.3215 nll=-0.2021
+[INFO]   E13 [860/1081] total=0.1555 anch=0.1556 recon=0.3091 nll=-0.1861
+[INFO]   E13 [880/1081] total=0.0602 anch=0.0587 recon=0.3380 nll=-0.1718
+[INFO]   E13 [900/1081] total=0.0896 anch=0.0881 recon=0.3205 nll=-0.1633
+[INFO]   E13 [920/1081] total=0.1068 anch=0.1061 recon=0.3763 nll=-0.2131
+[INFO]   E13 [940/1081] total=0.0729 anch=0.0740 recon=0.2816 nll=-0.1899
+[INFO]   E13 [960/1081] total=0.1350 anch=0.1359 recon=0.2867 nll=-0.1899
+[INFO]   E13 [980/1081] total=0.0716 anch=0.0714 recon=0.3090 nll=-0.1803
+[INFO]   E13 [1000/1081] total=0.0804 anch=0.0811 recon=0.2498 nll=-0.1644
+[INFO]   E13 [1020/1081] total=0.0874 anch=0.0873 recon=0.3183 nll=-0.1894
+[INFO]   E13 [1040/1081] total=0.0458 anch=0.0462 recon=0.3083 nll=-0.1928
+[INFO]   E13 [1060/1081] total=0.0760 anch=0.0755 recon=0.3015 nll=-0.1713
+[INFO]   E13 [1080/1081] total=0.1726 anch=0.1672 recon=0.4758 nll=-0.1782
+[INFO]   Timing: 16.35 min/epoch | 14.46 min training steps | 1.84 min blocked on batch building (prefetch on) | peak GPU mem 42.4 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0982 w=1.000  duty=1081/1081  share= 89.3%
+[INFO]     recon   raw=   0.3195 w=0.030  duty=1081/1081  share=  8.7%
+[INFO]     nll     raw=  -0.1780 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.0981  probes=55   share= 97.5%
+[INFO]     nll      |g|=   0.0100  probes=55   share=  2.5%
+[INFO]     pre-clip total norm mean 0.103 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1056 (anchor=0.0982 recon=0.3195 nll=-0.0446)
+[INFO]   (validation every 5 epochs) | lr=8.432e-05
+[INFO] 
+============================================================
+Epoch 14/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E14 [0/1081] total=0.0842 anch=0.0843 recon=0.2712 nll=-0.1652
+[INFO]   E14 [20/1081] total=0.1096 anch=0.1102 recon=0.3188 nll=-0.2039
+[INFO]   E14 [40/1081] total=0.0596 anch=0.0592 recon=0.2794 nll=-0.1599
+[INFO]   E14 [60/1081] total=0.0676 anch=0.0676 recon=0.2812 nll=-0.1693
+[INFO]   E14 [80/1081] total=0.1148 anch=0.1136 recon=0.3665 nll=-0.1959
+[INFO]   E14 [100/1081] total=0.0652 anch=0.0644 recon=0.3262 nll=-0.1800
+[INFO]   E14 [120/1081] total=0.0918 anch=0.0928 recon=0.2706 nll=-0.1823
+[INFO]   E14 [140/1081] total=0.1112 anch=0.1103 recon=0.3425 nll=-0.1883
+[INFO]   E14 [160/1081] total=0.1114 anch=0.1119 recon=0.2871 nll=-0.1806
+[INFO]   E14 [180/1081] total=0.1047 anch=0.1015 recon=0.3649 nll=-0.1559
+[INFO]   E14 [200/1081] total=0.0749 anch=0.0746 recon=0.3308 nll=-0.1937
+[INFO]   E14 [220/1081] total=0.0701 anch=0.0688 recon=0.3312 nll=-0.1736
+[INFO]   E14 [240/1081] total=0.0531 anch=0.0550 recon=0.2621 nll=-0.1935
+[INFO]   E14 [260/1081] total=0.1372 anch=0.1358 recon=0.3315 nll=-0.1715
+[INFO]   E14 [280/1081] total=0.0616 anch=0.0607 recon=0.3273 nll=-0.1778
+[INFO]   E14 [300/1081] total=0.0944 anch=0.0936 recon=0.3619 nll=-0.2000
+[INFO]   E14 [320/1081] total=0.0884 anch=0.0876 recon=0.3230 nll=-0.1775
+[INFO]   E14 [340/1081] total=0.0646 anch=0.0655 recon=0.2621 nll=-0.1756
+[INFO]   E14 [360/1081] total=0.1537 anch=0.1518 recon=0.3324 nll=-0.1629
+[INFO]   E14 [380/1081] total=0.1100 anch=0.1063 recon=0.4214 nll=-0.1787
+[INFO]   E14 [400/1081] total=0.0727 anch=0.0688 recon=0.4325 nll=-0.1805
+[INFO]   E14 [420/1081] total=0.0512 anch=0.0525 recon=0.2748 nll=-0.1898
+[INFO]   E14 [440/1081] total=0.0728 anch=0.0725 recon=0.3087 nll=-0.1794
+[INFO]   E14 [460/1081] total=0.1380 anch=0.1371 recon=0.3145 nll=-0.1726
+[INFO]   E14 [480/1081] total=0.1014 anch=0.1020 recon=0.2876 nll=-0.1839
+[INFO]   E14 [500/1081] total=0.1054 anch=0.1042 recon=0.3254 nll=-0.1707
+[INFO]   E14 [520/1081] total=0.0566 anch=0.0556 recon=0.3230 nll=-0.1731
+[INFO]   E14 [540/1081] total=0.0686 anch=0.0672 recon=0.3238 nll=-0.1671
+[INFO]   E14 [560/1081] total=0.1080 anch=0.1090 recon=0.2622 nll=-0.1780
+[INFO]   E14 [580/1081] total=0.0465 anch=0.0497 recon=0.2264 nll=-0.1990
+[INFO]   E14 [600/1081] total=0.0857 anch=0.0848 recon=0.3306 nll=-0.1815
+[INFO]   E14 [620/1081] total=0.1182 anch=0.1168 recon=0.3388 nll=-0.1753
+[INFO]   E14 [640/1081] total=0.0526 anch=0.0536 recon=0.2231 nll=-0.1537
+[INFO]   E14 [660/1081] total=0.0816 anch=0.0810 recon=0.3218 nll=-0.1824
+[INFO]   E14 [680/1081] total=0.1033 anch=0.1027 recon=0.3140 nll=-0.1771
+[INFO]   E14 [700/1081] total=0.1028 anch=0.1032 recon=0.2978 nll=-0.1866
+[INFO]   E14 [720/1081] total=0.1102 anch=0.1100 recon=0.3034 nll=-0.1798
+[INFO]   E14 [740/1081] total=0.1012 anch=0.0990 recon=0.3354 nll=-0.1570
+[INFO]   E14 [760/1081] total=0.0634 anch=0.0622 recon=0.3434 nll=-0.1832
+[INFO]   E14 [780/1081] total=0.0855 anch=0.0846 recon=0.3578 nll=-0.1963
+[INFO]   E14 [800/1081] total=0.0389 anch=0.0369 recon=0.3345 nll=-0.1615
+[INFO]   E14 [820/1081] total=0.1244 anch=0.1250 recon=0.2931 nll=-0.1878
+[INFO]   E14 [840/1081] total=0.1193 anch=0.1179 recon=0.3744 nll=-0.1947
+[INFO]   E14 [860/1081] total=0.2134 anch=0.2134 recon=0.3126 nll=-0.1880
+[INFO]   E14 [880/1081] total=0.0761 anch=0.0744 recon=0.2989 nll=-0.1443
+[INFO]   E14 [900/1081] total=0.1166 anch=0.1140 recon=0.3724 nll=-0.1717
+[INFO]   E14 [920/1081] total=0.0654 anch=0.0654 recon=0.2889 nll=-0.1737
+[INFO]   E14 [940/1081] total=0.0280 anch=0.0294 recon=0.2297 nll=-0.1658
+[INFO]   E14 [960/1081] total=0.0776 anch=0.0746 recon=0.3876 nll=-0.1722
+[INFO]   E14 [980/1081] total=0.1332 anch=0.1332 recon=0.3107 nll=-0.1861
+[INFO]   E14 [1000/1081] total=0.1302 anch=0.1287 recon=0.3462 nll=-0.1775
+[INFO]   E14 [1020/1081] total=0.0301 anch=0.0284 recon=0.3032 nll=-0.1481
+[INFO]   E14 [1040/1081] total=0.0577 anch=0.0565 recon=0.3132 nll=-0.1644
+[INFO]   E14 [1060/1081] total=0.1127 anch=0.1076 recon=0.4285 nll=-0.1552
+[INFO]   E14 [1080/1081] total=0.0854 anch=0.0867 recon=0.2934 nll=-0.2006
+[INFO]   Timing: 16.43 min/epoch | 14.55 min training steps | 1.84 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0987 w=1.000  duty=1081/1081  share= 89.3%
+[INFO]     recon   raw=   0.3201 w=0.030  duty=1081/1081  share=  8.7%
+[INFO]     nll     raw=  -0.1776 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1014  probes=55   share= 97.5%
+[INFO]     nll      |g|=   0.0103  probes=55   share=  2.5%
+[INFO]     pre-clip total norm mean 0.105 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1060 (anchor=0.0987 recon=0.3201 nll=-0.0445)
+[INFO]   (validation every 5 epochs) | lr=8.390e-05
+[INFO] 
+============================================================
+Epoch 15/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E15 [0/1081] total=0.0618 anch=0.0636 recon=0.2574 nll=-0.1896
+[INFO]   E15 [20/1081] total=0.1881 anch=0.1866 recon=0.3508 nll=-0.1795
+[INFO]   E15 [40/1081] total=0.0710 anch=0.0699 recon=0.3567 nll=-0.1923
+[INFO]   E15 [60/1081] total=0.0906 anch=0.0910 recon=0.2775 nll=-0.1751
+[INFO]   E15 [80/1081] total=0.0576 anch=0.0559 recon=0.3697 nll=-0.1861
+[INFO]   E15 [100/1081] total=0.1224 anch=0.1220 recon=0.3536 nll=-0.2041
+[INFO]   E15 [120/1081] total=0.0895 anch=0.0893 recon=0.2894 nll=-0.1706
+[INFO]   E15 [140/1081] total=0.1018 anch=0.1000 recon=0.3386 nll=-0.1664
+[INFO]   E15 [160/1081] total=0.1691 anch=0.1651 recon=0.4303 nll=-0.1771
+[INFO]   E15 [180/1081] total=0.0350 anch=0.0357 recon=0.2420 nll=-0.1585
+[INFO]   E15 [200/1081] total=0.1064 anch=0.1051 recon=0.3555 nll=-0.1890
+[INFO]   E15 [220/1081] total=0.0963 anch=0.0953 recon=0.3190 nll=-0.1702
+[INFO]   E15 [240/1081] total=0.0980 anch=0.0974 recon=0.3394 nll=-0.1912
+[INFO]   E15 [260/1081] total=0.0589 anch=0.0592 recon=0.3059 nll=-0.1902
+[INFO]   E15 [280/1081] total=0.1226 anch=0.1206 recon=0.3158 nll=-0.1510
+[INFO]   E15 [300/1081] total=0.0655 anch=0.0651 recon=0.3347 nll=-0.1927
+[INFO]   E15 [320/1081] total=0.0877 anch=0.0882 recon=0.2997 nll=-0.1901
+[INFO]   E15 [340/1081] total=0.1280 anch=0.1280 recon=0.2819 nll=-0.1695
+[INFO]   E15 [360/1081] total=0.1498 anch=0.1497 recon=0.2996 nll=-0.1790
+[INFO]   E15 [380/1081] total=0.0909 anch=0.0890 recon=0.3057 nll=-0.1457
+[INFO]   E15 [400/1081] total=0.1347 anch=0.1342 recon=0.3203 nll=-0.1815
+[INFO]   E15 [420/1081] total=0.1164 anch=0.1155 recon=0.3594 nll=-0.1981
+[INFO]   E15 [440/1081] total=0.0502 anch=0.0500 recon=0.3117 nll=-0.1820
+[INFO]   E15 [460/1081] total=0.0385 anch=0.0373 recon=0.3070 nll=-0.1588
+[INFO]   E15 [480/1081] total=0.2248 anch=0.2228 recon=0.3840 nll=-0.1891
+[INFO]   E15 [500/1081] total=0.0695 anch=0.0697 recon=0.2946 nll=-0.1813
+[INFO]   E15 [520/1081] total=0.0821 anch=0.0780 recon=0.3488 nll=-0.1279
+[INFO]   E15 [540/1081] total=0.0615 anch=0.0582 recon=0.4010 nll=-0.1750
+[INFO]   E15 [560/1081] total=0.1075 anch=0.1066 recon=0.2977 nll=-0.1602
+[INFO]   E15 [580/1081] total=0.1185 anch=0.1204 recon=0.2750 nll=-0.2030
+[INFO]   E15 [600/1081] total=0.0746 anch=0.0765 recon=0.2417 nll=-0.1832
+[INFO]   E15 [620/1081] total=0.1196 anch=0.1178 recon=0.3746 nll=-0.1880
+[INFO]   E15 [640/1081] total=0.1550 anch=0.1524 recon=0.3964 nll=-0.1865
+[INFO]   E15 [660/1081] total=0.0813 anch=0.0803 recon=0.2972 nll=-0.1579
+[INFO]   E15 [680/1081] total=0.1368 anch=0.1348 recon=0.3466 nll=-0.1675
+[INFO]   E15 [700/1081] total=0.1410 anch=0.1395 recon=0.3524 nll=-0.1823
+[INFO]   E15 [720/1081] total=0.1154 anch=0.1126 recon=0.4088 nll=-0.1889
+[INFO]   E15 [740/1081] total=0.1060 anch=0.1036 recon=0.3819 nll=-0.1810
+[INFO]   E15 [760/1081] total=0.0466 anch=0.0443 recon=0.3527 nll=-0.1662
+[INFO]   E15 [780/1081] total=0.0727 anch=0.0692 recon=0.3601 nll=-0.1458
+[INFO]   E15 [800/1081] total=0.0803 anch=0.0799 recon=0.3395 nll=-0.1947
+[INFO]   E15 [820/1081] total=0.1338 anch=0.1334 recon=0.3394 nll=-0.1953
+[INFO]   E15 [840/1081] total=0.1032 anch=0.1035 recon=0.2833 nll=-0.1760
+[INFO]   E15 [860/1081] total=0.0866 anch=0.0837 recon=0.3602 nll=-0.1578
+[INFO]   E15 [880/1081] total=0.1740 anch=0.1732 recon=0.2956 nll=-0.1626
+[INFO]   E15 [900/1081] total=0.1393 anch=0.1347 recon=0.3258 nll=-0.1033
+[INFO]   E15 [920/1081] total=0.0925 anch=0.0938 recon=0.2731 nll=-0.1891
+[INFO]   E15 [940/1081] total=0.1328 anch=0.1333 recon=0.3041 nll=-0.1920
+[INFO]   E15 [960/1081] total=0.0685 anch=0.0676 recon=0.3032 nll=-0.1628
+[INFO]   E15 [980/1081] total=0.0351 anch=0.0337 recon=0.3542 nll=-0.1837
+[INFO]   E15 [1000/1081] total=0.0971 anch=0.0965 recon=0.3086 nll=-0.1740
+[INFO]   E15 [1020/1081] total=0.1229 anch=0.1203 recon=0.3861 nll=-0.1802
+[INFO]   E15 [1040/1081] total=0.0537 anch=0.0542 recon=0.3062 nll=-0.1934
+[INFO]   E15 [1060/1081] total=0.1095 anch=0.1109 recon=0.2478 nll=-0.1759
+[INFO]   E15 [1080/1081] total=0.0621 anch=0.0604 recon=0.3416 nll=-0.1720
+[INFO]   Timing: 16.30 min/epoch | 14.45 min training steps | 1.80 min blocked on batch building (prefetch on) | peak GPU mem 42.6 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0974 w=1.000  duty=1081/1081  share= 89.1%
+[INFO]     recon   raw=   0.3207 w=0.030  duty=1081/1081  share=  8.8%
+[INFO]     nll     raw=  -0.1779 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1053  probes=55   share= 97.3%
+[INFO]     nll      |g|=   0.0116  probes=55   share=  2.7%
+[INFO]     pre-clip total norm mean 0.105 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1048 (anchor=0.0974 recon=0.3207 nll=-0.0446)
+[INFO]   val anchor=0.1086 psnr_x0_lowt=26.73 | lr=8.348e-05
+  *** SAMPLED (the metric that matters): psnr=18.48 dB  vgg_percep=1.9448  sharp=1.118  (cfg=3.0, 20 steps, EMA weights)
+      by turn size: std vggp=1.6471 sharp=0.967 | LARGE vggp=2.2425 sharp=1.268 psnr=15.79
+[INFO]   -> new best by blur-penalised sampled_vggp=1.9448 (epoch=15, EMA weights)
+[INFO]   checkpoint: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw4_ab50_ft/checkpoint_epoch0015.pt
+[INFO]   (sample grid rendered with classifier-free guidance scale=3.0)
+[INFO]   sample grid: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw4_ab50_ft/samples/epoch_0015.png (src | coarse | gen | tgt | uncertainty)
+[INFO] 
+============================================================
+Epoch 16/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E16 [0/1081] total=0.1193 anch=0.1181 recon=0.3616 nll=-0.1942
+[INFO]   E16 [20/1081] total=0.0655 anch=0.0602 recon=0.4504 nll=-0.1641
+[INFO]   E16 [40/1081] total=0.0910 anch=0.0899 recon=0.3424 nll=-0.1835
+[INFO]   E16 [60/1081] total=0.1028 anch=0.1024 recon=0.3271 nll=-0.1878
+[INFO]   E16 [80/1081] total=0.1298 anch=0.1268 recon=0.3949 nll=-0.1780
+[INFO]   E16 [100/1081] total=0.0828 anch=0.0825 recon=0.2946 nll=-0.1716
+[INFO]   E16 [120/1081] total=0.0729 anch=0.0723 recon=0.3170 nll=-0.1774
+[INFO]   E16 [140/1081] total=0.1156 anch=0.1161 recon=0.2917 nll=-0.1846
+[INFO]   E16 [160/1081] total=0.2063 anch=0.2070 recon=0.3241 nll=-0.2084
+[INFO]   E16 [180/1081] total=0.0749 anch=0.0732 recon=0.3533 nll=-0.1775
+[INFO]   E16 [200/1081] total=0.0626 anch=0.0610 recon=0.2951 nll=-0.1464
+[INFO]   E16 [220/1081] total=0.0492 anch=0.0486 recon=0.3106 nll=-0.1731
+[INFO]   E16 [240/1081] total=0.0351 anch=0.0354 recon=0.2803 nll=-0.1735
+[INFO]   E16 [260/1081] total=0.0901 anch=0.0906 recon=0.2726 nll=-0.1731
+[INFO]   E16 [280/1081] total=0.0847 anch=0.0830 recon=0.3541 nll=-0.1791
+[INFO]   E16 [300/1081] total=0.1272 anch=0.1248 recon=0.3805 nll=-0.1803
+[INFO]   E16 [320/1081] total=0.1335 anch=0.1330 recon=0.3205 nll=-0.1823
+[INFO]   E16 [340/1081] total=0.0707 anch=0.0688 recon=0.3752 nll=-0.1879
+[INFO]   E16 [360/1081] total=0.1177 anch=0.1163 recon=0.3344 nll=-0.1742
+[INFO]   E16 [380/1081] total=0.0899 anch=0.0902 recon=0.2748 nll=-0.1713
+[INFO]   E16 [400/1081] total=0.1120 anch=0.1101 recon=0.3272 nll=-0.1581
+[INFO]   E16 [420/1081] total=0.1048 anch=0.1059 recon=0.2725 nll=-0.1869
+[INFO]   E16 [440/1081] total=0.1006 anch=0.1009 recon=0.3138 nll=-0.1944
+[INFO]   E16 [460/1081] total=0.0605 anch=0.0594 recon=0.2935 nll=-0.1553
+[INFO]   E16 [480/1081] total=0.0403 anch=0.0400 recon=0.3074 nll=-0.1778
+[INFO]   E16 [500/1081] total=0.1418 anch=0.1386 recon=0.4074 nll=-0.1799
+[INFO]   E16 [520/1081] total=0.0369 anch=0.0347 recon=0.3402 nll=-0.1596
+[INFO]   E16 [540/1081] total=0.1082 anch=0.1081 recon=0.3047 nll=-0.1818
+[INFO]   E16 [560/1081] total=0.1183 anch=0.1180 recon=0.3467 nll=-0.2025
+[INFO]   E16 [580/1081] total=0.2104 anch=0.2103 recon=0.3334 nll=-0.1974
+[INFO]   E16 [600/1081] total=0.1113 anch=0.1081 recon=0.3572 nll=-0.1502
+[INFO]   E16 [620/1081] total=0.1192 anch=0.1192 recon=0.3146 nll=-0.1900
+[INFO]   E16 [640/1081] total=0.0579 anch=0.0578 recon=0.2635 nll=-0.1556
+[INFO]   E16 [660/1081] total=0.1086 anch=0.1069 recon=0.2991 nll=-0.1450
+[INFO]   E16 [680/1081] total=0.0631 anch=0.0609 recon=0.3587 nll=-0.1712
+[INFO]   E16 [700/1081] total=0.1203 anch=0.1177 recon=0.3921 nll=-0.1832
+[INFO]   E16 [720/1081] total=0.0357 anch=0.0384 recon=0.2283 nll=-0.1911
+[INFO]   E16 [740/1081] total=0.2230 anch=0.2214 recon=0.3578 nll=-0.1810
+[INFO]   E16 [760/1081] total=0.0755 anch=0.0712 recon=0.3928 nll=-0.1511
+[INFO]   E16 [780/1081] total=0.0905 anch=0.0891 recon=0.3031 nll=-0.1536
+[INFO]   E16 [800/1081] total=0.2019 anch=0.1982 recon=0.4514 nll=-0.1958
+[INFO]   E16 [820/1081] total=0.1266 anch=0.1266 recon=0.2821 nll=-0.1702
+[INFO]   E16 [840/1081] total=0.0441 anch=0.0458 recon=0.2415 nll=-0.1791
+[INFO]   E16 [860/1081] total=0.0913 anch=0.0907 recon=0.3127 nll=-0.1765
+[INFO]   E16 [880/1081] total=0.0800 anch=0.0776 recon=0.3570 nll=-0.1670
+[INFO]   E16 [900/1081] total=0.1217 anch=0.1214 recon=0.3178 nll=-0.1856
+[INFO]   E16 [920/1081] total=0.1136 anch=0.1145 recon=0.2674 nll=-0.1803
+[INFO]   E16 [940/1081] total=0.0571 anch=0.0571 recon=0.2229 nll=-0.1339
+[INFO]   E16 [960/1081] total=0.1326 anch=0.1328 recon=0.3133 nll=-0.1904
+[INFO]   E16 [980/1081] total=0.1737 anch=0.1723 recon=0.3604 nll=-0.1894
+[INFO]   E16 [1000/1081] total=0.0757 anch=0.0757 recon=0.3092 nll=-0.1855
+[INFO]   E16 [1020/1081] total=0.0600 anch=0.0606 recon=0.2919 nll=-0.1881
+[INFO]   E16 [1040/1081] total=0.0928 anch=0.0903 recon=0.3231 nll=-0.1439
+[INFO]   E16 [1060/1081] total=0.0963 anch=0.0929 recon=0.4033 nll=-0.1742
+[INFO]   E16 [1080/1081] total=0.2235 anch=0.2210 recon=0.3893 nll=-0.1842
+[INFO]   Timing: 16.46 min/epoch | 14.58 min training steps | 1.82 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0982 w=1.000  duty=1081/1081  share= 89.2%
+[INFO]     recon   raw=   0.3212 w=0.030  duty=1081/1081  share=  8.8%
+[INFO]     nll     raw=  -0.1773 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1071  probes=55   share= 97.4%
+[INFO]     nll      |g|=   0.0115  probes=55   share=  2.6%
+[INFO]     pre-clip total norm mean 0.105 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1056 (anchor=0.0982 recon=0.3212 nll=-0.0445)
+[INFO]   (validation every 5 epochs) | lr=8.306e-05
+[INFO] 
+============================================================
+Epoch 17/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E17 [0/1081] total=0.1126 anch=0.1099 recon=0.3830 nll=-0.1763
+[INFO]   E17 [20/1081] total=0.1833 anch=0.1791 recon=0.4338 nll=-0.1771
+[INFO]   E17 [40/1081] total=0.0953 anch=0.0952 recon=0.3147 nll=-0.1866
+[INFO]   E17 [60/1081] total=0.1332 anch=0.1339 recon=0.2929 nll=-0.1884
+[INFO]   E17 [80/1081] total=0.0574 anch=0.0565 recon=0.3081 nll=-0.1673
+[INFO]   E17 [100/1081] total=0.0336 anch=0.0359 recon=0.2338 nll=-0.1860
+[INFO]   E17 [120/1081] total=0.0705 anch=0.0702 recon=0.2348 nll=-0.1342
+[INFO]   E17 [140/1081] total=0.0506 anch=0.0518 recon=0.2608 nll=-0.1796
+[INFO]   E17 [160/1081] total=0.0650 anch=0.0653 recon=0.3139 nll=-0.1945
+[INFO]   E17 [180/1081] total=0.0762 anch=0.0776 recon=0.2450 nll=-0.1749
+[INFO]   E17 [200/1081] total=0.1140 anch=0.1138 recon=0.3169 nll=-0.1873
+[INFO]   E17 [220/1081] total=0.0644 anch=0.0626 recon=0.2819 nll=-0.1335
+[INFO]   E17 [240/1081] total=0.0804 anch=0.0801 recon=0.3407 nll=-0.1993
+[INFO]   E17 [260/1081] total=0.2801 anch=0.2809 recon=0.3770 nll=-0.2418
+[INFO]   E17 [280/1081] total=0.0643 anch=0.0651 recon=0.3278 nll=-0.2128
+[INFO]   E17 [300/1081] total=0.0832 anch=0.0804 recon=0.3937 nll=-0.1802
+[INFO]   E17 [320/1081] total=0.0830 anch=0.0774 recon=0.4949 nll=-0.1848
+[INFO]   E17 [340/1081] total=0.1015 anch=0.1005 recon=0.3365 nll=-0.1807
+[INFO]   E17 [360/1081] total=0.0628 anch=0.0631 recon=0.2671 nll=-0.1667
+[INFO]   E17 [380/1081] total=0.1306 anch=0.1296 recon=0.3304 nll=-0.1789
+[INFO]   E17 [400/1081] total=0.0429 anch=0.0432 recon=0.2767 nll=-0.1718
+[INFO]   E17 [420/1081] total=0.1561 anch=0.1567 recon=0.2909 nll=-0.1870
+[INFO]   E17 [440/1081] total=0.1039 anch=0.1033 recon=0.3013 nll=-0.1694
+[INFO]   E17 [460/1081] total=0.0567 anch=0.0586 recon=0.2581 nll=-0.1932
+[INFO]   E17 [480/1081] total=0.0480 anch=0.0449 recon=0.4003 nll=-0.1772
+[INFO]   E17 [500/1081] total=0.0828 anch=0.0837 recon=0.2803 nll=-0.1854
+[INFO]   E17 [520/1081] total=0.0890 anch=0.0871 recon=0.3709 nll=-0.1847
+[INFO]   E17 [540/1081] total=0.0910 anch=0.0921 recon=0.2662 nll=-0.1832
+[INFO]   E17 [560/1081] total=0.1691 anch=0.1680 recon=0.3478 nll=-0.1867
+[INFO]   E17 [580/1081] total=0.0818 anch=0.0788 recon=0.3553 nll=-0.1530
+[INFO]   E17 [600/1081] total=0.1009 anch=0.1018 recon=0.2997 nll=-0.1989
+[INFO]   E17 [620/1081] total=0.0755 anch=0.0721 recon=0.3841 nll=-0.1632
+[INFO]   E17 [640/1081] total=0.1320 anch=0.1319 recon=0.3248 nll=-0.1935
+[INFO]   E17 [660/1081] total=0.0980 anch=0.0985 recon=0.2915 nll=-0.1842
+[INFO]   E17 [680/1081] total=0.0929 anch=0.0932 recon=0.2730 nll=-0.1691
+[INFO]   E17 [700/1081] total=0.0602 anch=0.0602 recon=0.2932 nll=-0.1765
+[INFO]   E17 [720/1081] total=0.1113 anch=0.1122 recon=0.3000 nll=-0.1971
+[INFO]   E17 [740/1081] total=0.1401 anch=0.1391 recon=0.3254 nll=-0.1749
+[INFO]   E17 [760/1081] total=0.1913 anch=0.1897 recon=0.3794 nll=-0.1955
+[INFO]   E17 [780/1081] total=0.0750 anch=0.0729 recon=0.3660 nll=-0.1775
+[INFO]   E17 [800/1081] total=0.0311 anch=0.0321 recon=0.2510 nll=-0.1704
+[INFO]   E17 [820/1081] total=0.0626 anch=0.0626 recon=0.2949 nll=-0.1766
+[INFO]   E17 [840/1081] total=0.0669 anch=0.0657 recon=0.3351 nll=-0.1775
+[INFO]   E17 [860/1081] total=0.0957 anch=0.0952 recon=0.2949 nll=-0.1672
+[INFO]   E17 [880/1081] total=0.0850 anch=0.0841 recon=0.3124 nll=-0.1708
+[INFO]   E17 [900/1081] total=0.1143 anch=0.1119 recon=0.3680 nll=-0.1729
+[INFO]   E17 [920/1081] total=0.1428 anch=0.1436 recon=0.2968 nll=-0.1947
+[INFO]   E17 [940/1081] total=0.1455 anch=0.1447 recon=0.3611 nll=-0.2016
+[INFO]   E17 [960/1081] total=0.0871 anch=0.0871 recon=0.2808 nll=-0.1676
+[INFO]   E17 [980/1081] total=0.1006 anch=0.1004 recon=0.2659 nll=-0.1549
+[INFO]   E17 [1000/1081] total=0.0515 anch=0.0548 recon=0.2091 nll=-0.1912
+[INFO]   E17 [1020/1081] total=0.1485 anch=0.1497 recon=0.2850 nll=-0.1954
+[INFO]   E17 [1040/1081] total=0.0827 anch=0.0820 recon=0.3311 nll=-0.1852
+[INFO]   E17 [1060/1081] total=0.1563 anch=0.1536 recon=0.3531 nll=-0.1595
+[INFO]   E17 [1080/1081] total=0.1183 anch=0.1140 recon=0.4249 nll=-0.1695
+[INFO]   Timing: 16.25 min/epoch | 14.45 min training steps | 1.74 min blocked on batch building (prefetch on) | peak GPU mem 42.4 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0966 w=1.000  duty=1081/1081  share= 89.1%
+[INFO]     recon   raw=   0.3197 w=0.030  duty=1081/1081  share=  8.9%
+[INFO]     nll     raw=  -0.1769 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1061  probes=55   share= 97.5%
+[INFO]     nll      |g|=   0.0109  probes=55   share=  2.5%
+[INFO]     pre-clip total norm mean 0.105 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1039 (anchor=0.0966 recon=0.3197 nll=-0.0444)
+[INFO]   (validation every 5 epochs) | lr=8.265e-05
+[INFO] 
+============================================================
+Epoch 18/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E18 [0/1081] total=0.1414 anch=0.1413 recon=0.3142 nll=-0.1869
+[INFO]   E18 [20/1081] total=0.1335 anch=0.1336 recon=0.2886 nll=-0.1758
+[INFO]   E18 [40/1081] total=0.1651 anch=0.1653 recon=0.2842 nll=-0.1755
+[INFO]   E18 [60/1081] total=0.0987 anch=0.0993 recon=0.2879 nll=-0.1851
+[INFO]   E18 [80/1081] total=0.0634 anch=0.0643 recon=0.2559 nll=-0.1719
+[INFO]   E18 [100/1081] total=0.0912 anch=0.0938 recon=0.2167 nll=-0.1803
+[INFO]   E18 [120/1081] total=0.1061 anch=0.1037 recon=0.3910 nll=-0.1867
+[INFO]   E18 [140/1081] total=0.0672 anch=0.0667 recon=0.2831 nll=-0.1596
+[INFO]   E18 [160/1081] total=0.0718 anch=0.0726 recon=0.2810 nll=-0.1853
+[INFO]   E18 [180/1081] total=0.1513 anch=0.1514 recon=0.3059 nll=-0.1864
+[INFO]   E18 [200/1081] total=0.0940 anch=0.0933 recon=0.3123 nll=-0.1741
+[INFO]   E18 [220/1081] total=0.0469 anch=0.0478 recon=0.2558 nll=-0.1715
+[INFO]   E18 [240/1081] total=0.0556 anch=0.0546 recon=0.2850 nll=-0.1523
+[INFO]   E18 [260/1081] total=0.0258 anch=0.0274 recon=0.2341 nll=-0.1737
+[INFO]   E18 [280/1081] total=0.0501 anch=0.0514 recon=0.2486 nll=-0.1749
+[INFO]   E18 [300/1081] total=0.0462 anch=0.0460 recon=0.2906 nll=-0.1712
+[INFO]   E18 [320/1081] total=0.1775 anch=0.1761 recon=0.3801 nll=-0.2001
+[INFO]   E18 [340/1081] total=0.1004 anch=0.1003 recon=0.3087 nll=-0.1832
+[INFO]   E18 [360/1081] total=0.0397 anch=0.0410 recon=0.2560 nll=-0.1797
+[INFO]   E18 [380/1081] total=0.0297 anch=0.0233 recon=0.4226 nll=-0.1268
+[INFO]   E18 [400/1081] total=0.0272 anch=0.0227 recon=0.4047 nll=-0.1526
+[INFO]   E18 [420/1081] total=0.1670 anch=0.1687 recon=0.2305 nll=-0.1703
+[INFO]   E18 [440/1081] total=0.0923 anch=0.0933 recon=0.2949 nll=-0.1960
+[INFO]   E18 [460/1081] total=0.0810 anch=0.0806 recon=0.2957 nll=-0.1693
+[INFO]   E18 [480/1081] total=0.0899 anch=0.0908 recon=0.2864 nll=-0.1883
+[INFO]   E18 [500/1081] total=0.0468 anch=0.0490 recon=0.2600 nll=-0.1989
+[INFO]   E18 [520/1081] total=0.0944 anch=0.0963 recon=0.2522 nll=-0.1883
+[INFO]   E18 [540/1081] total=0.0661 anch=0.0609 recon=0.4375 nll=-0.1599
+[INFO]   E18 [560/1081] total=0.1215 anch=0.1210 recon=0.3166 nll=-0.1794
+[INFO]   E18 [580/1081] total=0.0730 anch=0.0748 recon=0.2270 nll=-0.1719
+[INFO]   E18 [600/1081] total=0.0590 anch=0.0571 recon=0.3529 nll=-0.1724
+[INFO]   E18 [620/1081] total=0.0902 anch=0.0886 recon=0.3345 nll=-0.1680
+[INFO]   E18 [640/1081] total=0.0468 anch=0.0453 recon=0.2942 nll=-0.1454
+[INFO]   E18 [660/1081] total=0.1114 anch=0.1097 recon=0.3674 nll=-0.1871
+[INFO]   E18 [680/1081] total=0.0688 anch=0.0673 recon=0.3802 nll=-0.1980
+[INFO]   E18 [700/1081] total=0.0688 anch=0.0711 recon=0.2539 nll=-0.1983
+[INFO]   E18 [720/1081] total=0.0295 anch=0.0282 recon=0.3378 nll=-0.1770
+[INFO]   E18 [740/1081] total=0.1029 anch=0.1038 recon=0.2470 nll=-0.1660
+[INFO]   E18 [760/1081] total=0.0212 anch=0.0226 recon=0.2667 nll=-0.1889
+[INFO]   E18 [780/1081] total=0.1446 anch=0.1465 recon=0.2911 nll=-0.2126
+[INFO]   E18 [800/1081] total=0.0937 anch=0.0966 recon=0.2409 nll=-0.2029
+[INFO]   E18 [820/1081] total=0.1178 anch=0.1160 recon=0.3463 nll=-0.1728
+[INFO]   E18 [840/1081] total=0.1611 anch=0.1598 recon=0.3270 nll=-0.1716
+[INFO]   E18 [860/1081] total=0.0726 anch=0.0720 recon=0.3018 nll=-0.1707
+[INFO]   E18 [880/1081] total=0.0921 anch=0.0908 recon=0.3466 nll=-0.1826
+[INFO]   E18 [900/1081] total=0.1019 anch=0.0933 recon=0.4927 nll=-0.1244
+[INFO]   E18 [920/1081] total=0.1353 anch=0.1355 recon=0.3279 nll=-0.2008
+[INFO]   E18 [940/1081] total=0.1070 anch=0.1052 recon=0.4033 nll=-0.2068
+[INFO]   E18 [960/1081] total=0.0450 anch=0.0471 recon=0.2526 nll=-0.1938
+[INFO]   E18 [980/1081] total=0.1435 anch=0.1402 recon=0.4115 nll=-0.1805
+[INFO]   E18 [1000/1081] total=0.0698 anch=0.0706 recon=0.2728 nll=-0.1787
+[INFO]   E18 [1020/1081] total=0.1584 anch=0.1575 recon=0.3408 nll=-0.1868
+[INFO]   E18 [1040/1081] total=0.0656 anch=0.0651 recon=0.3109 nll=-0.1776
+[INFO]   E18 [1060/1081] total=0.1012 anch=0.1017 recon=0.2552 nll=-0.1628
+[INFO]   E18 [1080/1081] total=0.0458 anch=0.0462 recon=0.2803 nll=-0.1768
+[INFO]   Timing: 16.21 min/epoch | 14.45 min training steps | 1.70 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0965 w=1.000  duty=1081/1081  share= 89.1%
+[INFO]     recon   raw=   0.3197 w=0.030  duty=1081/1081  share=  8.9%
+[INFO]     nll     raw=  -0.1770 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.0968  probes=55   share= 97.4%
+[INFO]     nll      |g|=   0.0104  probes=55   share=  2.6%
+[INFO]     pre-clip total norm mean 0.105 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1039 (anchor=0.0965 recon=0.3197 nll=-0.0444)
+[INFO]   (validation every 5 epochs) | lr=8.224e-05
+[INFO] 
+============================================================
+Epoch 19/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E19 [0/1081] total=0.0672 anch=0.0680 recon=0.2763 nll=-0.1803
+[INFO]   E19 [20/1081] total=0.0709 anch=0.0708 recon=0.3172 nll=-0.1882
+[INFO]   E19 [40/1081] total=0.0405 anch=0.0413 recon=0.2795 nll=-0.1839
+[INFO]   E19 [60/1081] total=0.1061 anch=0.1063 recon=0.3161 nll=-0.1938
+[INFO]   E19 [80/1081] total=0.0777 anch=0.0781 recon=0.2432 nll=-0.1529
+[INFO]   E19 [100/1081] total=0.0727 anch=0.0727 recon=0.3035 nll=-0.1818
+[INFO]   E19 [120/1081] total=0.0669 anch=0.0630 recon=0.3946 nll=-0.1591
+[INFO]   E19 [140/1081] total=0.1357 anch=0.1350 recon=0.3370 nll=-0.1881
+[INFO]   E19 [160/1081] total=0.0706 anch=0.0696 recon=0.2961 nll=-0.1582
+[INFO]   E19 [180/1081] total=0.1111 anch=0.1104 recon=0.3481 nll=-0.1938
+[INFO]   E19 [200/1081] total=0.1067 anch=0.1073 recon=0.2650 nll=-0.1717
+[INFO]   E19 [220/1081] total=0.1200 anch=0.1196 recon=0.3105 nll=-0.1784
+[INFO]   E19 [240/1081] total=0.1049 anch=0.1062 recon=0.2835 nll=-0.1967
+[INFO]   E19 [260/1081] total=0.0422 anch=0.0397 recon=0.2956 nll=-0.1274
+[INFO]   E19 [280/1081] total=0.2794 anch=0.2778 recon=0.3999 nll=-0.2076
+[INFO]   E19 [300/1081] total=0.0849 anch=0.0869 recon=0.2855 nll=-0.2115
+[INFO]   E19 [320/1081] total=0.0626 anch=0.0614 recon=0.3207 nll=-0.1676
+[INFO]   E19 [340/1081] total=0.0594 anch=0.0571 recon=0.3670 nll=-0.1750
+[INFO]   E19 [360/1081] total=0.0685 anch=0.0712 recon=0.2211 nll=-0.1866
+[INFO]   E19 [380/1081] total=0.0706 anch=0.0710 recon=0.2461 nll=-0.1561
+[INFO]   E19 [400/1081] total=0.0584 anch=0.0571 recon=0.3279 nll=-0.1704
+[INFO]   E19 [420/1081] total=0.0712 anch=0.0705 recon=0.3127 nll=-0.1733
+[INFO]   E19 [440/1081] total=0.1379 anch=0.1376 recon=0.2686 nll=-0.1555
+[INFO]   E19 [460/1081] total=0.0668 anch=0.0679 recon=0.2568 nll=-0.1761
+[INFO]   E19 [480/1081] total=0.0802 anch=0.0805 recon=0.2657 nll=-0.1649
+[INFO]   E19 [500/1081] total=0.0864 anch=0.0857 recon=0.2624 nll=-0.1436
+[INFO]   E19 [520/1081] total=0.1063 anch=0.1028 recon=0.4107 nll=-0.1761
+[INFO]   E19 [540/1081] total=0.1120 anch=0.1120 recon=0.3190 nll=-0.1904
+[INFO]   E19 [560/1081] total=0.0621 anch=0.0615 recon=0.3013 nll=-0.1692
+[INFO]   E19 [580/1081] total=0.1100 anch=0.1100 recon=0.2750 nll=-0.1636
+[INFO]   E19 [600/1081] total=0.1002 anch=0.0967 recon=0.4188 nll=-0.1807
+[INFO]   E19 [620/1081] total=0.0805 anch=0.0792 recon=0.3038 nll=-0.1559
+[INFO]   E19 [640/1081] total=0.1493 anch=0.1480 recon=0.3611 nll=-0.1902
+[INFO]   E19 [660/1081] total=0.1245 anch=0.1246 recon=0.2909 nll=-0.1766
+[INFO]   E19 [680/1081] total=0.1382 anch=0.1366 recon=0.3399 nll=-0.1728
+[INFO]   E19 [700/1081] total=0.0403 anch=0.0379 recon=0.3435 nll=-0.1577
+[INFO]   E19 [720/1081] total=0.0900 anch=0.0900 recon=0.2884 nll=-0.1736
+[INFO]   E19 [740/1081] total=0.1195 anch=0.1216 recon=0.2405 nll=-0.1858
+[INFO]   E19 [760/1081] total=0.0511 anch=0.0518 recon=0.2523 nll=-0.1666
+[INFO]   E19 [780/1081] total=0.0459 anch=0.0476 recon=0.2196 nll=-0.1656
+[INFO]   E19 [800/1081] total=0.0991 anch=0.0976 recon=0.3080 nll=-0.1533
+[INFO]   E19 [820/1081] total=0.0386 anch=0.0393 recon=0.2516 nll=-0.1644
+[INFO]   E19 [840/1081] total=0.1617 anch=0.1624 recon=0.3012 nll=-0.1950
+[INFO]   E19 [860/1081] total=0.1586 anch=0.1552 recon=0.4183 nll=-0.1824
+[INFO]   E19 [880/1081] total=0.0688 anch=0.0646 recon=0.4155 nll=-0.1657
+[INFO]   E19 [900/1081] total=0.0518 anch=0.0513 recon=0.3022 nll=-0.1719
+[INFO]   E19 [920/1081] total=0.1517 anch=0.1516 recon=0.3413 nll=-0.2032
+[INFO]   E19 [940/1081] total=0.0678 anch=0.0682 recon=0.2931 nll=-0.1851
+[INFO]   E19 [960/1081] total=0.1800 anch=0.1812 recon=0.2654 nll=-0.1830
+[INFO]   E19 [980/1081] total=0.1039 anch=0.1037 recon=0.3259 nll=-0.1920
+[INFO]   E19 [1000/1081] total=0.0819 anch=0.0822 recon=0.3114 nll=-0.1919
+[INFO]   E19 [1020/1081] total=0.1034 anch=0.0991 recon=0.4413 nll=-0.1797
+[INFO]   E19 [1040/1081] total=0.0727 anch=0.0729 recon=0.3077 nll=-0.1872
+[INFO]   E19 [1060/1081] total=0.0402 anch=0.0379 recon=0.3446 nll=-0.1597
+[INFO]   E19 [1080/1081] total=0.1152 anch=0.1163 recon=0.2792 nll=-0.1904
+[INFO]   Timing: 16.21 min/epoch | 14.40 min training steps | 1.76 min blocked on batch building (prefetch on) | peak GPU mem 42.7 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0976 w=1.000  duty=1081/1081  share= 89.2%
+[INFO]     recon   raw=   0.3186 w=0.030  duty=1081/1081  share=  8.7%
+[INFO]     nll     raw=  -0.1757 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1026  probes=55   share= 97.3%
+[INFO]     nll      |g|=   0.0115  probes=55   share=  2.7%
+[INFO]     pre-clip total norm mean 0.106 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1050 (anchor=0.0976 recon=0.3186 nll=-0.0440)
+[INFO]   (validation every 5 epochs) | lr=8.182e-05
+[INFO] 
+============================================================
+Epoch 20/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E20 [0/1081] total=0.0436 anch=0.0457 recon=0.2348 nll=-0.1828
+[INFO]   E20 [20/1081] total=0.0536 anch=0.0476 recon=0.4730 nll=-0.1638
+[INFO]   E20 [40/1081] total=0.0587 anch=0.0579 recon=0.3083 nll=-0.1685
+[INFO]   E20 [60/1081] total=0.1022 anch=0.0992 recon=0.4022 nll=-0.1817
+[INFO]   E20 [80/1081] total=0.1624 anch=0.1627 recon=0.3020 nll=-0.1855
+[INFO]   E20 [100/1081] total=0.0807 anch=0.0785 recon=0.3598 nll=-0.1708
+[INFO]   E20 [120/1081] total=0.0983 anch=0.0947 recon=0.3901 nll=-0.1627
+[INFO]   E20 [140/1081] total=0.0641 anch=0.0628 recon=0.2800 nll=-0.1418
+[INFO]   E20 [160/1081] total=0.0878 anch=0.0859 recon=0.3593 nll=-0.1774
+[INFO]   E20 [180/1081] total=0.1548 anch=0.1553 recon=0.3416 nll=-0.2155
+[INFO]   E20 [200/1081] total=0.0411 anch=0.0416 recon=0.2658 nll=-0.1695
+[INFO]   E20 [220/1081] total=0.1188 anch=0.1189 recon=0.2843 nll=-0.1732
+[INFO]   E20 [240/1081] total=0.0835 anch=0.0839 recon=0.2714 nll=-0.1718
+[INFO]   E20 [260/1081] total=0.1520 anch=0.1524 recon=0.3115 nll=-0.1946
+[INFO]   E20 [280/1081] total=0.0734 anch=0.0734 recon=0.2979 nll=-0.1792
+[INFO]   E20 [300/1081] total=0.0262 anch=0.0280 recon=0.2094 nll=-0.1622
+[INFO]   E20 [320/1081] total=0.0933 anch=0.0928 recon=0.3054 nll=-0.1734
+[INFO]   E20 [340/1081] total=0.0483 anch=0.0470 recon=0.2851 nll=-0.1448
+[INFO]   E20 [360/1081] total=0.1342 anch=0.1337 recon=0.3309 nll=-0.1885
+[INFO]   E20 [380/1081] total=0.0960 anch=0.0942 recon=0.3375 nll=-0.1652
+[INFO]   E20 [400/1081] total=0.0843 anch=0.0839 recon=0.3236 nll=-0.1867
+[INFO]   E20 [420/1081] total=0.0997 anch=0.0994 recon=0.3164 nll=-0.1845
+[INFO]   E20 [440/1081] total=0.1413 anch=0.1416 recon=0.3076 nll=-0.1900
+[INFO]   E20 [460/1081] total=0.1394 anch=0.1392 recon=0.3240 nll=-0.1901
+[INFO]   E20 [480/1081] total=0.0653 anch=0.0630 recon=0.3506 nll=-0.1658
+[INFO]   E20 [500/1081] total=0.0358 anch=0.0359 recon=0.2262 nll=-0.1379
+[INFO]   E20 [520/1081] total=0.1660 anch=0.1659 recon=0.2853 nll=-0.1687
+[INFO]   E20 [540/1081] total=0.1032 anch=0.1028 recon=0.3387 nll=-0.1949
+[INFO]   E20 [560/1081] total=0.0927 anch=0.0897 recon=0.4186 nll=-0.1920
+[INFO]   E20 [580/1081] total=0.1228 anch=0.1211 recon=0.3531 nll=-0.1796
+[INFO]   E20 [600/1081] total=0.0669 anch=0.0648 recon=0.3646 nll=-0.1777
+[INFO]   E20 [620/1081] total=0.0930 anch=0.0915 recon=0.3322 nll=-0.1693
+[INFO]   E20 [640/1081] total=0.1969 anch=0.1957 recon=0.3333 nll=-0.1773
+[INFO]   E20 [660/1081] total=0.0710 anch=0.0709 recon=0.2821 nll=-0.1663
+[INFO]   E20 [680/1081] total=0.0684 anch=0.0654 recon=0.3617 nll=-0.1578
+[INFO]   E20 [700/1081] total=0.1503 anch=0.1461 recon=0.4073 nll=-0.1600
+[INFO]   E20 [720/1081] total=0.0742 anch=0.0750 recon=0.2885 nll=-0.1889
+[INFO]   E20 [740/1081] total=0.0710 anch=0.0709 recon=0.2667 nll=-0.1589
+[INFO]   E20 [760/1081] total=0.0634 anch=0.0650 recon=0.2034 nll=-0.1534
+[INFO]   E20 [780/1081] total=0.0904 anch=0.0919 recon=0.2669 nll=-0.1885
+[INFO]   E20 [800/1081] total=0.0862 anch=0.0870 recon=0.2771 nll=-0.1823
+[INFO]   E20 [820/1081] total=0.0820 anch=0.0831 recon=0.2713 nll=-0.1839
+[INFO]   E20 [840/1081] total=0.1418 anch=0.1388 recon=0.3553 nll=-0.1539
+[INFO]   E20 [860/1081] total=0.0722 anch=0.0746 recon=0.2343 nll=-0.1899
+[INFO]   E20 [880/1081] total=0.0974 anch=0.0958 recon=0.3509 nll=-0.1785
+[INFO]   E20 [900/1081] total=0.0640 anch=0.0668 recon=0.2120 nll=-0.1837
+[INFO]   E20 [920/1081] total=0.0913 anch=0.0902 recon=0.3521 nll=-0.1898
+[INFO]   E20 [940/1081] total=0.0558 anch=0.0535 recon=0.3065 nll=-0.1387
+[INFO]   E20 [960/1081] total=0.0640 anch=0.0617 recon=0.3480 nll=-0.1619
+[INFO]   E20 [980/1081] total=0.0533 anch=0.0543 recon=0.2512 nll=-0.1711
+[INFO]   E20 [1000/1081] total=0.0696 anch=0.0706 recon=0.2379 nll=-0.1620
+[INFO]   E20 [1020/1081] total=0.0556 anch=0.0540 recon=0.3767 nll=-0.1934
+[INFO]   E20 [1040/1081] total=0.0913 anch=0.0869 recon=0.4243 nll=-0.1672
+[INFO]   E20 [1060/1081] total=0.0949 anch=0.0928 recon=0.3964 nll=-0.1946
+[INFO]   E20 [1080/1081] total=0.1088 anch=0.1049 recon=0.4405 nll=-0.1854
+[INFO]   Timing: 16.29 min/epoch | 14.48 min training steps | 1.76 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0989 w=1.000  duty=1081/1081  share= 89.3%
+[INFO]     recon   raw=   0.3200 w=0.030  duty=1081/1081  share=  8.7%
+[INFO]     nll     raw=  -0.1771 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1007  probes=55   share= 97.3%
+[INFO]     nll      |g|=   0.0113  probes=55   share=  2.7%
+[INFO]     pre-clip total norm mean 0.107 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1063 (anchor=0.0989 recon=0.3200 nll=-0.0444)
+[INFO]   val anchor=0.1125 psnr_x0_lowt=26.69 | lr=8.141e-05
+  *** SAMPLED (the metric that matters): psnr=18.50 dB  vgg_percep=1.9448  sharp=1.144  (cfg=3.0, 20 steps, EMA weights)
+      by turn size: std vggp=1.6536 sharp=1.019 | LARGE vggp=2.2360 sharp=1.270 psnr=15.96
+[INFO]   checkpoint: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw4_ab50_ft/checkpoint_epoch0020.pt
+[INFO]   (sample grid rendered with classifier-free guidance scale=3.0)
+[INFO]   sample grid: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw4_ab50_ft/samples/epoch_0020.png (src | coarse | gen | tgt | uncertainty)
+[INFO] 
+============================================================
+Epoch 21/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E21 [0/1081] total=0.0524 anch=0.0488 recon=0.3987 nll=-0.1660
+[INFO]   E21 [20/1081] total=0.1293 anch=0.1289 recon=0.3125 nll=-0.1808
+[INFO]   E21 [40/1081] total=0.0800 anch=0.0810 recon=0.2439 nll=-0.1657
+[INFO]   E21 [60/1081] total=0.0988 anch=0.0959 recon=0.3658 nll=-0.1627
+[INFO]   E21 [80/1081] total=0.1043 anch=0.1022 recon=0.3650 nll=-0.1751
+[INFO]   E21 [100/1081] total=0.1328 anch=0.1304 recon=0.3814 nll=-0.1803
+[INFO]   E21 [120/1081] total=0.1714 anch=0.1696 recon=0.3140 nll=-0.1537
+[INFO]   E21 [140/1081] total=0.0933 anch=0.0929 recon=0.2983 nll=-0.1702
+[INFO]   E21 [160/1081] total=0.0982 anch=0.0993 recon=0.2463 nll=-0.1693
+[INFO]   E21 [180/1081] total=0.0487 anch=0.0463 recon=0.3567 nll=-0.1672
+[INFO]   E21 [200/1081] total=0.0731 anch=0.0717 recon=0.2863 nll=-0.1437
+[INFO]   E21 [220/1081] total=0.0711 anch=0.0686 recon=0.3723 nll=-0.1724
+[INFO]   E21 [240/1081] total=0.0987 anch=0.0952 recon=0.4179 nll=-0.1817
+[INFO]   E21 [260/1081] total=0.0887 anch=0.0887 recon=0.3173 nll=-0.1904
+[INFO]   E21 [280/1081] total=0.0791 anch=0.0795 recon=0.2990 nll=-0.1876
+[INFO]   E21 [300/1081] total=0.1267 anch=0.1280 recon=0.2488 nll=-0.1750
+[INFO]   E21 [320/1081] total=0.1009 anch=0.0973 recon=0.3784 nll=-0.1548
+[INFO]   E21 [340/1081] total=0.0638 anch=0.0628 recon=0.2950 nll=-0.1564
+[INFO]   E21 [360/1081] total=0.0815 anch=0.0817 recon=0.2969 nll=-0.1826
+[INFO]   E21 [380/1081] total=0.0884 anch=0.0882 recon=0.2722 nll=-0.1583
+[INFO]   E21 [400/1081] total=0.0947 anch=0.0936 recon=0.3713 nll=-0.2013
+[INFO]   E21 [420/1081] total=0.1075 anch=0.1053 recon=0.3959 nll=-0.1926
+[INFO]   E21 [440/1081] total=0.0694 anch=0.0683 recon=0.3181 nll=-0.1691
+[INFO]   E21 [460/1081] total=0.1296 anch=0.1266 recon=0.3989 nll=-0.1798
+[INFO]   E21 [480/1081] total=0.1280 anch=0.1255 recon=0.3666 nll=-0.1691
+[INFO]   E21 [500/1081] total=0.1012 anch=0.1008 recon=0.3236 nll=-0.1864
+[INFO]   E21 [520/1081] total=0.1667 anch=0.1679 recon=0.3071 nll=-0.2088
+[INFO]   E21 [540/1081] total=0.0580 anch=0.0578 recon=0.3080 nll=-0.1812
+[INFO]   E21 [560/1081] total=0.1454 anch=0.1437 recon=0.3587 nll=-0.1803
+[INFO]   E21 [580/1081] total=0.0816 anch=0.0811 recon=0.3028 nll=-0.1722
+[INFO]   E21 [600/1081] total=0.1328 anch=0.1298 recon=0.3480 nll=-0.1491
+[INFO]   E21 [620/1081] total=0.1258 anch=0.1244 recon=0.3273 nll=-0.1687
+[INFO]   E21 [640/1081] total=0.2521 anch=0.2488 recon=0.3767 nll=-0.1604
+[INFO]   E21 [660/1081] total=0.0771 anch=0.0784 recon=0.2634 nll=-0.1840
+[INFO]   E21 [680/1081] total=0.0745 anch=0.0752 recon=0.2636 nll=-0.1717
+[INFO]   E21 [700/1081] total=0.0615 anch=0.0584 recon=0.4072 nll=-0.1812
+[INFO]   E21 [720/1081] total=0.0563 anch=0.0550 recon=0.3300 nll=-0.1706
+[INFO]   E21 [740/1081] total=0.1187 anch=0.1171 recon=0.3413 nll=-0.1732
+[INFO]   E21 [760/1081] total=0.2158 anch=0.2123 recon=0.4015 nll=-0.1710
+[INFO]   E21 [780/1081] total=0.1371 anch=0.1354 recon=0.3595 nll=-0.1816
+[INFO]   E21 [800/1081] total=0.0777 anch=0.0749 recon=0.3876 nll=-0.1767
+[INFO]   E21 [820/1081] total=0.0443 anch=0.0470 recon=0.2113 nll=-0.1804
+[INFO]   E21 [840/1081] total=0.0675 anch=0.0656 recon=0.3717 nll=-0.1835
+[INFO]   E21 [860/1081] total=0.1181 anch=0.1178 recon=0.3138 nll=-0.1811
+[INFO]   E21 [880/1081] total=0.0510 anch=0.0514 recon=0.2525 nll=-0.1588
+[INFO]   E21 [900/1081] total=0.0605 anch=0.0574 recon=0.3544 nll=-0.1510
+[INFO]   E21 [920/1081] total=0.0515 anch=0.0514 recon=0.2522 nll=-0.1508
+[INFO]   E21 [940/1081] total=0.1389 anch=0.1396 recon=0.3067 nll=-0.1991
+[INFO]   E21 [960/1081] total=0.1132 anch=0.1092 recon=0.4338 nll=-0.1800
+[INFO]   E21 [980/1081] total=0.1061 anch=0.1058 recon=0.2837 nll=-0.1643
+[INFO]   E21 [1000/1081] total=0.1251 anch=0.1253 recon=0.2810 nll=-0.1729
+[INFO]   E21 [1020/1081] total=0.1085 anch=0.1050 recon=0.4128 nll=-0.1790
+[INFO]   E21 [1040/1081] total=0.0385 anch=0.0411 recon=0.2277 nll=-0.1883
+[INFO]   E21 [1060/1081] total=0.0688 anch=0.0646 recon=0.4304 nll=-0.1731
+[INFO]   E21 [1080/1081] total=0.1015 anch=0.1009 recon=0.3289 nll=-0.1845
+[INFO]   Timing: 16.22 min/epoch | 14.47 min training steps | 1.70 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0981 w=1.000  duty=1081/1081  share= 89.2%
+[INFO]     recon   raw=   0.3216 w=0.030  duty=1081/1081  share=  8.8%
+[INFO]     nll     raw=  -0.1767 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1074  probes=55   share= 97.7%
+[INFO]     nll      |g|=   0.0101  probes=55   share=  2.3%
+[INFO]     pre-clip total norm mean 0.106 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1055 (anchor=0.0981 recon=0.3216 nll=-0.0443)
+[INFO]   (validation every 5 epochs) | lr=8.101e-05
+[INFO] 
+============================================================
+Epoch 22/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E22 [0/1081] total=0.0961 anch=0.0935 recon=0.3732 nll=-0.1712
+[INFO]   E22 [20/1081] total=0.0678 anch=0.0690 recon=0.2491 nll=-0.1735
+[INFO]   E22 [40/1081] total=0.0521 anch=0.0518 recon=0.2654 nll=-0.1526
+[INFO]   E22 [60/1081] total=0.1386 anch=0.1378 recon=0.3440 nll=-0.1896
+[INFO]   E22 [80/1081] total=0.1536 anch=0.1544 recon=0.3148 nll=-0.2050
+[INFO]   E22 [100/1081] total=0.0991 anch=0.1013 recon=0.2408 nll=-0.1892
+[INFO]   E22 [120/1081] total=0.0780 anch=0.0778 recon=0.2841 nll=-0.1664
+[INFO]   E22 [140/1081] total=0.1469 anch=0.1448 recon=0.3862 nll=-0.1894
+[INFO]   E22 [160/1081] total=0.0936 anch=0.0919 recon=0.3572 nll=-0.1802
+[INFO]   E22 [180/1081] total=0.1677 anch=0.1634 recon=0.4357 nll=-0.1763
+[INFO]   E22 [200/1081] total=0.0889 anch=0.0876 recon=0.3456 nll=-0.1821
+[INFO]   E22 [220/1081] total=0.0380 anch=0.0383 recon=0.2626 nll=-0.1655
+[INFO]   E22 [240/1081] total=0.1008 anch=0.1009 recon=0.3136 nll=-0.1900
+[INFO]   E22 [260/1081] total=0.0303 anch=0.0311 recon=0.2719 nll=-0.1794
+[INFO]   E22 [280/1081] total=0.1916 anch=0.1857 recon=0.4902 nll=-0.1754
+[INFO]   E22 [300/1081] total=0.0718 anch=0.0717 recon=0.2976 nll=-0.1769
+[INFO]   E22 [320/1081] total=0.1037 anch=0.1031 recon=0.3155 nll=-0.1766
+[INFO]   E22 [340/1081] total=0.0616 anch=0.0616 recon=0.2905 nll=-0.1760
+[INFO]   E22 [360/1081] total=0.1282 anch=0.1270 recon=0.3624 nll=-0.1940
+[INFO]   E22 [380/1081] total=0.1093 anch=0.1076 recon=0.3360 nll=-0.1671
+[INFO]   E22 [400/1081] total=0.0595 anch=0.0574 recon=0.3808 nll=-0.1850
+[INFO]   E22 [420/1081] total=0.0570 anch=0.0528 recon=0.3625 nll=-0.1348
+[INFO]   E22 [440/1081] total=0.0971 anch=0.0961 recon=0.3500 nll=-0.1887
+[INFO]   E22 [460/1081] total=0.1206 anch=0.1198 recon=0.3167 nll=-0.1740
+[INFO]   E22 [480/1081] total=0.0943 anch=0.0922 recon=0.3581 nll=-0.1725
+[INFO]   E22 [500/1081] total=0.1161 anch=0.1120 recon=0.4599 nll=-0.1946
+[INFO]   E22 [520/1081] total=0.1644 anch=0.1650 recon=0.3295 nll=-0.2098
+[INFO]   E22 [540/1081] total=0.0858 anch=0.0824 recon=0.4075 nll=-0.1764
+[INFO]   E22 [560/1081] total=0.0489 anch=0.0489 recon=0.2811 nll=-0.1673
+[INFO]   E22 [580/1081] total=0.1430 anch=0.1427 recon=0.3378 nll=-0.1969
+[INFO]   E22 [600/1081] total=0.0762 anch=0.0752 recon=0.3401 nll=-0.1844
+[INFO]   E22 [620/1081] total=0.1179 anch=0.1160 recon=0.3726 nll=-0.1850
+[INFO]   E22 [640/1081] total=0.1012 anch=0.1032 recon=0.2414 nll=-0.1850
+[INFO]   E22 [660/1081] total=0.0546 anch=0.0556 recon=0.2661 nll=-0.1788
+[INFO]   E22 [680/1081] total=0.1401 anch=0.1387 recon=0.3671 nll=-0.1939
+[INFO]   E22 [700/1081] total=0.0755 anch=0.0751 recon=0.3142 nll=-0.1819
+[INFO]   E22 [720/1081] total=0.1430 anch=0.1434 recon=0.2986 nll=-0.1888
+[INFO]   E22 [740/1081] total=0.0895 anch=0.0892 recon=0.3027 nll=-0.1760
+[INFO]   E22 [760/1081] total=0.2388 anch=0.2342 recon=0.4486 nll=-0.1762
+[INFO]   E22 [780/1081] total=0.1277 anch=0.1250 recon=0.3600 nll=-0.1621
+[INFO]   E22 [800/1081] total=0.1216 anch=0.1186 recon=0.3649 nll=-0.1591
+[INFO]   E22 [820/1081] total=0.0331 anch=0.0338 recon=0.2729 nll=-0.1774
+[INFO]   E22 [840/1081] total=0.0741 anch=0.0733 recon=0.3132 nll=-0.1722
+[INFO]   E22 [860/1081] total=0.0904 anch=0.0902 recon=0.3343 nll=-0.1973
+[INFO]   E22 [880/1081] total=0.0572 anch=0.0583 recon=0.2428 nll=-0.1672
+[INFO]   E22 [900/1081] total=0.0714 anch=0.0732 recon=0.2620 nll=-0.1929
+[INFO]   E22 [920/1081] total=0.2007 anch=0.1983 recon=0.3660 nll=-0.1721
+[INFO]   E22 [940/1081] total=0.1049 anch=0.1042 recon=0.2996 nll=-0.1665
+[INFO]   E22 [960/1081] total=0.1004 anch=0.1012 recon=0.2666 nll=-0.1761
+[INFO]   E22 [980/1081] total=0.0988 anch=0.0993 recon=0.2876 nll=-0.1832
+[INFO]   E22 [1000/1081] total=0.0522 anch=0.0532 recon=0.2788 nll=-0.1866
+[INFO]   E22 [1020/1081] total=0.1048 anch=0.1039 recon=0.3037 nll=-0.1646
+[INFO]   E22 [1040/1081] total=0.0739 anch=0.0759 recon=0.2652 nll=-0.1981
+[INFO]   E22 [1060/1081] total=0.0426 anch=0.0435 recon=0.2310 nll=-0.1566
+[INFO]   E22 [1080/1081] total=0.0764 anch=0.0761 recon=0.3026 nll=-0.1759
+[INFO]   Timing: 16.25 min/epoch | 14.48 min training steps | 1.72 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0976 w=1.000  duty=1081/1081  share= 89.2%
+[INFO]     recon   raw=   0.3214 w=0.030  duty=1081/1081  share=  8.8%
+[INFO]     nll     raw=  -0.1761 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1067  probes=55   share= 97.7%
+[INFO]     nll      |g|=   0.0100  probes=55   share=  2.3%
+[INFO]     pre-clip total norm mean 0.107 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1051 (anchor=0.0976 recon=0.3214 nll=-0.0442)
+[INFO]   (validation every 5 epochs) | lr=8.060e-05
+[INFO] 
+============================================================
+Epoch 23/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E23 [0/1081] total=0.0827 anch=0.0823 recon=0.3132 nll=-0.1798
+[INFO]   E23 [20/1081] total=0.1609 anch=0.1574 recon=0.4504 nll=-0.2006
+[INFO]   E23 [40/1081] total=0.1065 anch=0.1063 recon=0.3110 nll=-0.1836
+[INFO]   E23 [60/1081] total=0.0562 anch=0.0570 recon=0.2491 nll=-0.1643
+[INFO]   E23 [80/1081] total=0.0945 anch=0.0961 recon=0.2491 nll=-0.1828
+[INFO]   E23 [100/1081] total=0.0979 anch=0.0960 recon=0.3894 nll=-0.1946
+[INFO]   E23 [120/1081] total=0.0572 anch=0.0586 recon=0.2508 nll=-0.1787
+[INFO]   E23 [140/1081] total=0.1390 anch=0.1374 recon=0.3059 nll=-0.1515
+[INFO]   E23 [160/1081] total=0.0829 anch=0.0812 recon=0.3287 nll=-0.1637
+[INFO]   E23 [180/1081] total=0.0931 anch=0.0865 recon=0.5002 nll=-0.1677
+[INFO]   E23 [200/1081] total=0.1305 anch=0.1317 recon=0.2955 nll=-0.2031
+[INFO]   E23 [220/1081] total=0.0660 anch=0.0676 recon=0.2626 nll=-0.1892
+[INFO]   E23 [240/1081] total=0.0776 anch=0.0764 recon=0.3277 nll=-0.1742
+[INFO]   E23 [260/1081] total=0.0766 anch=0.0781 recon=0.2342 nll=-0.1714
+[INFO]   E23 [280/1081] total=0.0956 anch=0.0968 recon=0.2594 nll=-0.1799
+[INFO]   E23 [300/1081] total=0.1397 anch=0.1385 recon=0.3709 nll=-0.1990
+[INFO]   E23 [320/1081] total=0.1438 anch=0.1392 recon=0.4336 nll=-0.1684
+[INFO]   E23 [340/1081] total=0.1343 anch=0.1316 recon=0.3791 nll=-0.1734
+[INFO]   E23 [360/1081] total=0.1127 anch=0.1123 recon=0.2916 nll=-0.1670
+[INFO]   E23 [380/1081] total=0.0755 anch=0.0709 recon=0.3522 nll=-0.1208
+[INFO]   E23 [400/1081] total=0.3527 anch=0.3471 recon=0.5211 nll=-0.2016
+[INFO]   E23 [420/1081] total=0.1273 anch=0.1256 recon=0.3217 nll=-0.1590
+[INFO]   E23 [440/1081] total=0.0330 anch=0.0318 recon=0.3171 nll=-0.1647
+[INFO]   E23 [460/1081] total=0.0494 anch=0.0450 recon=0.3893 nll=-0.1467
+[INFO]   E23 [480/1081] total=0.1176 anch=0.1201 recon=0.2215 nll=-0.1831
+[INFO]   E23 [500/1081] total=0.1304 anch=0.1324 recon=0.2605 nll=-0.1960
+[INFO]   E23 [520/1081] total=0.0925 anch=0.0937 recon=0.2735 nll=-0.1874
+[INFO]   E23 [540/1081] total=0.0484 anch=0.0486 recon=0.2751 nll=-0.1688
+[INFO]   E23 [560/1081] total=0.0970 anch=0.0968 recon=0.2954 nll=-0.1715
+[INFO]   E23 [580/1081] total=0.1037 anch=0.1032 recon=0.2847 nll=-0.1596
+[INFO]   E23 [600/1081] total=0.0994 anch=0.0987 recon=0.3646 nll=-0.2060
+[INFO]   E23 [620/1081] total=0.1198 anch=0.1198 recon=0.3059 nll=-0.1839
+[INFO]   E23 [640/1081] total=0.0932 anch=0.0941 recon=0.2926 nll=-0.1931
+[INFO]   E23 [660/1081] total=0.1001 anch=0.0981 recon=0.3681 nll=-0.1798
+[INFO]   E23 [680/1081] total=0.0496 anch=0.0463 recon=0.3581 nll=-0.1504
+[INFO]   E23 [700/1081] total=0.0820 anch=0.0817 recon=0.3178 nll=-0.1850
+[INFO]   E23 [720/1081] total=0.1129 anch=0.1123 recon=0.3006 nll=-0.1679
+[INFO]   E23 [740/1081] total=0.0753 anch=0.0745 recon=0.3179 nll=-0.1750
+[INFO]   E23 [760/1081] total=0.0626 anch=0.0621 recon=0.3202 nll=-0.1822
+[INFO]   E23 [780/1081] total=0.0694 anch=0.0659 recon=0.4180 nll=-0.1806
+[INFO]   E23 [800/1081] total=0.0891 anch=0.0876 recon=0.3345 nll=-0.1707
+[INFO]   E23 [820/1081] total=0.1877 anch=0.1836 recon=0.4485 nll=-0.1874
+[INFO]   E23 [840/1081] total=0.0498 anch=0.0497 recon=0.2925 nll=-0.1734
+[INFO]   E23 [860/1081] total=0.0778 anch=0.0752 recon=0.3797 nll=-0.1757
+[INFO]   E23 [880/1081] total=0.0980 anch=0.0983 recon=0.3108 nll=-0.1921
+[INFO]   E23 [900/1081] total=0.0567 anch=0.0551 recon=0.3558 nll=-0.1827
+[INFO]   E23 [920/1081] total=0.0488 anch=0.0474 recon=0.3251 nll=-0.1660
+[INFO]   E23 [940/1081] total=0.1153 anch=0.1151 recon=0.3318 nll=-0.1944
+[INFO]   E23 [960/1081] total=0.0582 anch=0.0597 recon=0.2118 nll=-0.1581
+[INFO]   E23 [980/1081] total=0.1052 anch=0.1054 recon=0.3117 nll=-0.1919
+[INFO]   E23 [1000/1081] total=0.0728 anch=0.0723 recon=0.3397 nll=-0.1935
+[INFO]   E23 [1020/1081] total=0.0534 anch=0.0526 recon=0.2988 nll=-0.1615
+[INFO]   E23 [1040/1081] total=0.1296 anch=0.1306 recon=0.3048 nll=-0.2021
+[INFO]   E23 [1060/1081] total=0.1132 anch=0.1124 recon=0.3186 nll=-0.1760
+[INFO]   E23 [1080/1081] total=0.1055 anch=0.1056 recon=0.2865 nll=-0.1752
+[INFO]   Timing: 16.32 min/epoch | 14.47 min training steps | 1.80 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0971 w=1.000  duty=1081/1081  share= 89.1%
+[INFO]     recon   raw=   0.3212 w=0.030  duty=1081/1081  share=  8.8%
+[INFO]     nll     raw=  -0.1774 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1076  probes=55   share= 97.5%
+[INFO]     nll      |g|=   0.0111  probes=55   share=  2.5%
+[INFO]     pre-clip total norm mean 0.107 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1045 (anchor=0.0971 recon=0.3212 nll=-0.0445)
+[INFO]   (validation every 5 epochs) | lr=8.020e-05
+[INFO] 
+============================================================
+Epoch 24/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E24 [0/1081] total=0.1121 anch=0.1117 recon=0.2983 nll=-0.1705
+[INFO]   E24 [20/1081] total=0.0387 anch=0.0403 recon=0.1955 nll=-0.1500
+[INFO]   E24 [40/1081] total=0.0596 anch=0.0604 recon=0.2903 nll=-0.1903
+[INFO]   E24 [60/1081] total=0.1172 anch=0.1156 recon=0.3446 nll=-0.1756
+[INFO]   E24 [80/1081] total=0.1219 anch=0.1217 recon=0.3032 nll=-0.1786
+[INFO]   E24 [100/1081] total=0.0928 anch=0.0903 recon=0.3658 nll=-0.1683
+[INFO]   E24 [120/1081] total=0.0491 anch=0.0501 recon=0.2646 nll=-0.1797
+[INFO]   E24 [140/1081] total=0.0760 anch=0.0756 recon=0.3151 nll=-0.1815
+[INFO]   E24 [160/1081] total=0.0884 anch=0.0851 recon=0.3992 nll=-0.1732
+[INFO]   E24 [180/1081] total=0.0890 anch=0.0878 recon=0.3266 nll=-0.1715
+[INFO]   E24 [200/1081] total=0.2030 anch=0.2019 recon=0.3628 nll=-0.1960
+[INFO]   E24 [220/1081] total=0.0596 anch=0.0595 recon=0.3141 nll=-0.1880
+[INFO]   E24 [240/1081] total=0.0488 anch=0.0493 recon=0.2630 nll=-0.1674
+[INFO]   E24 [260/1081] total=0.0920 anch=0.0914 recon=0.3205 nll=-0.1810
+[INFO]   E24 [280/1081] total=0.0692 anch=0.0692 recon=0.2882 nll=-0.1724
+[INFO]   E24 [300/1081] total=0.1087 anch=0.1090 recon=0.2664 nll=-0.1661
+[INFO]   E24 [320/1081] total=0.0570 anch=0.0567 recon=0.2872 nll=-0.1665
+[INFO]   E24 [340/1081] total=0.1212 anch=0.1198 recon=0.3123 nll=-0.1592
+[INFO]   E24 [360/1081] total=0.1211 anch=0.1169 recon=0.4077 nll=-0.1610
+[INFO]   E24 [380/1081] total=0.1266 anch=0.1270 recon=0.3165 nll=-0.1983
+[INFO]   E24 [400/1081] total=0.1285 anch=0.1302 recon=0.2798 nll=-0.2027
+[INFO]   E24 [420/1081] total=0.0970 anch=0.0973 recon=0.3012 nll=-0.1878
+[INFO]   E24 [440/1081] total=0.0678 anch=0.0672 recon=0.3225 nll=-0.1816
+[INFO]   E24 [460/1081] total=0.0637 anch=0.0637 recon=0.2731 nll=-0.1629
+[INFO]   E24 [480/1081] total=0.1140 anch=0.1120 recon=0.3721 nll=-0.1837
+[INFO]   E24 [500/1081] total=0.0568 anch=0.0557 recon=0.2657 nll=-0.1379
+[INFO]   E24 [520/1081] total=0.0931 anch=0.0901 recon=0.3550 nll=-0.1539
+[INFO]   E24 [540/1081] total=0.1266 anch=0.1257 recon=0.3358 nll=-0.1845
+[INFO]   E24 [560/1081] total=0.0742 anch=0.0731 recon=0.3089 nll=-0.1635
+[INFO]   E24 [580/1081] total=0.0864 anch=0.0837 recon=0.3351 nll=-0.1482
+[INFO]   E24 [600/1081] total=0.0811 anch=0.0796 recon=0.3090 nll=-0.1546
+[INFO]   E24 [620/1081] total=0.0598 anch=0.0592 recon=0.3255 nll=-0.1835
+[INFO]   E24 [640/1081] total=0.0633 anch=0.0651 recon=0.2630 nll=-0.1942
+[INFO]   E24 [660/1081] total=0.1385 anch=0.1373 recon=0.3326 nll=-0.1753
+[INFO]   E24 [680/1081] total=0.0882 anch=0.0858 recon=0.3326 nll=-0.1514
+[INFO]   E24 [700/1081] total=0.0848 anch=0.0869 recon=0.2513 nll=-0.1919
+[INFO]   E24 [720/1081] total=0.0733 anch=0.0755 recon=0.2719 nll=-0.2077
+[INFO]   E24 [740/1081] total=0.1512 anch=0.1485 recon=0.4279 nll=-0.2030
+[INFO]   E24 [760/1081] total=0.0827 anch=0.0807 recon=0.3559 nll=-0.1734
+[INFO]   E24 [780/1081] total=0.0992 anch=0.0973 recon=0.3489 nll=-0.1697
+[INFO]   E24 [800/1081] total=0.0879 anch=0.0877 recon=0.2571 nll=-0.1491
+[INFO]   E24 [820/1081] total=0.0505 anch=0.0503 recon=0.2866 nll=-0.1692
+[INFO]   E24 [840/1081] total=0.1194 anch=0.1118 recon=0.5260 nll=-0.1636
+[INFO]   E24 [860/1081] total=0.1715 anch=0.1711 recon=0.2659 nll=-0.1519
+[INFO]   E24 [880/1081] total=0.0596 anch=0.0610 recon=0.2690 nll=-0.1886
+[INFO]   E24 [900/1081] total=0.0978 anch=0.0959 recon=0.3962 nll=-0.1985
+[INFO]   E24 [920/1081] total=0.0944 anch=0.0940 recon=0.3004 nll=-0.1711
+[INFO]   E24 [940/1081] total=0.1058 anch=0.1051 recon=0.3079 nll=-0.1703
+[INFO]   E24 [960/1081] total=0.1064 anch=0.1070 recon=0.2796 nll=-0.1778
+[INFO]   E24 [980/1081] total=0.1751 anch=0.1740 recon=0.3528 nll=-0.1888
+[INFO]   E24 [1000/1081] total=0.1594 anch=0.1568 recon=0.3855 nll=-0.1790
+[INFO]   E24 [1020/1081] total=0.1183 anch=0.1200 recon=0.2954 nll=-0.2104
+[INFO]   E24 [1040/1081] total=0.1339 anch=0.1335 recon=0.3108 nll=-0.1787
+[INFO]   E24 [1060/1081] total=0.0784 anch=0.0790 recon=0.2613 nll=-0.1701
+[INFO]   E24 [1080/1081] total=0.0734 anch=0.0726 recon=0.2697 nll=-0.1458
+[INFO]   Timing: 16.09 min/epoch | 14.32 min training steps | 1.72 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0974 w=1.000  duty=1081/1081  share= 89.2%
+[INFO]     recon   raw=   0.3216 w=0.030  duty=1081/1081  share=  8.8%
+[INFO]     nll     raw=  -0.1755 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1071  probes=55   share= 97.4%
+[INFO]     nll      |g|=   0.0116  probes=55   share=  2.6%
+[INFO]     pre-clip total norm mean 0.108 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1049 (anchor=0.0974 recon=0.3216 nll=-0.0440)
+[INFO]   (validation every 5 epochs) | lr=7.980e-05
+[INFO] 
+============================================================
+Epoch 25/25
+[INFO]   latent-cache consistency: min corr 1.0000 (floor 0.9)
+[INFO]   E25 [0/1081] total=0.1192 anch=0.1180 recon=0.3377 nll=-0.1794
+[INFO]   E25 [20/1081] total=0.1013 anch=0.1016 recon=0.2839 nll=-0.1748
+[INFO]   E25 [40/1081] total=0.0588 anch=0.0585 recon=0.2681 nll=-0.1553
+[INFO]   E25 [60/1081] total=0.1014 anch=0.0997 recon=0.3653 nll=-0.1835
+[INFO]   E25 [80/1081] total=0.0689 anch=0.0704 recon=0.2375 nll=-0.1726
+[INFO]   E25 [100/1081] total=0.1077 anch=0.1076 recon=0.3198 nll=-0.1906
+[INFO]   E25 [120/1081] total=0.0735 anch=0.0741 recon=0.2812 nll=-0.1810
+[INFO]   E25 [140/1081] total=0.0997 anch=0.0996 recon=0.2871 nll=-0.1710
+[INFO]   E25 [160/1081] total=0.0642 anch=0.0640 recon=0.3039 nll=-0.1780
+[INFO]   E25 [180/1081] total=0.1171 anch=0.1169 recon=0.2996 nll=-0.1748
+[INFO]   E25 [200/1081] total=0.0447 anch=0.0458 recon=0.2493 nll=-0.1712
+[INFO]   E25 [220/1081] total=0.1330 anch=0.1347 recon=0.2647 nll=-0.1934
+[INFO]   E25 [240/1081] total=0.0925 anch=0.0929 recon=0.2870 nll=-0.1791
+[INFO]   E25 [260/1081] total=0.1526 anch=0.1512 recon=0.3434 nll=-0.1788
+[INFO]   E25 [280/1081] total=0.0949 anch=0.0942 recon=0.3091 nll=-0.1714
+[INFO]   E25 [300/1081] total=0.1102 anch=0.1119 recon=0.2676 nll=-0.1935
+[INFO]   E25 [320/1081] total=0.0610 anch=0.0606 recon=0.3082 nll=-0.1772
+[INFO]   E25 [340/1081] total=0.1308 anch=0.1314 recon=0.2788 nll=-0.1786
+[INFO]   E25 [360/1081] total=0.1910 anch=0.1902 recon=0.3360 nll=-0.1841
+[INFO]   E25 [380/1081] total=0.1290 anch=0.1292 recon=0.3280 nll=-0.1997
+[INFO]   E25 [400/1081] total=0.1131 anch=0.1137 recon=0.2979 nll=-0.1914
+[INFO]   E25 [420/1081] total=0.1064 anch=0.1058 recon=0.3008 nll=-0.1684
+[INFO]   E25 [440/1081] total=0.0271 anch=0.0253 recon=0.3094 nll=-0.1506
+[INFO]   E25 [460/1081] total=0.0707 anch=0.0716 recon=0.2612 nll=-0.1742
+[INFO]   E25 [480/1081] total=0.1852 anch=0.1859 recon=0.2669 nll=-0.1745
+[INFO]   E25 [500/1081] total=0.1359 anch=0.1345 recon=0.3471 nll=-0.1803
+[INFO]   E25 [520/1081] total=0.0986 anch=0.0980 recon=0.3156 nll=-0.1793
+[INFO]   E25 [540/1081] total=0.0574 anch=0.0568 recon=0.2954 nll=-0.1654
+[INFO]   E25 [560/1081] total=0.1001 anch=0.0959 recon=0.3820 nll=-0.1470
+[INFO]   E25 [580/1081] total=0.1245 anch=0.1240 recon=0.3147 nll=-0.1781
+[INFO]   E25 [600/1081] total=0.1663 anch=0.1648 recon=0.3721 nll=-0.1939
+[INFO]   E25 [620/1081] total=0.1269 anch=0.1257 recon=0.3118 nll=-0.1627
+[INFO]   E25 [640/1081] total=0.0649 anch=0.0651 recon=0.2876 nll=-0.1759
+[INFO]   E25 [660/1081] total=0.1097 anch=0.1100 recon=0.3172 nll=-0.1965
+[INFO]   E25 [680/1081] total=0.0716 anch=0.0706 recon=0.3226 nll=-0.1723
+[INFO]   E25 [700/1081] total=0.0811 anch=0.0818 recon=0.2871 nll=-0.1878
+[INFO]   E25 [720/1081] total=0.0798 anch=0.0770 recon=0.3665 nll=-0.1638
+[INFO]   E25 [740/1081] total=0.1204 anch=0.1207 recon=0.2991 nll=-0.1851
+[INFO]   E25 [760/1081] total=0.1227 anch=0.1236 recon=0.3016 nll=-0.2006
+[INFO]   E25 [780/1081] total=0.1098 anch=0.1118 recon=0.2653 nll=-0.1980
+[INFO]   E25 [800/1081] total=0.0670 anch=0.0677 recon=0.2807 nll=-0.1810
+[INFO]   E25 [820/1081] total=0.0635 anch=0.0614 recon=0.3452 nll=-0.1648
+[INFO]   E25 [840/1081] total=0.0831 anch=0.0769 recon=0.4773 nll=-0.1633
+[INFO]   E25 [860/1081] total=0.1090 anch=0.1017 recon=0.5057 nll=-0.1567
+[INFO]   E25 [880/1081] total=0.1351 anch=0.1367 recon=0.2453 nll=-0.1796
+[INFO]   E25 [900/1081] total=0.2021 anch=0.1971 recon=0.4354 nll=-0.1601
+[INFO]   E25 [920/1081] total=0.1023 anch=0.1014 recon=0.3473 nll=-0.1899
+[INFO]   E25 [940/1081] total=0.1253 anch=0.1247 recon=0.3194 nll=-0.1800
+[INFO]   E25 [960/1081] total=0.0608 anch=0.0604 recon=0.2642 nll=-0.1498
+[INFO]   E25 [980/1081] total=0.0593 anch=0.0596 recon=0.2722 nll=-0.1704
+[INFO]   E25 [1000/1081] total=0.1040 anch=0.1050 recon=0.2928 nll=-0.1966
+[INFO]   E25 [1020/1081] total=0.1210 anch=0.1203 recon=0.3429 nll=-0.1930
+[INFO]   E25 [1040/1081] total=0.1546 anch=0.1546 recon=0.3235 nll=-0.1938
+[INFO]   E25 [1060/1081] total=0.1524 anch=0.1498 recon=0.3871 nll=-0.1805
+[INFO]   E25 [1080/1081] total=0.0618 anch=0.0577 recon=0.3950 nll=-0.1547
+[INFO]   Timing: 16.18 min/epoch | 14.36 min training steps | 1.77 min blocked on batch building (prefetch on) | peak GPU mem 42.5 GB
+[INFO]   loss composition (raw mean over steps it ran | weighted share of the LOSS VALUE -- see the gradient table below):
+[INFO]     anchor  raw=   0.0974 w=1.000  duty=1081/1081  share= 89.2%
+[INFO]     recon   raw=   0.3199 w=0.030  duty=1081/1081  share=  8.8%
+[INFO]     nll     raw=  -0.1764 w=0.050  duty=271/1081  share=  2.0%
+[INFO]   gradient (norm of each term's own gradient on probe steps | duty-adjusted share of the summed norms):
+[INFO]     anchor   |g|=   0.1085  probes=55   share= 97.8%
+[INFO]     nll      |g|=   0.0099  probes=55   share=  2.2%
+[INFO]     pre-clip total norm mean 0.109 | clip_grad_norm(1.0) shrank 0% of steps
+[INFO]   train loss=0.1048 (anchor=0.0974 recon=0.3199 nll=-0.0442)
+[INFO]   val anchor=0.1097 psnr_x0_lowt=26.70 | lr=7.940e-05
+  *** SAMPLED (the metric that matters): psnr=18.51 dB  vgg_percep=1.9285  sharp=1.105  (cfg=3.0, 20 steps, EMA weights)
+      by turn size: std vggp=1.6449 sharp=0.984 | LARGE vggp=2.2122 sharp=1.225 psnr=15.75
+[INFO]   -> new best by blur-penalised sampled_vggp=1.9285 (epoch=25, EMA weights)
+[INFO]   checkpoint: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw4_ab50_ft/checkpoint_epoch0025.pt
+[INFO]   (sample grid rendered with classifier-free guidance scale=3.0)
+[INFO]   sample grid: /scratch/vshonnav/deepcamera/checkpoints_comp_v4_parity_grounded_alift_g4_whole_aw4_ab50_ft/samples/epoch_0025.png (src | coarse | gen | tgt | uncertainty)
+[INFO] Training complete.

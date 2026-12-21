@@ -1053,6 +1053,60 @@ def test_seed_aware():
           "seed_aware" not in o3 and any("seed 2's pass for B" in m for m in gone.msgs))
 
 
+def test_seed_aware_people():
+    print("\nC4: the people-kept row on a merged root (17 Dec, for the Town15 people test)")
+    base = TMP / "seed_aware_people"
+    # One person per sample (j == 0). The detector finds it in the target unless
+    # i % 5 == 0; A keeps it in seed s when (i + s) % 3 != 0, B when (i + s) % 2 == 0.
+
+    def hook_for(b, s):
+        def hook(rows, recs):
+            for rec in recs:
+                if rec["category"] != "person":
+                    continue
+                i = int(rec["sample"][1:])
+                rec["ped_tgt"] = i % 5 != 0
+                rec["ped_coarse"] = i % 4 == 0
+                rec["ped_model"] = ((i + s) % 3 != 0) if b == "A" else ((i + s) % 2 == 0)
+        return hook
+
+    names = ["fresh_people", "fresh_seed1_people", "fresh_seed2_people"]
+    for s, nm in enumerate(names):
+        for b in ("A", "B"):
+            _write_seed_root(base / nm, b, s, n=60, actors=2, row_hook=hook_for(b, s))
+    cwd = os.getcwd()
+    try:
+        os.chdir(base)                     # merged_from records the roots relative, as on Sol
+        with _Capture():
+            pv.merge_seeds(names, ["A", "B"], "fresh_seeds3_people")
+    finally:
+        os.chdir(cwd)
+    with _Capture():
+        out = pv.compare(str(base / "fresh_seeds3_people"), "A", "B")
+    cells = out["actor_cluster"].get("ped_kept", {})
+    c = cells.get("person") or {}
+    want, lev_a, lev_b = [], [], []
+    for s in range(3):
+        ka = [(i + s) % 3 != 0 for i in range(60) if i % 5 != 0]
+        kb = [(i + s) % 2 == 0 for i in range(60) if i % 5 != 0]
+        lev_a.append(float(np.mean(ka)))
+        lev_b.append(float(np.mean(kb)))
+        want.append(lev_a[-1] - lev_b[-1])
+    sa = c.get("seed_aware") or {}
+    check("ped_kept on a merged root: the 48 people the target shows, persons only",
+          c.get("n") == 48 and "vehicle" not in cells,
+          str({k: v.get("n") for k, v in cells.items()}))
+    check("...its mean is the mean of the seeds' own differences, and its levels the seeds' mean",
+          abs(c.get("mean_diff", 9) - np.mean(want)) < 1e-9
+          and abs(c.get("mean_a", 9) - np.mean(lev_a)) < 1e-9
+          and abs(c.get("mean_b", 9) - np.mean(lev_b)) < 1e-9,
+          f"{c.get('mean_diff')} vs {np.mean(want)}")
+    check("...and it carries a seed-aware interval from each seed's own records",
+          np.allclose(sa.get("per_seed", []), want, atol=1e-12)
+          and len(sa.get("ci95") or []) == 2 and sa["ci95"][0] < c["mean_diff"] < sa["ci95"][1],
+          f"{sa.get('per_seed')} vs {want}")
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 #  C6 -- the ViewCrafter comparison on a 16:9 band (2026-10-27)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -4355,6 +4409,10 @@ def test_stereo_pairs_external():
         with _Capture(logging.INFO), pv._patched(_run_estimators=est):
             res = pv.real_stereo(str(root), [], str(TMP / "tp_out"), cfg=copy.deepcopy(CFG),
                                  externals={"oracle": oracle, "shifted": shifted})
+            # 16 Dec: with KEEP_SEEN an outside view gets the copied pixels too.
+            seen_res = pv.real_stereo(str(root), [], str(TMP / "tp_seen"),
+                                      cfg=copy.deepcopy(CFG), externals={"oracle": oracle},
+                                      keep_seen=True)
             # 1 Dec: --subset k scores the pairs export_depth --subset k exported.
             from flash3d_carla import subset_keep
             ks = [k for k in range(2, 80)
@@ -4395,6 +4453,20 @@ def test_stereo_pairs_external():
           f"oracle {sm['oracle']['all']:.1f}, shifted {sm['shifted']['all']:.1f} dB")
     check("refused: views of " + ", ".join(w for w, _ in refused), all(ok for _, ok in refused),
           refused)
+    ss, sd = seen_res["summary"], TMP / "tp_seen"
+    comp = cv2.imread(str(sd / f"{stems[0]}_oracle+seen.png"))
+    ext_v = cv2.imread(str(sd / f"{stems[0]}_oracle.png"))
+    seen_v = cv2.imread(str(sd / f"{stems[0]}_seen.png"))
+    from_one = (comp is not None and ext_v is not None and seen_v is not None
+                and bool(np.all((comp == seen_v).all(-1) | (comp == ext_v).all(-1)))
+                and bool((comp == seen_v).all(-1).any()))
+    check("16 Dec, KEEP_SEEN: an outside view gets the copied pixels too (<external>+seen), "
+          "scored, paired and saved; every pixel is the copy's or the view's, and the "
+          "disocclusions are the view's own",
+          "oracle+seen" in ss and "oracle - oracle+seen" in seen_res["paired"]
+          and "oracle+seen - seen_inpaint" in seen_res["paired"] and from_one
+          and (ss["oracle"]["dis"] is None or ss["oracle+seen"]["dis"] == ss["oracle"]["dis"]),
+          f"rows {sorted(ss)}; one source per pixel: {from_one}")
 
 
 def test_real_photos():
@@ -4752,7 +4824,8 @@ if __name__ == "__main__":
           "real diffusers / accelerate / peft")
     tests = (test_contracts, test_bundle_reaches_run_sample, test_loader_warnings,
              test_sweep_axis, test_cli, test_alias_names, test_merge_synthetic,
-             test_eval_all_seed, test_compare_on_merged, test_seed_aware, test_sbatch,
+             test_eval_all_seed, test_compare_on_merged, test_seed_aware,
+             test_seed_aware_people, test_sbatch,
              test_cluster_bootstrap, test_holm, test_difference_slope, test_strata_holm,
              test_compare_keys_and_actor_cluster, test_compare_crowd_strata,
              test_compare_frontends,

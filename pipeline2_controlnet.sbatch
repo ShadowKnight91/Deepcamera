@@ -145,6 +145,32 @@ case "$AMODAL_LIFT" in
        OUT_DIR=${OUT_DIR}_alift ;;
     *) echo "AMODAL_LIFT must be 0 or 1, got '$AMODAL_LIFT'" >&2; exit 1 ;;
 esac
+# THE METHOD'S ACTOR TERMS (2026-12-20, plan "C1 ATTRIBUTION"). The method's
+# ACTOR_WEIGHT / ACTOR_BLANK (pipeline2_compositional.sbatch), same names, values
+# and functions, on the method's own boxes (its 24 nearest actors, grown by the
+# completer: use with AMODAL_LIFT=1, as the method has it). The train set then
+# loads its source maps (the estimators' under GEOMETRY=estimated) for the boxes;
+# nothing else about the run changes.
+#   ACTOR_WEIGHT=2  -> _aw2   the noise loss counts actor cells 3x (--actor_loss_weight)
+#   ACTOR_BLANK=30  -> _ab30  one actor's box blanked in the conditioning image on 30% of
+#                             rows (--actor_blank_p)
+#   sbatch --export=ALL,AMODAL_LIFT=1,ACTOR_WEIGHT=2,ACTOR_BLANK=30,GEOMETRY=estimated,DEPTH_CROSSFIT=/scratch/vshonnav/deepcamera/depth_ft,SEG_CROSSFIT=/scratch/vshonnav/deepcamera/seg_ft,DEPTH_SCALE=0.965,DEPTH_EDGE=0.02 pipeline2_controlnet.sbatch
+#     -> checkpoints_cn_v4_alift_aw2_ab30_est_sft (backend controlnet_alift_aw2_ab30_est_sft),
+#        A2aw: A2 (checkpoints_cn_v4_alift_est_sft) plus the method's actor terms
+ACTOR_WEIGHT="${ACTOR_WEIGHT:-0}"
+ACTOR_BLANK="${ACTOR_BLANK:-0}"
+case "$ACTOR_WEIGHT" in ''|*[!0-9]*) echo "ACTOR_WEIGHT must be a whole number (0 = off), got '$ACTOR_WEIGHT'" >&2; exit 1 ;; esac
+case "$ACTOR_BLANK" in ''|*[!0-9]*) echo "ACTOR_BLANK must be a percentage 0-100 (0 = off), got '$ACTOR_BLANK'" >&2; exit 1 ;; esac
+[ "$ACTOR_BLANK" -le 100 ] || { echo "ACTOR_BLANK must be a percentage 0-100, got '$ACTOR_BLANK'" >&2; exit 1; }
+ACTOR_ARGS=()
+if [ "$ACTOR_WEIGHT" != "0" ]; then
+    ACTOR_ARGS+=(--actor_loss_weight "$ACTOR_WEIGHT")
+    OUT_DIR=${OUT_DIR}_aw$ACTOR_WEIGHT
+fi
+if [ "$ACTOR_BLANK" != "0" ]; then
+    ACTOR_ARGS+=(--actor_blank_p "$(printf '0.%02d' "$ACTOR_BLANK" | sed 's/^0\.100$/1.0/')")
+    OUT_DIR=${OUT_DIR}_ab$ACTOR_BLANK
+fi
 # ESTIMATED GEOMETRY (2026-11-11, plan Week 3 C: the retrain on estimated
 # geometry). GEOMETRY=estimated trains the baseline on coarse renders lifted
 # from the estimators' maps of each source photo, exactly as
@@ -204,7 +230,7 @@ case "$PROXY_CARVE" in
        OUT_DIR=${OUT_DIR}_pc ;;
     *) echo "PROXY_CARVE must be 0 or 1, got '$PROXY_CARVE'" >&2; exit 1 ;;
 esac
-echo "Amodal lift: $AMODAL_LIFT | geometry: $GEOMETRY | args: ${AMODAL_ARGS[*]:-<none>} ${GEO_ARGS[*]:-} ${CARVE_ARGS[*]:-} | checkpoints: $OUT_DIR"
+echo "Amodal lift: $AMODAL_LIFT | geometry: $GEOMETRY | args: ${AMODAL_ARGS[*]:-<none>} ${ACTOR_ARGS[*]:-} ${GEO_ARGS[*]:-} ${CARVE_ARGS[*]:-} | checkpoints: $OUT_DIR"
 
 if [ ! -d "$PERSIST_DATA" ]; then
     echo "MISSING: $PERSIST_DATA -- copy the carla_data_v4 collection to Sol first" >&2
@@ -242,7 +268,7 @@ import pipeline2_controlnet as pc
 tr = inspect.signature(pc.ControlNetTrainer.__init__).parameters
 for p in ['lean_data', 'smoke_steps', 'psnr_patience',
           'hole_weight_final', 'hole_weight_ramp_epochs', 'best_metric',
-          'flip_aug_p', 'sharpness_floor']:
+          'flip_aug_p', 'sharpness_floor', 'actor_loss_weight', 'actor_blank_p']:
     assert p in tr, f'ControlNetTrainer has no {p}= parameter -- re-sync pipeline2_controlnet.py'
 assert 'lr_schedule_origin' in inspect.signature(pc.ControlNetTrainer.load_checkpoint).parameters
 assert hasattr(pc.ControlNetTrainer, '_lr_scale')
@@ -372,6 +398,7 @@ python pipeline2_controlnet.py train \
     ${AMODAL_ARGS[@]+"${AMODAL_ARGS[@]}"} \
     ${GEO_ARGS[@]+"${GEO_ARGS[@]}"} \
     ${CARVE_ARGS[@]+"${CARVE_ARGS[@]}"} \
+    ${ACTOR_ARGS[@]+"${ACTOR_ARGS[@]}"} \
     ${LEAN_ARGS[@]+"${LEAN_ARGS[@]}"} ${RESUME_ARGS[@]+"${RESUME_ARGS[@]}"} 2>&1 | tee "$PREFLIGHT_LOG"
 if ! grep -q "PREFLIGHT_OK" "$PREFLIGHT_LOG"; then
     echo "PRE-FLIGHT DID NOT REPORT PREFLIGHT_OK -- it ran no step, or the" >&2
@@ -501,6 +528,7 @@ python pipeline2_controlnet.py train \
     ${AMODAL_ARGS[@]+"${AMODAL_ARGS[@]}"} \
     ${GEO_ARGS[@]+"${GEO_ARGS[@]}"} \
     ${CARVE_ARGS[@]+"${CARVE_ARGS[@]}"} \
+    ${ACTOR_ARGS[@]+"${ACTOR_ARGS[@]}"} \
     ${LEAN_ARGS[@]+"${LEAN_ARGS[@]}"} ${RESUME_ARGS[@]+"${RESUME_ARGS[@]}"}
     # JUDGING THIS RUN, in order:
     #  (0) "Sampled eval (best.pt rule vggp_sharp ...)" every 5 epochs: the

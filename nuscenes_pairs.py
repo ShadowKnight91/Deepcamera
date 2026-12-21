@@ -62,13 +62,27 @@ BY-NC-SA 4.0, non-commercial; the data and these pairs stay out of git.
     python nuscenes_pairs.py prep ... --out real_stereo/nuscenes_train \
         --exclude_scenes_from real_stereo/nuscenes_tv3 --min_peds 0 --per_scene 10 --min_gap 1
     python nuscenes_pairs.py selftest
+
+SIDE CAMERAS (17 Dec; plan REAL-SIDE): --cameras picks the ring cameras the
+pairs come from (default CAM_FRONT alone, so every earlier folder rebuilds to
+the same stems). The rules are the same per camera; a camera other than
+CAM_FRONT adds _fl, _fr, _bl, _br or _b to the stem. The car's forward drive
+is a sideways step for a camera turned 55 deg off its axis (CAM_FRONT_LEFT
+sees the street side move right by about 0.8 D and come 0.6 D closer), the
+move that reveals what people and parked cars hide. Each pair records its
+camera.
+    python nuscenes_pairs.py prep --dataroot nuscenes --version v1.0-mini --out real_stereo/nuscenes_mini_side \
+        --cameras CAM_FRONT_LEFT CAM_FRONT_RIGHT
 """
 import argparse
 import bisect
+import hashlib
 import json
 import math
+import os
 import shutil
 import sys
+import time
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -80,6 +94,10 @@ TABLES = ("scene", "sample", "sample_data", "ego_pose", "calibrated_sensor", "se
 VISIBLE = ("v40-60", "v60-80", "v80-100")          # at least 40% of the object seen
 PEDESTRIAN = "human.pedestrian."
 CAMERA, LIDAR = "CAM_FRONT", "LIDAR_TOP"
+CAMERAS = ("CAM_FRONT", "CAM_FRONT_LEFT", "CAM_FRONT_RIGHT", "CAM_BACK_LEFT", "CAM_BACK_RIGHT",
+           "CAM_BACK")
+STEM_TAG = {"CAM_FRONT": "", "CAM_FRONT_LEFT": "_fl", "CAM_FRONT_RIGHT": "_fr",
+            "CAM_BACK_LEFT": "_bl", "CAM_BACK_RIGHT": "_br", "CAM_BACK": "_b"}
 STATIC, STILL_PERSON = 2, 4                        # masks/<stem>.png bits (real_stereo's)
 RULES = {"distances": [1.0, 3.0], "max_dt": 1.0, "min_peds": 3, "per_scene": 2,
          "min_gap": 2.0, "max_yaw": 10.0, "max_roll": 0.5, "still_m": 0.2, "dilate_px": 8}
@@ -438,6 +456,340 @@ def lidar_checks(tabs: Tables, sample: dict, sd_s: dict, move, K: np.ndarray,
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+#  LIDAR DEPTH AND THE DEPTH CHECK (18 Dec; plan GEOMETRY)
+# ─────────────────────────────────────────────────────────────────────────────
+LIDAR_FORMAT = 1
+Z_RANGE = (1.0, 80.0)          # metres along the optical axis: the range a depth is judged on
+EGO_RADIUS_M = 3.0             # LiDAR returns this near the sensor are the car's own body
+Z_BINS = ((1.0, 10.0), (10.0, 20.0), (20.0, 40.0), (40.0, 80.0))
+OCCLUSION = {"cell_px": 4, "window_cells": 5, "ratio": 1.25, "gap_m": 3.0}
+
+
+def pairs_tag(calib: dict) -> str:
+    """real_stereo's _pairs_tag: the moves and intrinsics, hashed (a LiDAR or
+    depth folder made for other pairs is refused)."""
+    key = {"moves": calib.get("moves") or {}, "intrinsics": calib.get("intrinsics") or {}}
+    return hashlib.sha1(json.dumps(key, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def occlusion_filter(u: np.ndarray, v: np.ndarray, z: np.ndarray, hw: Sequence[int],
+                     cell: int = OCCLUSION["cell_px"], win: int = OCCLUSION["window_cells"],
+                     ratio: float = OCCLUSION["ratio"], gap_m: float = OCCLUSION["gap_m"]) -> np.ndarray:
+    """The points no nearer surface hides from the camera. LIDAR_TOP sits above
+    and behind the cameras, so it sees ground and walls past the edge of a car
+    or a person that the camera does not see; such a return projects onto the
+    nearer object. A point is kept when its depth is within ratio (or gap_m)
+    of the nearest point among the cells of cell x cell pixels win wide
+    around it, on its own row of cells and the win // 2 rows above: an
+    occluded return lies on the nearer object, which has points beside it and
+    above it, while the ground only gets nearer below a point (a full window
+    dropped 9% of a bare ground's far points)."""
+    import cv2
+    H, W = int(hw[0]), int(hw[1])
+    gh, gw = -(-H // cell), -(-W // cell)
+    ci = np.clip((v / cell).astype(int), 0, gh - 1)
+    cj = np.clip((u / cell).astype(int), 0, gw - 1)
+    grid = np.full((gh, gw), 1e6, np.float32)
+    np.minimum.at(grid, (ci, cj), z.astype(np.float32))
+    half = win // 2
+    zm = cv2.erode(grid, np.ones((half + 1, win), np.uint8), anchor=(half, half),
+                   borderType=cv2.BORDER_CONSTANT, borderValue=1e6)[ci, cj].astype(np.float64)
+    return z <= np.maximum(zm * ratio, zm + gap_m)
+
+
+def lidar_points(tabs: "Tables", sample_token: str, camera: str, K: np.ndarray,
+                 hw: Sequence[int], source: Optional[str] = None):
+    """The keyframe's LIDAR_TOP returns as the camera's keyframe photo sees
+    them: (u, v, z, n_in_view) -- pixel positions (pixel i's centre at i), the
+    depth along the optical axis in metres, and how many fell in the frame
+    before occlusion_filter. Both sensors go through the global frame at their
+    own times (lidar_checks' convention). None when the sweep is not on disk."""
+    kf = tabs.keyframes.get(sample_token, {})
+    lid, cam = kf.get(LIDAR), kf.get(camera)
+    if lid is None or cam is None or not (tabs.root / lid["filename"]).is_file():
+        return None
+    if source is not None and cam["filename"] != source:
+        raise SystemExit(f"{sample_token} {camera}: the keyframe photo is {cam['filename']}, the pair's "
+                         f"source is {source}")
+    pts = read_lidar(tabs.root / lid["filename"])
+    pts = pts[np.hypot(pts[:, 0], pts[:, 1]) > EGO_RADIUS_M]
+    Rl, tl = tabs.pose(lid)
+    Rs, ts = tabs.pose(cam)
+    P = (pts @ Rl.T + tl - ts) @ Rs
+    z = P[:, 2]
+    ok = (z > Z_RANGE[0]) & (z < Z_RANGE[1])
+    P, z = P[ok], z[ok]
+    uv = (P @ np.asarray(K, np.float64).T)[:, :2] / z[:, None]
+    H, W = int(hw[0]), int(hw[1])
+    ok = (uv[:, 0] >= 0) & (uv[:, 0] <= W - 1) & (uv[:, 1] >= 0) & (uv[:, 1] <= H - 1)
+    u, v, z = uv[ok, 0], uv[ok, 1], z[ok]
+    keep = occlusion_filter(u, v, z, (H, W))
+    return u[keep], v[keep], z[keep], int(ok.sum())
+
+
+def _left_photo(pairs_dir: Path, stem: str) -> Path:
+    for suf in (".jpg", ".jpeg", ".png", ".webp"):
+        p = pairs_dir / "left" / f"{stem}{suf}"
+        if p.is_file():
+            return p
+    raise SystemExit(f"{pairs_dir}: no left/{stem}.*")
+
+
+def lidar_export(a) -> dict:
+    """[this project's environment] <out>/<stem>.npz for every pair: u, v, z
+    (float32) of the source keyframe's LiDAR in the left photo (lidar_points),
+    and <out>/export.json (kind lidar, the pairs' tag). A rerun writes only
+    the missing ones. The depth refiner's --lidar_dir and depth_check read it."""
+    from PIL import Image
+    pairs_dir = Path(a.pairs_dir)
+    calib = json.loads((pairs_dir / "calib.json").read_text())
+    if calib.get("source") != "nuscenes":
+        raise SystemExit(f"{pairs_dir}: not nuScenes pairs")
+    tabs = Tables(a.dataroot or calib["dataroot"], a.version or calib["version"])
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    tag = pairs_tag(calib)
+    mf = out / "export.json"
+    if mf.is_file():
+        if json.loads(mf.read_text()).get("pairs_tag") != tag:
+            raise SystemExit(f"{out} holds the LiDAR of other pairs: export into a new folder")
+    elif any(out.glob("*.npz")):
+        raise SystemExit(f"{out} holds .npz files but no export.json: export into a new folder")
+    stems = sorted(calib["pairs"])
+    missing, n_in, n_kept, t0 = [], [], [], time.time()
+    for i, stem in enumerate(stems):
+        f = out / f"{stem}.npz"
+        if f.is_file():
+            continue
+        rec = calib["pairs"][stem]
+        with Image.open(_left_photo(pairs_dir, stem)) as im:
+            W, H = im.size
+        got = lidar_points(tabs, rec["sample"], rec.get("camera", CAMERA),
+                           np.asarray(calib["intrinsics"][stem], np.float64), (H, W), rec.get("source"))
+        if got is None:
+            missing.append(stem)
+            continue
+        u, v, z, n = got
+        n_in.append(n)
+        n_kept.append(len(z))
+        tmp = out / f"{stem}.tmp.npz"
+        np.savez_compressed(tmp, u=u.astype(np.float32), v=v.astype(np.float32), z=z.astype(np.float32))
+        os.replace(tmp, f)
+        if (i + 1) % 1000 == 0:
+            print(f"[nuscenes_pairs] lidar {i + 1}/{len(stems)} "
+                  f"({(time.time() - t0) / (i + 1):.3f} s each)", flush=True)
+    meta = {"format": LIDAR_FORMAT, "kind": "lidar", "pairs_tag": tag,
+            "pairs_dir": str(pairs_dir.resolve()), "n": len(stems),
+            "n_written": sum((out / f"{s}.npz").is_file() for s in stems), "missing": missing,
+            "z_range_m": list(Z_RANGE), "ego_radius_m": EGO_RADIUS_M, "occlusion": OCCLUSION,
+            "points": "u, v: the left photo's pixels (pixel i's centre at i); z: metres along the "
+                      "optical axis; the source keyframe's LIDAR_TOP only"}
+    if n_kept:
+        meta["median_points"] = int(np.median(n_kept))
+        meta["median_dropped_as_occluded"] = round(float(np.median(1 - np.asarray(n_kept) /
+                                                                np.maximum(n_in, 1))), 4)
+    mf.write_text(json.dumps(meta, indent=2))
+    print(f"[nuscenes_pairs] lidar: {meta['n_written']}/{len(stems)} pairs in {out}"
+          f"{'; median ' + str(meta.get('median_points')) + ' points' if n_kept else ''}"
+          f"{'; ' + str(len(missing)) + ' without a sweep on disk' if missing else ''}", flush=True)
+    return meta
+
+
+def _cluster_ci(diffs: Sequence[float], groups: Sequence[str], n_boot: int = 5000,
+                seed: int = 0) -> Tuple[float, float, float]:
+    """The mean and a scene-resampled 95% interval (real_stereo's bootstrap)."""
+    arr = np.asarray(diffs, np.float64)
+    rng = np.random.RandomState(seed)
+    codes: Dict[str, int] = {}
+    gi = np.asarray([codes.setdefault(g, len(codes)) for g in groups])
+    sums = np.bincount(gi, weights=arr, minlength=len(codes))
+    cnts = np.bincount(gi, minlength=len(codes)).astype(np.float64)
+    idx = rng.randint(0, len(codes), size=(n_boot, len(codes)))
+    draws = sums[idx].sum(axis=1) / cnts[idx].sum(axis=1)
+    return float(arr.mean()), float(np.percentile(draws, 2.5)), float(np.percentile(draws, 97.5))
+
+
+def depth_check(a) -> dict:
+    """[this project's environment] Each --depth_dirs depth of the left photos
+    against their LiDAR (lidar_export), and what it does to the view. On the
+    LiDAR points that land, under the pair's move, inside the target photo and
+    on its static region (by every geometry checked, so one set of points),
+    the source colour is compared with the target photo's where the point
+    lands: through the LiDAR's own depth (the geometry's ceiling: what time,
+    light and the move leave), through each depth, and through each depth
+    rescaled by its per-photo median ratio to the LiDAR (@scale: what a right
+    scale alone would buy). Also the depth's own error (AbsRel, delta < 1.25)
+    on every kept point, and how far (pixels at --width) each depth sends a
+    point from where the LiDAR sends it. Numbers only; no image is written."""
+    import cv2
+    sys.path.insert(0, str(HERE))
+    import pipeline2_carla_v2 as pc
+    pairs_dir, lidar_dir = Path(a.pairs_dir), Path(a.lidar_dir)
+    calib = json.loads((pairs_dir / "calib.json").read_text())
+    tag = pairs_tag(calib)
+    lmeta = json.loads((lidar_dir / "export.json").read_text())
+    if lmeta.get("pairs_tag") != tag:
+        raise SystemExit(f"{lidar_dir} is the LiDAR of other pairs ({lmeta.get('pairs_tag')} vs {tag})")
+    depths: Dict[str, Path] = {}
+    for spec in a.depth_dirs:
+        name, _, d = spec.partition("=")
+        if not d:
+            name, d = Path(spec).name, spec
+        meta = json.loads((Path(d) / "export.json").read_text()) if (Path(d) / "export.json").is_file() else {}
+        if meta.get("pairs_tag") not in (None, tag):
+            raise SystemExit(f"{d} holds the depth of other pairs (pairs_tag {meta.get('pairs_tag')})")
+        depths[name] = Path(d)
+    names = list(depths)
+    geoms = ["lidar"] + names + [n + "@scale" for n in names]
+    per: Dict[str, dict] = {}
+    pooled = {g: {"se": [], "z": [], "disp": []} for g in geoms + ["identity"]}
+    for stem in sorted(calib["pairs"]):
+        lf = lidar_dir / f"{stem}.npz"
+        if not lf.is_file():
+            continue
+        with np.load(lf) as L:
+            u, v, z = (np.asarray(L[k], np.float64) for k in ("u", "v", "z"))
+        if len(z) < a.min_points:
+            continue
+        rd = lambda p: cv2.cvtColor(cv2.imdecode(np.fromfile(str(p), np.uint8), cv2.IMREAD_COLOR),
+                                    cv2.COLOR_BGR2RGB)
+        src = rd(_left_photo(pairs_dir, stem))
+        rp = next(pairs_dir / "right" / f"{stem}{s}" for s in (".jpg", ".jpeg", ".png", ".webp")
+                  if (pairs_dir / "right" / f"{stem}{s}").is_file())
+        tgt = rd(rp)
+        H, W = src.shape[:2]
+        flags = cv2.imdecode(np.fromfile(str(pairs_dir / "masks" / f"{stem}.png"), np.uint8),
+                             cv2.IMREAD_UNCHANGED)
+        K = np.asarray(calib["intrinsics"][stem], np.float64)
+        mv = pc.CameraMove.from_camera_json({"move": calib["moves"][stem]})
+        R, t = mv.rotation().astype(np.float64), mv.translation().astype(np.float64)
+        ui, vi = np.clip(np.rint(u), 0, W - 1).astype(int), np.clip(np.rint(v), 0, H - 1).astype(int)
+        cs = (a.color_width / W) if a.color_width else 1.0      # colours at the scoring width
+        if cs != 1.0:
+            hc = int(round(H * cs))
+            src_c = cv2.resize(src, (a.color_width, hc), interpolation=cv2.INTER_AREA)
+            tgt_c = cv2.resize(tgt, (a.color_width, hc), interpolation=cv2.INTER_AREA)
+        else:
+            src_c, tgt_c = src, tgt
+        at = lambda img, x, y: _bilinear(img, (x + 0.5) * cs - 0.5, (y + 0.5) * cs - 0.5) / 255.0
+        zd, scale = {}, {}
+        for n, d in depths.items():
+            with np.load(d / f"{stem}.npz") as Z:
+                D = np.asarray(Z["depth"], np.float32)
+            if D.shape != (H, W):
+                raise SystemExit(f"{d}/{stem}.npz is {D.shape}, the photo {H}x{W}")
+            zd[n] = np.maximum(D[vi, ui].astype(np.float64), 1e-3)
+            scale[n] = float(np.exp(np.median(np.log(z) - np.log(zd[n]))))
+        zz = {"lidar": z, **zd, **{n + "@scale": zd[n] * scale[n] for n in names}}
+        rays = np.stack([(u - K[0, 2]) / K[0, 0], (v - K[1, 2]) / K[1, 1], np.ones_like(u)], 1)
+        land, inside = {}, np.ones(len(z), bool)
+        for g in geoms:
+            Xt = (rays * zz[g][:, None] - t) @ R.T
+            ok = Xt[:, 2] > 0.1
+            uvt = np.full((len(z), 2), -1.0)
+            uvt[ok] = (Xt[ok] @ K.T)[:, :2] / Xt[ok, 2:3]
+            ok &= (uvt[:, 0] >= 0) & (uvt[:, 0] <= W - 1) & (uvt[:, 1] >= 0) & (uvt[:, 1] <= H - 1)
+            land[g] = uvt
+            inside &= ok
+        li = np.rint(land["lidar"][inside]).astype(int)
+        sel = inside.copy()
+        sel[inside] = (flags[li[:, 1], li[:, 0]] & STATIC) > 0
+        if sel.sum() < a.min_points:
+            continue
+        c_src = at(src_c, u[sel], v[sel])
+        scene = str(calib["pairs"][stem].get("scene", stem))
+        row = {"scene": scene, "points": int(sel.sum()), "points_all": int(len(z)), "depth": {}}
+        for n in names:
+            r = zd[n] / z
+            row["depth"][n] = {"absrel_median": float(np.median(np.abs(r - 1))),
+                               "absrel_mean": float(np.mean(np.abs(r - 1))),
+                               "delta1": float(np.mean(np.maximum(r, 1 / r) < 1.25)),
+                               "scale_to_lidar": scale[n]}
+        for g in geoms + ["identity"]:
+            uvt = np.stack([u, v], 1)[sel] if g == "identity" else land[g][sel]
+            c_t = at(tgt_c, uvt[:, 0], uvt[:, 1])
+            se = ((c_src - c_t) ** 2).mean(1)
+            rec = {"psnr": float(10 * np.log10(1.0 / max(float(se.mean()), 1e-12))),
+                   "mad255": float(np.median(np.abs(c_src - c_t).mean(1)) * 255)}
+            pooled[g]["se"].append(se)
+            pooled[g]["z"].append(z[sel])
+            if g not in ("lidar", "identity"):
+                disp = np.linalg.norm(land[g][sel] - land["lidar"][sel], axis=1) * a.width / W
+                rec.update({"disp_median_px": float(np.median(disp)),
+                            "disp_over_2px": float(np.mean(disp > 2)),
+                            "disp_over_5px": float(np.mean(disp > 5))})
+                pooled[g]["disp"].append(disp)
+            row[g] = rec
+        per[stem] = row
+    if not per:
+        raise SystemExit("depth_check: no pair has enough LiDAR points on the target's static region")
+    stems = list(per)
+    groups = [per[s]["scene"] for s in stems]
+    summary: Dict[str, dict] = {}
+    for g in geoms + ["identity"]:
+        se, zc = np.concatenate(pooled[g]["se"]), np.concatenate(pooled[g]["z"])
+        s = {"psnr_mean_over_pairs": float(np.mean([per[x][g]["psnr"] for x in stems])),
+             "mad255_median_over_pairs": float(np.median([per[x][g]["mad255"] for x in stems])),
+             "psnr_pooled_by_depth": {f"{lo:g}-{hi:g}m": (float(10 * np.log10(1 / se[(zc >= lo) & (zc < hi)].mean()))
+                                                          if ((zc >= lo) & (zc < hi)).any() else None)
+                                      for lo, hi in Z_BINS}}
+        if pooled[g]["disp"]:
+            dp = np.concatenate(pooled[g]["disp"])
+            s.update({"disp_median_px": float(np.median(dp)), "disp_over_2px": float(np.mean(dp > 2)),
+                      "disp_over_5px": float(np.mean(dp > 5)),
+                      "disp_median_px_by_depth": {f"{lo:g}-{hi:g}m": (float(np.median(dp[(zc >= lo) & (zc < hi)]))
+                                                                      if ((zc >= lo) & (zc < hi)).any() else None)
+                                                  for lo, hi in Z_BINS}})
+        if g in names:
+            s.update({k: float(np.mean([per[x]["depth"][g][k] for x in stems]))
+                      for k in ("absrel_median", "absrel_mean", "delta1")})
+            ls = np.log([per[x]["depth"][g]["scale_to_lidar"] for x in stems])
+            s["scale_to_lidar_median"] = float(np.exp(np.median(ls)))
+            s["scale_to_lidar_spread_log"] = float(np.std(ls))
+        summary[g] = s
+    paired = {}
+    pairs_of = [("lidar", n) for n in names] + [(n + "@scale", n) for n in names] + \
+               [(n, "identity") for n in names] + [(n2, n1) for i, n1 in enumerate(names) for n2 in names[i + 1:]]
+    for g1, g2 in pairs_of:
+        m, lo, hi = _cluster_ci([per[x][g1]["psnr"] - per[x][g2]["psnr"] for x in stems], groups)
+        paired[f"{g1} - {g2}"] = {"psnr_diff": m, "ci": [lo, hi]}
+    splits = {}
+    for tagname, test in (("d1", lambda x: "_d1" in x), ("d3", lambda x: "_d3" in x),
+                          ("fl", lambda x: x.endswith("_fl")), ("fr", lambda x: x.endswith("_fr"))):
+        ss = [x for x in stems if test(x)]
+        if ss:
+            splits[tagname] = {"pairs": len(ss), **{g: {"psnr": float(np.mean([per[x][g]["psnr"] for x in ss])),
+                                                        **({"disp_median_px": float(np.median([per[x][g]["disp_median_px"] for x in ss]))}
+                                                           if g not in ("lidar", "identity") else {})}
+                                                    for g in geoms + ["identity"]}}
+    res = {"pairs_dir": str(pairs_dir.resolve()), "lidar_dir": str(lidar_dir.resolve()), "pairs_tag": tag,
+           "depth_dirs": {n: str(d.resolve()) for n, d in depths.items()}, "width": a.width,
+           "color_width": a.color_width or None,
+           "n_pairs": len(stems), "n_scenes": len(set(groups)), "summary": summary, "paired": paired,
+           "splits": splits, "pairs": per}
+    if a.out:
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(json.dumps(res, indent=1))
+    print(f"[depth_check] {len(stems)} pairs, {len(set(groups))} scenes; points on the target's static "
+          f"region, PSNR there (dB) and the shift each depth adds (px at width {a.width}):")
+    for g in geoms + ["identity"]:
+        s = summary[g]
+        extra = (f"  shift median {s['disp_median_px']:.2f} px, >2 px {s['disp_over_2px']:.2f}, >5 px "
+                 f"{s['disp_over_5px']:.2f}" if "disp_median_px" in s else "")
+        dep = (f"  AbsRel {s['absrel_median']:.3f} (median per photo), delta1 {s['delta1']:.3f}, scale to "
+               f"LiDAR x{s['scale_to_lidar_median']:.3f} (spread {s['scale_to_lidar_spread_log']:.3f} log)"
+               if "absrel_median" in s else "")
+        print(f"   {g:28s} PSNR {s['psnr_mean_over_pairs']:6.2f} (|RGB| {s['mad255_median_over_pairs']:.1f}/255){extra}{dep}")
+        print(f"   {'':28s} by depth " + "  ".join(f"{k} {v:.2f}" for k, v in s["psnr_pooled_by_depth"].items()
+                                                    if v is not None))
+    for k, v in paired.items():
+        print(f"   {k:40s} {v['psnr_diff']:+.3f} [{v['ci'][0]:+.3f}, {v['ci'][1]:+.3f}]")
+    for k, v in splits.items():
+        print(f"   {k} ({v['pairs']}): " + "  ".join(f"{g} {v[g]['psnr']:.2f}" for g in geoms + ["identity"]))
+    return res
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 #  THE PAIRS
 # ─────────────────────────────────────────────────────────────────────────────
 def excluded_scenes(pairs_dirs: Sequence[str]) -> set:
@@ -455,6 +807,12 @@ def excluded_scenes(pairs_dirs: Sequence[str]) -> set:
             raise SystemExit(f"{f}: its pairs name no scene")
         names |= got
     return names
+
+
+def scene_fold(name: str, k: int) -> int:
+    """17 Dec: a scene's fold of k, from its name alone (SHA-1, not Python's
+    salted hash), so a split is the same on every machine and every run."""
+    return int(hashlib.sha1(name.encode()).hexdigest()[:12], 16) % int(k)
 
 
 def pick_scenes(tabs: Tables, scenes: str = "all", split: Optional[str] = None,
@@ -492,14 +850,16 @@ def pick_scenes(tabs: Tables, scenes: str = "all", split: Optional[str] = None,
 
 def find_pairs(tabs: Tables, scenes: List[dict], pc, distances: Sequence[float], max_dt: float,
                min_peds: int, per_scene: int, min_gap: float, max_yaw: float,
-               max_roll: float, need_files: bool = True) -> Tuple[List[dict], dict]:
+               max_roll: float, need_files: bool = True,
+               camera: str = CAMERA) -> Tuple[List[dict], dict]:
     """The pairs, by the rules in the module's docstring; and why the others
-    were not (counts). need_files=False: as if every photo were on disk."""
+    were not (counts). need_files=False: as if every photo were on disk.
+    camera (17 Dec): the ring camera both photos come from."""
     found, why = [], {"few_pedestrians": 0, "no_target_in_time": 0, "turn_or_roll": 0,
                       "not_on_disk": 0}
     for sc in scenes:
         samples = tabs.samples(sc)
-        keys = [tabs.keyframes.get(s["token"], {}).get(CAMERA) for s in samples]
+        keys = [tabs.keyframes.get(s["token"], {}).get(camera) for s in samples]
         first = next((sd for sd in keys if sd), None)
         if first is None:
             continue
@@ -539,7 +899,8 @@ def find_pairs(tabs: Tables, scenes: List[dict], pc, distances: Sequence[float],
                                        and (tabs.root / chain[j]["filename"]).is_file()):
                     why["not_on_disk"] += 1
                     continue
-                found.append({"stem": f"{sc['name']}_{k:02d}_d{D:g}", "scene": sc["name"],
+                found.append({"stem": f"{sc['name']}_{k:02d}_d{D:g}{STEM_TAG[camera]}",
+                              "scene": sc["name"], "camera": camera,
                               "k": k, "D": float(D), "sample": s, "samples": samples,
                               "src": sd, "tgt": chain[j], "move": move, "roll_left": left,
                               "dt": (chain[j]["timestamp"] - sd["timestamp"]) / 1e6,
@@ -557,6 +918,21 @@ def prep(a) -> dict:
     import pipeline2_carla_v2 as pc
     tabs = Tables(a.dataroot, a.version)
     scenes = pick_scenes(tabs, a.scenes, a.split, a.splits_py)
+    only = getattr(a, "scenes_from", None) or []
+    if only:                             # 17 Dec: exactly the scenes other pairs folders use
+        keep = excluded_scenes(only)
+        n0 = len(scenes)
+        scenes = [s for s in scenes if s["name"] in keep]
+        print(f"[nuscenes_pairs] {len(scenes)} of {n0} scenes kept: those of "
+              f"{', '.join(only)}", flush=True)
+    fold = getattr(a, "scene_fold", None)
+    if fold:                             # 17 Dec: one fold of k, by the scene's name
+        k, i = int(fold[0]), int(fold[1])
+        if not (k >= 2 and 0 <= i < k):
+            raise SystemExit(f"--scene_fold {k} {i}: k >= 2 and 0 <= i < k")
+        n0 = len(scenes)
+        scenes = [s for s in scenes if scene_fold(s["name"], k) == i]
+        print(f"[nuscenes_pairs] fold {i} of {k}: {len(scenes)} of {n0} scenes", flush=True)
     excluded = sorted(excluded_scenes(getattr(a, "exclude_scenes_from", None) or []))
     if excluded:                         # 27 Nov: training pairs share no scene with a test set
         n0 = len(scenes)
@@ -564,26 +940,44 @@ def prep(a) -> dict:
         print(f"[nuscenes_pairs] {n0 - len(scenes)} of {n0} scenes left out: the pairs of "
               f"{', '.join(a.exclude_scenes_from)} use them", flush=True)
     rules = {k: getattr(a, k) for k in RULES}
+    cameras = list(getattr(a, "cameras", None) or [CAMERA])
+    bad = [c for c in cameras if c not in CAMERAS]
+    if bad or len(set(cameras)) != len(cameras):
+        raise SystemExit(f"--cameras {cameras}: each once, from {CAMERAS}")
     args = (tabs, scenes, pc, [float(d) for d in a.distances], a.max_dt, a.min_peds,
             a.per_scene, a.min_gap, a.max_yaw, a.max_roll)
-    pairs, why = find_pairs(*args)
+
+    def find_all(need_files: bool = True) -> Tuple[List[dict], dict]:
+        """find_pairs per camera, in --cameras' order; the reasons summed."""
+        found, why = [], {}
+        for cam in cameras:
+            got, w = find_pairs(*args, need_files=need_files, camera=cam)
+            found += got
+            for k, v in w.items():
+                why[k] = why.get(k, 0) + v
+        return found, why
+    pairs, why = find_all()
     if a.limit and a.limit > 0:
         pairs = pairs[:a.limit]
 
     def tally(ps: List[dict]) -> dict:
         return {"pairs": len(ps), "scenes_with_pairs": len({p["scene"] for p in ps}),
                 "by_distance": {f"{d:g}": sum(1 for p in ps if p["D"] == float(d))
-                                for d in a.distances}}
+                                for d in a.distances},
+                **({"by_camera": {c: sum(1 for p in ps if p["camera"] == c) for c in cameras}}
+                   if cameras != [CAMERA] else {})}
 
     counts = {"version": a.version, "scenes_searched": len(scenes), **tally(pairs),
               "sources_left_out": why, "rules": rules,
               **({"scenes_excluded": {"from": [str(Path(d).resolve()) for d in a.exclude_scenes_from],
-                                      "n": len(excluded)}} if excluded else {})}
+                                      "n": len(excluded)}} if excluded else {}),
+              **({"scenes_from": [str(Path(d).resolve()) for d in only]} if only else {}),
+              **({"scene_fold": [int(fold[0]), int(fold[1])]} if fold else {})}
     print(f"[nuscenes_pairs] {len(pairs)} pairs from {counts['scenes_with_pairs']} of "
           f"{len(scenes)} scenes, by distance {counts['by_distance']}; left out: {why}",
           flush=True)
     if why["not_on_disk"]:
-        counts["if_all_on_disk"] = tally(find_pairs(*args, need_files=False)[0])
+        counts["if_all_on_disk"] = tally(find_all(need_files=False)[0])
         print(f"[nuscenes_pairs] with every photo on disk: {counts['if_all_on_disk']}", flush=True)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -601,7 +995,8 @@ def prep(a) -> dict:
     for d in ("left", "right", "masks"):
         (out / d).mkdir(exist_ok=True)
     calib = {"source": "nuscenes", "version": a.version, "dataroot": str(tabs.root.resolve()),
-             "camera": CAMERA, "rules": rules, "counts": counts, "moves": {}, "intrinsics": {},
+             "camera": cameras[0] if len(cameras) == 1 else cameras,
+             "rules": rules, "counts": counts, "moves": {}, "intrinsics": {},
              "camera_heights_m": {}, "pairs": {},
              "masks": "masks/<stem>.png in the target photo: 2 = the static region (no "
                       "annotated box that moved, at either time), 4 = a still pedestrian's box"}
@@ -630,7 +1025,8 @@ def prep(a) -> dict:
         calib["intrinsics"][stem] = np.round(p["K"], 4).tolist()
         calib["camera_heights_m"][stem] = round(h, 3)
         calib["pairs"][stem] = {
-            "scene": p["scene"], "sample": p["sample"]["token"], "source": p["src"]["filename"],
+            "scene": p["scene"], "camera": p["camera"], "sample": p["sample"]["token"],
+            "source": p["src"]["filename"],
             "target": p["tgt"]["filename"], "target_is_keyframe": bool(p["tgt"]["is_key_frame"]),
             "dt_s": round(p["dt"], 4), "distance_m": round(p["dist"], 4),
             "roll_left_deg": round(p["roll_left"], 4), "pedestrians": p["pedestrians"],
@@ -657,12 +1053,13 @@ def prep(a) -> dict:
 SKY = np.array([170.0, 190.0, 220.0])
 
 
-def _synthetic(root: Path, seed: int = 0) -> dict:
+def _synthetic(root: Path, seed: int = 0, side: bool = False) -> dict:
     """A one-scene nuScenes at root (v1.0-mini's layout): CAM_FRONT at 12 Hz and
     LIDAR_TOP at the 2 Hz keyframes for 4 s; a level car at 6.5 m/s turning
     left at 3 deg/s; a textured ground (z = 0) and a wall 45 m ahead; two
     pedestrians standing, one walking across, a parked car and an oncoming
-    one. Only the ground and the wall are drawn. Returns what the checks need."""
+    one. Only the ground and the wall are drawn. Returns what the checks need.
+    side (17 Dec): also a CAM_FRONT_LEFT turned 55 deg left, at the same times."""
     import cv2
     rng = np.random.default_rng(seed)
     hw = (360, 640)
@@ -679,6 +1076,7 @@ def _synthetic(root: Path, seed: int = 0) -> dict:
     base = np.array([[0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]])   # camera axes in ego
     R_cam, t_cam = rot_z(math.radians(0.5)) @ rot_y(math.radians(1.5)) @ base, np.array([1.70, 0.02, 1.52])
     R_lid, t_lid = rot_z(math.radians(-90.0)), np.array([0.94, 0.0, 1.84])
+    R_side, t_side = rot_z(math.radians(55.0)) @ rot_y(math.radians(1.0)) @ base, np.array([1.50, 0.49, 1.52])
     wall_p, wall_n = start + 45.0 * fwd, -fwd
     waves = rng.uniform([18, 0.25, 0.25, 0], [40, 0.9, 0.9, 2 * math.pi], (2, 3, 3, 4))
 
@@ -725,11 +1123,17 @@ def _synthetic(root: Path, seed: int = 0) -> dict:
     tabs = {n: [] for n in TABLES}
     tabs["sensor"] = [{"token": "s_cam", "channel": CAMERA, "modality": "camera"},
                       {"token": "s_lid", "channel": LIDAR, "modality": "lidar"}]
+    if side:
+        tabs["sensor"].append({"token": "s_side", "channel": "CAM_FRONT_LEFT", "modality": "camera"})
     tabs["calibrated_sensor"] = [
         {"token": "cs_cam", "sensor_token": "s_cam", "translation": t_cam.tolist(),
          "rotation": R_quat(R_cam), "camera_intrinsic": K.tolist()},
         {"token": "cs_lid", "sensor_token": "s_lid", "translation": t_lid.tolist(),
          "rotation": R_quat(R_lid), "camera_intrinsic": []}]
+    if side:
+        tabs["calibrated_sensor"].append(
+            {"token": "cs_side", "sensor_token": "s_side", "translation": t_side.tolist(),
+             "rotation": R_quat(R_side), "camera_intrinsic": K.tolist()})
     tabs["category"] = [{"token": "c_ped", "name": "human.pedestrian.adult", "description": ""},
                         {"token": "c_car", "name": "vehicle.car", "description": ""}]
     tabs["visibility"] = [{"token": "1", "level": "v0-40", "description": ""},
@@ -752,8 +1156,9 @@ def _synthetic(root: Path, seed: int = 0) -> dict:
                 "visibility_token": "4", "attribute_tokens": [], "size": o[2],
                 "translation": centre(o, (ts - T0) / 1e6).tolist(), "rotation": R_quat(rot_z(psi0)),
                 "prev": "", "next": "", "num_lidar_pts": 10, "num_radar_pts": 0})
-    cams = []
-    for d in ("samples/CAM_FRONT", "sweeps/CAM_FRONT", "samples/LIDAR_TOP"):
+    cams, side_cams = [], []
+    for d in ("samples/CAM_FRONT", "sweeps/CAM_FRONT", "samples/LIDAR_TOP") + (
+            ("samples/CAM_FRONT_LEFT", "sweeps/CAM_FRONT_LEFT") if side else ()):
         (root / d).mkdir(parents=True, exist_ok=True)
     v_, u_ = np.mgrid[0:hw[0], 0:hw[1]]
     rays = np.stack([(u_ - K[0, 2]) / K[0, 0], (v_ - K[1, 2]) / K[1, 1],
@@ -775,6 +1180,19 @@ def _synthetic(root: Path, seed: int = 0) -> dict:
             "fileformat": "jpg", "is_key_frame": key, "height": hw[0], "width": hw[1],
             "filename": name, "prev": f"sd_c{k - 1}" if k else "",
             "next": f"sd_c{k + 1}" if k + 1 < frames else ""})
+        if side:
+            Rc, tc = Re @ R_side, Re @ t_side + te
+            side_cams.append((Rc, tc))
+            name = f"{'samples' if key else 'sweeps'}/CAM_FRONT_LEFT/s{k:03d}.jpg"
+            col, _, _ = cast(tc, rays @ Rc.T)
+            cv2.imwrite(str(root / name), col.reshape(hw[0], hw[1], 3)[:, :, ::-1].astype(np.uint8),
+                        [cv2.IMWRITE_JPEG_QUALITY, 95])
+            tabs["sample_data"].append({
+                "token": f"sd_s{k}", "sample_token": f"smp{(k + 5) // 6}", "ego_pose_token": f"ep_c{k}",
+                "calibrated_sensor_token": "cs_side", "timestamp": T0 + int(round(taus[k] * 1e6)),
+                "fileformat": "jpg", "is_key_frame": key, "height": hw[0], "width": hw[1],
+                "filename": name, "prev": f"sd_s{k - 1}" if k else "",
+                "next": f"sd_s{k + 1}" if k + 1 < frames else ""})
     az, el = np.meshgrid(np.radians(np.arange(-70, 70, 0.7)), np.radians(np.arange(-24, 8, 0.6)))
     d_ego = np.stack([np.cos(el) * np.cos(az), np.cos(el) * np.sin(az), np.sin(el)], -1).reshape(-1, 3)
     for i, k in enumerate(keys):
@@ -798,7 +1216,8 @@ def _synthetic(root: Path, seed: int = 0) -> dict:
     for n, rows in tabs.items():
         (root / "v1.0-mini" / f"{n}.json").write_text(json.dumps(rows))
     return {"K": K, "hw": hw, "cams": cams, "taus": taus, "keys": keys, "T0": T0,
-            "objects": objects, "centre": centre, "cam_z": float(t_cam[2])}
+            "objects": objects, "centre": centre, "cam_z": float(t_cam[2]), "side_cams": side_cams,
+            "cast": cast, "rays": rays}
 
 
 def selftest() -> int:
@@ -958,6 +1377,130 @@ def selftest() -> int:
         refused = True
     check("--split reads the devkit's list as text (no import); a list it cannot read is refused",
           picked == ["scene-0001"] and refused, picked)
+    print("nuscenes_pairs: a side camera (17 Dec)")
+    tmp2 = Path(tempfile.mkdtemp(prefix="nuscenes_pairs_side_"))
+    truth2 = _synthetic(tmp2 / "nuscenes", side=True)
+    base2 = {**base, "dataroot": str(tmp2 / "nuscenes"), "min_peds": 0}
+    front_again = prep(types.SimpleNamespace(**{**base2, "counts_only": True}, out=str(tmp2 / "front")))
+    side_cal = prep(types.SimpleNamespace(**base2, cameras=["CAM_FRONT", "CAM_FRONT_LEFT"],
+                                          out=str(tmp2 / "pairs")))
+    scams = truth2["side_cams"]
+    want2 = {}
+    for si, ks in enumerate(truth2["keys"]):
+        if ks not in (0, 24):
+            continue
+        for D in RULES["distances"]:
+            j = next(j for j in range(ks + 1, len(scams))
+                     if np.linalg.norm(scams[j][1] - scams[ks][1]) >= D)
+            want2[f"scene-0001_{si:02d}_d{D:g}_fl"] = (ks, j)
+    side_pairs = {s: v for s, v in side_cal["pairs"].items() if v["camera"] == "CAM_FRONT_LEFT"}
+    check("--cameras: CAM_FRONT's stems as before, the side camera's tagged _fl, each pair its "
+          "camera; CAM_FRONT alone is the default",
+          set(side_pairs) == set(want2) and all(side_pairs[s]["target"].endswith(f"s{j:03d}.jpg")
+                                               for s, (_, j) in want2.items())
+          and {s for s, v in side_cal["pairs"].items() if v["camera"] == CAMERA}
+          == set(front_again["stems"]) == set(want)
+          and side_cal["camera"] == ["CAM_FRONT", "CAM_FRONT_LEFT"]
+          and side_cal["counts"]["by_camera"] == {"CAM_FRONT": len(want), "CAM_FRONT_LEFT": len(want2)},
+          sorted(side_pairs))
+    worst_t, worst_left, side_share = 0.0, 0.0, 1.0
+    for s, (ks, j) in want2.items():
+        (Rs, ts), (Rt, tt) = scams[ks], scams[j]
+        mv = pc.CameraMove.from_camera_json({"move": side_cal["moves"][s]})
+        worst_t = max(worst_t, float(np.abs(mv.translation() - Rs.T @ (tt - ts)).max()))
+        worst_left = max(worst_left, angle_deg((Rt.T @ Rs) @ mv.rotation().astype(np.float64).T))
+        side_share = min(side_share, mv.tx / float(np.linalg.norm(mv.translation())))
+    check("the side camera's move: the forward drive seen as a step to its right (tx most of "
+          "the distance, as sin 55 deg), only a sliver of roll left",
+          worst_t < 1e-3 and worst_left < 0.1 and 0.75 < side_share < 0.9,
+          f"translation err {worst_t:.1e} m, rotation left {worst_left:.3f} deg, "
+          f"tx / |t| >= {side_share:.2f}")
+    lid2 = [v["lidar"] for v in side_pairs.values()]
+    check("...and its LiDAR check: the move fits the side photos, the inverse does not",
+          all(x["err"] is not None and x["err"] < 12 and x["err_inverse"] is not None
+              and x["err_inverse"] > 1.5 * x["err"] for x in lid2),
+          [(x["points"], x["err"], x["err_inverse"]) for x in lid2])
+    try:
+        prep(types.SimpleNamespace(**{**base2, "counts_only": True},
+                                   cameras=["CAM_FRONT_LEFT", "CAM_FRONT_LEFT"], out=str(tmp2 / "twice")))
+        refused2 = False
+    except SystemExit:
+        refused2 = True
+    check("a camera named twice is refused", refused2)
+    print("nuscenes_pairs: the LiDAR depth and the depth check (18 Dec)")
+    uu = np.array([100.0, 101.0, 102.0, 300.0, 103.0])
+    vv = np.array([50.0, 51.0, 50.0, 50.0, 52.0])
+    zz = np.array([10.0, 10.2, 30.0, 30.0, 12.4])
+    kept = occlusion_filter(uu, vv, zz, (200, 400))
+    check("occlusion_filter drops a far return beside a near surface, keeps a far one with no "
+          "near neighbour and the near ones (within x1.25 or 3 m)",
+          kept.tolist() == [True, True, False, True, True], kept.tolist())
+    lmeta = lidar_export(types.SimpleNamespace(pairs_dir=str(tmp2 / "pairs"), out=str(tmp2 / "lidar"),
+                                               dataroot=None, version=None))
+    tag2 = pairs_tag(side_cal)
+    for name, factor in (("truth", 1.0), ("x1.2", 1.2)):
+        d = tmp2 / f"depth_{name}"
+        d.mkdir()
+        for stem, rec in side_cal["pairs"].items():
+            k = int(Path(rec["source"]).stem[1:])
+            Rc, tc = (truth2["side_cams"] if rec["camera"] == "CAM_FRONT_LEFT" else truth2["cams"])[k]
+            _c, Pw, hit = truth2["cast"](tc, truth2["rays"] @ Rc.T)
+            zc = np.full(len(Pw), 1000.0)
+            zc[hit] = ((Pw[hit] - tc) @ Rc)[:, 2]
+            np.savez_compressed(d / f"{stem}.npz",
+                                depth=(zc.reshape(truth2["hw"]) * factor).astype(np.float16))
+        (d / "export.json").write_text(json.dumps({"kind": "depth", "model": name, "pairs_tag": tag2}))
+    dc = depth_check(types.SimpleNamespace(
+        pairs_dir=str(tmp2 / "pairs"), lidar_dir=str(tmp2 / "lidar"), out=str(tmp2 / "dc.json"),
+        depth_dirs=[f"truth={tmp2 / 'depth_truth'}", f"x1.2={tmp2 / 'depth_x1.2'}"], width=512,
+        min_points=50, color_width=0))
+    S = dc["summary"]
+    check("lidar: every pair's keyframe sweep in its left photo, hundreds of points, almost none "
+          "dropped as occluded (nothing but ground and a wall is drawn)",
+          lmeta["n_written"] == len(side_cal["pairs"]) and lmeta["median_points"] > 200
+          and lmeta["median_dropped_as_occluded"] < 0.05 and dc["n_pairs"] == len(side_cal["pairs"]),
+          (lmeta["n_written"], lmeta.get("median_points"), lmeta.get("median_dropped_as_occluded")))
+    check("depth_check: the ray-cast depth agrees with the LiDAR (AbsRel < 1%), lands where it "
+          "lands (< 0.25 px at 512) and matches its colours (within 0.3 dB)",
+          S["truth"]["absrel_median"] < 0.01 and S["truth"]["delta1"] > 0.98
+          and S["truth"]["disp_median_px"] < 0.25
+          and abs(S["truth"]["psnr_mean_over_pairs"] - S["lidar"]["psnr_mean_over_pairs"]) < 0.3,
+          (round(S["truth"]["absrel_median"], 4), round(S["truth"]["disp_median_px"], 3),
+           round(S["truth"]["psnr_mean_over_pairs"], 2), round(S["lidar"]["psnr_mean_over_pairs"], 2)))
+    check("...a depth 20% too far: AbsRel 0.2, scale to the LiDAR 1/1.2, shifted by pixels and "
+          "worse in colour; @scale undoes it exactly",
+          abs(S["x1.2"]["absrel_median"] - 0.2) < 0.01
+          and abs(S["x1.2"]["scale_to_lidar_median"] * 1.2 - 1) < 0.01
+          and S["x1.2"]["disp_median_px"] > 1.0 and S["x1.2@scale"]["disp_median_px"] < 0.25
+          and dc["paired"]["lidar - x1.2"]["psnr_diff"] > 1.0
+          and abs(dc["paired"]["x1.2@scale - x1.2"]["psnr_diff"] - dc["paired"]["lidar - x1.2"]["psnr_diff"]) < 0.3,
+          (round(S["x1.2"]["absrel_median"], 4), round(S["x1.2"]["scale_to_lidar_median"], 4),
+           round(S["x1.2"]["disp_median_px"], 2), round(dc["paired"]["lidar - x1.2"]["psnr_diff"], 2)))
+    try:
+        (tmp2 / "lidar_other").mkdir()
+        (tmp2 / "lidar_other" / "export.json").write_text(json.dumps({"kind": "lidar", "pairs_tag": "x"}))
+        lidar_export(types.SimpleNamespace(pairs_dir=str(tmp2 / "pairs"), out=str(tmp2 / "lidar_other"),
+                                           dataroot=None, version=None))
+        refused3 = False
+    except SystemExit:
+        refused3 = True
+    check("a LiDAR folder made for other pairs is refused", refused3)
+    k3 = scene_fold("scene-0001", 3)
+    got_in = prep(types.SimpleNamespace(**{**base2, "counts_only": True}, scene_fold=[3, k3],
+                                        out=str(tmp2 / "fold_in")))["stems"]
+    got_out = prep(types.SimpleNamespace(**{**base2, "counts_only": True},
+                                         scene_fold=[3, (k3 + 1) % 3], out=str(tmp2 / "fold_out")))["stems"]
+    got_from = prep(types.SimpleNamespace(**{**base2, "counts_only": True},
+                                          scenes_from=[str(tmp2 / "pairs")], out=str(tmp2 / "from")))["stems"]
+    (tmp2 / "other").mkdir()
+    (tmp2 / "other" / "calib.json").write_text(json.dumps({"pairs": {"x": {"scene": "scene-0777"}}}))
+    got_none = prep(types.SimpleNamespace(**{**base2, "counts_only": True},
+                                          scenes_from=[str(tmp2 / "other")], out=str(tmp2 / "none")))["stems"]
+    check("--scene_fold keeps a scene in its own fold only (SHA-1 of the name, stable); "
+          "--scenes_from keeps exactly another folder's scenes",
+          set(got_in) == set(front_again["stems"]) and got_out == [] and scene_fold("scene-0001", 3) == k3
+          and set(got_from) == set(front_again["stems"]) and got_none == [],
+          f"fold {k3} of 3: {len(got_in)} / {len(got_out)}; from: {len(got_from)} / {len(got_none)}")
     files = sorted(p.name for p in (tmp / "pairs" / "left").iterdir())
     check("the folder real_stereo reads: left/ and right/ under the same stems, masks at the "
           "photos' size, one move, intrinsics and height a pair",
@@ -1016,6 +1559,9 @@ def main() -> int:
     p.add_argument("--scenes", default="all", help="all, a comma list, or a file of scene names")
     p.add_argument("--split", default=None, help="a list in the devkit's splits.py: val, mini_val")
     p.add_argument("--splits_py", default=None, help="the devkit's nuscenes/utils/splits.py")
+    p.add_argument("--cameras", nargs="+", default=[CAMERA], choices=CAMERAS,
+                   help="17 Dec: the ring cameras the pairs come from (default CAM_FRONT; any "
+                        "other adds _fl/_fr/_bl/_br/_b to the stem)")
     p.add_argument("--distances", type=float, nargs="+", default=RULES["distances"])
     p.add_argument("--max_dt", type=float, default=RULES["max_dt"])
     p.add_argument("--min_peds", type=int, default=RULES["min_peds"])
@@ -1034,10 +1580,37 @@ def main() -> int:
     p.add_argument("--exclude_scenes_from", nargs="*", default=[], metavar="PAIRS_DIR",
                    help="27 Nov: leave out every scene these pairs folders use (training pairs "
                         "that share no scene with a test set)")
+    p.add_argument("--scenes_from", nargs="*", default=[], metavar="PAIRS_DIR",
+                   help="17 Dec: only the scenes these pairs folders use (e.g. the front test "
+                        "pairs' scenes for their side cameras)")
+    p.add_argument("--scene_fold", type=int, nargs=2, default=None, metavar=("K", "I"),
+                   help="17 Dec: only scenes in fold I of K (SHA-1 of the scene's name)")
+    p = sub.add_parser("lidar", help="18 Dec: the source keyframe's LiDAR in each pair's left photo")
+    p.add_argument("--pairs_dir", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--dataroot", default=None, help="default: the one calib.json records")
+    p.add_argument("--version", default=None, help="default: the one calib.json records")
+    p = sub.add_parser("depth_check", help="18 Dec: depth maps against the LiDAR, and what they do to the view")
+    p.add_argument("--pairs_dir", required=True)
+    p.add_argument("--lidar_dir", required=True, help="nuscenes_pairs.py lidar's output for these pairs")
+    p.add_argument("--depth_dirs", nargs="+", required=True, metavar="[NAME=]DIR",
+                   help="depth exports (flash3d_carla.py export_depth, depth_refiner.py export)")
+    p.add_argument("--out", default=None, help="the JSON (per pair and the summary)")
+    p.add_argument("--width", type=int, default=512, help="shifts are given in pixels at this width")
+    p.add_argument("--min_points", type=int, default=50)
+    p.add_argument("--color_width", type=int, default=512,
+                   help="compare colours on the photos resized to this width (real_stereo scores at "
+                        "512); 0 = the photos' own size")
     sub.add_parser("selftest")
     a = ap.parse_args()
     if a.mode == "prep":
         prep(a)
+        return 0
+    if a.mode == "lidar":
+        lidar_export(a)
+        return 0
+    if a.mode == "depth_check":
+        depth_check(a)
         return 0
     return selftest()
 

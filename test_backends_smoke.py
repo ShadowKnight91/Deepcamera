@@ -1022,6 +1022,229 @@ def test_sbatch_file_lists():
     check("found the required-file loops", n_loops >= 2, str(n_loops))
 
 
+def test_controlnet_actor_terms():
+    """The C1 attribution control (2026-12-20): ControlNet trained with the
+    method's actor terms (--actor_loss_weight / --actor_blank_p) gets the
+    method's own boxes, blanking, cell weights and box mirroring, bit for bit,
+    and nothing changes when they are off."""
+    print("ControlNet + the method's actor terms (A2aw)")
+    import contextlib
+    import random
+    import tempfile
+    import torch.nn.functional as TF
+
+    # 1. The boxes: extract_actor_assets through the method's own
+    #    _carla_assets, on a frame with two people and a car, for two moves.
+    rng = np.random.default_rng(11)
+    img, parsed, person = synthetic_street(rng)
+    seg, inst = parsed["label_map"].copy(), parsed["instance_map"].copy()
+    depth = parsed["depth_map"].copy()
+    seg[250:300, 400:520], inst[250:300, 400:520], depth[250:300, 400:520] = 2, 9, 15.0
+    seg[240:300, 120:140], inst[240:300, 120:140], depth[240:300, 120:140] = 1, 11, 12.0
+    moves = [p.CameraMove(4.0, 12.0, 0.5, -0.5, 1.0, "orbit"),
+             p.CameraMove(-3.0, -20.0, -1.0, 0.0, 0.5, "orbit")]
+    B = 3
+    src = torch.from_numpy(img).permute(2, 0, 1).float() / 127.5 - 1.0
+    empty = np.zeros_like(seg)                      # row 2: no actor at all
+    batch = {"src_rgb": src[None].repeat(B, 1, 1, 1),
+             "src_seg": torch.from_numpy(np.stack([seg, seg, empty]))[:, None].long(),
+             "src_instance": torch.from_numpy(np.stack([inst, inst, empty]))[:, None].long(),
+             "src_depth": torch.from_numpy(np.stack([depth] * B))[:, None].float(),
+             "delta": torch.stack([moves[0].encode(cfg), moves[1].encode(cfg),
+                                   moves[0].encode(cfg)]),
+             "sample_name": ["Town01_000001", "Town01_000002", "Town01_000003"],
+             "src_maps_loaded": torch.tensor([True] * B)}
+    rend = p.CoarseRenderer(cfg)
+    slc = cn.actor_focus_slc()
+    check("the boxes use the method's recipe: 24 actors, whole-actor crops",
+          slc.max_actors == 24 and slc.actor_crop == "whole")
+    cache = {}
+    mine = cn.actor_boxes_for_batch(batch, cfg, rend, slc, cache=cache)
+    me_c = types.SimpleNamespace(cfg=cfg, renderer=rend, slc=slc)
+    same = True
+    for i in range(B):
+        ref = comp.CompositionalTrainer._carla_assets(
+            me_c, batch, i, p.CameraMove.decode(batch["delta"][i], cfg))
+        same &= (np.array_equal(mine["tgt_box"][i].numpy(), ref["tgt_box"])
+                 and np.array_equal(mine["class_id"][i].numpy(), ref["class_id"])
+                 and int(mine["n_actors"][i]) == ref["n_actors"])
+    check("boxes, classes and counts equal the method's _carla_assets, bit for bit", same)
+    check("three actors on rows 0-1 (2 people, 1 car), none on row 2",
+          mine["n_actors"].tolist() == [3, 3, 0]
+          and sorted(mine["class_id"][0, :3].tolist()) == [0, 0, 1],
+          str(mine["n_actors"].tolist()))
+    real_extract = comp.extract_actor_assets
+    try:
+        def boom(*a, **k):
+            raise AssertionError("extract_actor_assets called for a cached sample")
+        comp.extract_actor_assets = boom
+        again = cn.actor_boxes_for_batch(batch, cfg, rend, slc, cache=cache)
+        check("a cached sample's boxes come back without the extractor, unchanged",
+              all(torch.equal(again[k], mine[k]) for k in mine))
+    finally:
+        comp.extract_actor_assets = real_extract
+    lean = dict(batch, src_maps_loaded=torch.tensor([False] * B))
+    try:
+        cn.actor_boxes_for_batch(lean, cfg, rend, slc, cache={})
+        refused = False
+    except cn.ActorFocusError:
+        refused = True
+    check("zero placeholder maps (lean='cache') are refused, not read as 'no actors'", refused)
+
+    # 2. The mirror: the method's _flip_aug on every row vs mirror_actor_boxes.
+    A = slc.max_actors
+    fake_assets = {"crops": torch.zeros(B, A, 4, 4, 4), "pose": torch.zeros(B, A, comp.POSE_DIM),
+                   "tgt_uv": torch.zeros(B, A, 2), "tgt_iz": torch.zeros(B, A, 1),
+                   "rank": torch.zeros(B, A, dtype=torch.long),
+                   "class_id": mine["class_id"].clone(), "n_actors": mine["n_actors"].clone(),
+                   "tgt_box": mine["tgt_box"].clone()}
+    flip_self = types.SimpleNamespace(slc=types.SimpleNamespace(flip_aug_p=1.0))
+    ref_flip = comp.CompositionalTrainer._flip_aug(
+        flip_self, torch.rand(B, 12, 8, 8), torch.rand(B, 3, 8, 8), torch.zeros(B, 7),
+        fake_assets, torch.rand(B, 3, 8, 8), batch["sample_name"])[3]
+    mir = cn.mirror_actor_boxes(mine, torch.arange(B))
+    check("mirrored boxes equal the method's flip, padding untouched",
+          torch.equal(mir["tgt_box"], ref_flip["tgt_box"])
+          and torch.equal(mir["tgt_box"][:, 3:], mine["tgt_box"][:, 3:]))
+    check("mirroring twice is the identity (to float rounding); the input is not mutated",
+          torch.allclose(cn.mirror_actor_boxes(mir, torch.arange(B))["tgt_box"],
+                         mine["tgt_box"], atol=1e-6)
+          and not torch.equal(mir["tgt_box"], mine["tgt_box"]))
+    one = cn.mirror_actor_boxes(mine, torch.tensor([1]))
+    check("only the flipped rows move",
+          torch.equal(one["tgt_box"][0], mine["tgt_box"][0])
+          and torch.equal(one["tgt_box"][1], mir["tgt_box"][1]))
+
+    # 3. The loss, through the real _diffusion_loss with stand-in models.
+    S = 64                                            # latent 8 x 8
+    g = torch.Generator().manual_seed(2)
+    cond = torch.rand(B, 12, S, S, generator=g)
+    cond[:, 3] = (torch.rand(B, S, S, generator=g) > 0.7).float()
+    tgt = torch.rand(B, 3, S, S, generator=g) * 2 - 1
+
+    def make(w, pb):
+        rec = {}
+
+        class Cache:
+            def encode(self, vae, x, names, kind):
+                rec[kind] = x.clone()
+                lat = TF.avg_pool2d(x.float(), 8)
+                return torch.cat([lat, lat[:, :1]], 1)
+
+        class Sched:
+            config = types.SimpleNamespace(num_train_timesteps=1000, prediction_type="epsilon")
+            alphas_cumprod = torch.linspace(0.999, 0.01, 1000)
+
+            def add_noise(self, lat, noise, t):
+                rec["noise"] = noise.clone()
+                return lat + noise
+
+        def controlnet(x, t, encoder_hidden_states=None, controlnet_cond=None,
+                       return_dict=False):
+            rec["cond_in"] = controlnet_cond.clone()
+            return [torch.zeros_like(x)], torch.zeros_like(x)
+
+        def unet(x, t, encoder_hidden_states=None, down_block_additional_residuals=None,
+                 mid_block_additional_residual=None, return_dict=False):
+            rec["pred"] = 0.5 * x
+            return (rec["pred"],)
+
+        me = types.SimpleNamespace(
+            device=torch.device("cpu"), weight_dtype=torch.float32, vae=None,
+            vae_latent_cache=Cache(), noise_scheduler=Sched(),
+            accelerator=types.SimpleNamespace(autocast=contextlib.nullcontext),
+            delta_encoder=lambda d: torch.zeros(d.shape[0], 4, 8),
+            controlnet=controlnet, unet=unet, _cur_hole_w=0.3,
+            cfg=types.SimpleNamespace(cond_dropout_prob=0.0, lambda_recon=0.1),
+            actor_loss_weight=float(w), actor_blank_p=float(pb), _actor_rows=[0, 0])
+        return me, rec
+
+    def run(w, pb, actors, seed=5):
+        me, rec = make(w, pb)
+        random.seed(seed)
+        torch.manual_seed(seed)
+        out = cn.ControlNetTrainer._diffusion_loss(
+            me, cond, tgt, torch.zeros(B, 7), batch["sample_name"], actors=actors)
+        return out, rec, me
+
+    def expected(rec, cell_w):
+        hl = TF.interpolate(cond[:, 3:4].float(), size=(8, 8), mode="area")
+        wt = (1 - hl) + 0.3 * hl
+        if cell_w:
+            wt = wt * (1.0 + cell_w * comp.actor_cell_map(mine, (8, 8)))
+        wt = wt / wt.mean().clamp(min=1e-6)
+        return float((wt * (rec["pred"] - rec["noise"]) ** 2).mean())
+
+    (l0, n0, r0), rec0, _ = run(0, 0, None)
+    check("off (no boxes): the noise loss is A2's own formula",
+          abs(float(n0) - expected(rec0, 0)) < 1e-6 and torch.equal(rec0["cond_in"], cond))
+    (l1, n1, r1), rec1, _ = run(0, 0, mine)
+    check("boxes given with both terms at 0: the same step exactly",
+          float(l1) == float(l0) and torch.equal(rec1["cond_in"], cond))
+    (l2, n2, r2), rec2, me2 = run(2, 0, mine)
+    check("--actor_loss_weight 2: weights x3 on actor cells before the mean-1 renormalisation",
+          abs(float(n2) - expected(rec2, 2.0)) < 1e-6 and abs(float(n2) - float(n0)) > 1e-6,
+          f"{float(n2):.6f} vs {expected(rec2, 2.0):.6f}")
+    check("...and the model's input is untouched without --actor_blank_p",
+          torch.equal(rec2["cond_in"], cond) and me2._actor_rows == [B, 0])
+    (l3, n3, r3), rec3, me3 = run(2, 1.0, mine, seed=9)
+    random.seed(9)
+    ref_blank, n_ref = comp.blank_actor_regions(cond, mine, 1.0)
+    check("--actor_blank_p: the model sees the method's blank_actor_regions (same draws)",
+          torch.equal(rec3["cond_in"], ref_blank) and n_ref == 2
+          and not torch.equal(rec3["cond_in"], cond))
+    check("...while the loss weights, the recon term and the latent cache use the original",
+          abs(float(n3) - expected(rec3, 2.0)) < 1e-6
+          and torch.equal(rec3["coarse"], cond[:, 0:3] * 2.0 - 1.0)
+          and me3._actor_rows == [B, 2])
+
+    # 4. The record: saved, and a resume that changes it is refused before any weight loads.
+    class Reached(Exception):
+        pass
+
+    def guard(saved, w, pb):
+        me = types.SimpleNamespace(cfg=cfg, device=torch.device("cpu"), actor_loss_weight=w,
+                                   actor_blank_p=pb, actor_focus=bool(w or pb))
+        me._actor_focus_record = lambda: cn.ControlNetTrainer._actor_focus_record(me)
+
+        def unwrap(m):
+            raise Reached()
+        me._unwrap_for_checkpoint = unwrap
+        me.controlnet = None
+        tmp = tempfile.mkdtemp(prefix="cnaf_")
+        f = os.path.join(tmp, "checkpoint_epoch0005.pt")
+        ck = {"config": dict(cfg.__dict__), "controlnet": {}}
+        if saved is not None:
+            ck["actor_focus"] = saved
+        torch.save(ck, f)
+        try:
+            cn.ControlNetTrainer.load_checkpoint(me, f)
+            return "loaded"
+        except Reached:
+            return "passed"
+        except SystemExit as e:
+            return f"refused: {e}"
+
+    rec_on = cn.ControlNetTrainer._actor_focus_record(types.SimpleNamespace(
+        actor_loss_weight=2.0, actor_blank_p=0.3, actor_focus=True))
+    check("the checkpoint records the terms and the 24 boxes",
+          rec_on == {"actor_loss_weight": 2.0, "actor_blank_p": 0.3, "max_actors": 24})
+    check("resume with the same terms goes on to the weights", guard(rec_on, 2.0, 0.3) == "passed")
+    check("an old checkpoint (no record) resumes with the terms off",
+          guard(None, 0.0, 0.0) == "passed")
+    check("turning the terms on in a resume is refused", guard(None, 2.0, 0.3).startswith("refused"))
+    check("changing them is refused", guard(rec_on, 2.0, 0.5).startswith("refused"))
+
+    # 5. The job script: the method's names and values, the run folder, both runs.
+    with open(os.path.join(HERE, "pipeline2_controlnet.sbatch"), encoding="utf-8") as fh:
+        sb = fh.read()
+    check("pipeline2_controlnet.sbatch: ACTOR_WEIGHT / ACTOR_BLANK -> _aw<w>_ab<p>, before _est",
+          'OUT_DIR=${OUT_DIR}_aw$ACTOR_WEIGHT' in sb and 'OUT_DIR=${OUT_DIR}_ab$ACTOR_BLANK' in sb
+          and sb.index('_ab$ACTOR_BLANK') < sb.index('OUT_DIR=${OUT_DIR}_est'))
+    check("...and the pre-flight and the run both get the actor args",
+          sb.count('${ACTOR_ARGS[@]+"${ACTOR_ARGS[@]}"}') == 2)
+
+
 def test_known_blend():
     """Known-region compositing for the compositional sampler (2026-10-11):
     the paste rule itself, and the sampled eval's SECOND score, which must
@@ -1123,7 +1346,7 @@ if __name__ == "__main__":
                test_controlnet_train_range, test_controlnet_matched_baseline,
                test_matched_ablations, test_method_recipe_and_fresh_run_guard,
                test_backbone_switches, test_cache_tmp_names, test_known_blend,
-               test_sbatch_file_lists):
+               test_sbatch_file_lists, test_controlnet_actor_terms):
         try:
             fn()
         except Exception as e:                                  # noqa: BLE001
